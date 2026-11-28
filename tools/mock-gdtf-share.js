@@ -6,5 +6,5 @@ http.createServer((q,s)=>{const u=new URL(q.url,'http://x');const ch=[];q.on('da
  if(u.pathname.endsWith('login.php')){const ct=q.headers['content-type']||'';if(!/x-www-form-urlencoded/.test(ct))return j(200,{result:false,error:'format'});const p=new URLSearchParams(body);if(p.get('user')==='ben'&&p.get('password')==='ok')return j(200,{result:true},{'Set-Cookie':'PHPSESSID=abc; path=/'});return j(200,{result:false,error:'Wrong user or password'})}
  if(!/PHPSESSID=abc/.test(q.headers.cookie||''))return j(401,{result:false,error:'login'});
  if(u.pathname.endsWith('getList.php'))return j(200,{result:true,list});
- if(u.pathname.endsWith('downloadFile.php')){if(u.searchParams.get('rid')!=='11')return j(404,{result:false});s.writeHead(200,{'Content-Type':'application/octet-stream'});return s.end(fs.readFileSync(FILE))}
+ if(u.pathname.endsWith('downloadFile.php')){if(process.env.MOCK_EXPIRE)return j(401,{result:false,error:'login'});if(u.searchParams.get('rid')!=='11')return j(404,{result:false});s.writeHead(200,{'Content-Type':'application/octet-stream'});return s.end(fs.readFileSync(FILE))}
  j(404,{})})}).listen(8799,'127.0.0.1');

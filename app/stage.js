@@ -213,6 +213,7 @@ const G3D = new Map(), G3DR = new Map();
 const rawDb = () => new Promise((ok, ko) => { const r = indexedDB.open('stagefactory-gdtf', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
 async function rawPut(id, buf){ try { const d = await rawDb(); await new Promise((ok, ko) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(buf, id); t.oncomplete = ok; t.onerror = () => ko(t.error); }); d.close(); } catch (_){ } }
 async function rawGet(id){ try { const d = await rawDb(), v = await new Promise((ok, ko) => { const q = d.transaction('f').objectStore('f').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); }); d.close(); return v || null; } catch (_){ return null; } }
+const b64of = u => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); }, b64to = t => { const b = atob(t), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 function rawRestore(){ for (const t of [...S.lib, ...LIB.filter(q => q.gatt)]){ if (!t.gdtf || t.raw) continue; rawGet(t.id).then(b => { if (!b || t.raw || !(S.lib.includes(t) || LIB.includes(t))) return; t.raw = b instanceof Uint8Array ? b : new Uint8Array(b); delete t.g3d; G3D.delete(t.id); window.THUMBS?.drop(t.id); for (const o of S.objs) if (o.type === t.id && RT.has(o.id)) rebuild(o); render(); }); } }
 /* fiche GDTF attachée à une référence du catalogue : la référence garde son nom, son poids, ses cotes et son flux (relevés chez le fabricant) et prend de la fiche le maillage, les modes, l'ordre des canaux, les roues. Gardé sur cet ordinateur (réglages + fichier). */
 const GATTF = ['gdtf', 'chs', 'modes', 'rng', 'sh', 'fx', 'cfn', 'lens', 'cct', 'fxv', 'zoom', 'gdtfName'];
@@ -1355,7 +1356,7 @@ async function importFiles(files){
     try {
       const ext = f.name.split('.').pop().toLowerCase(), buf = new Uint8Array(await f.arrayBuffer());
       if (ext === 'json'){ const d = JSON.parse(new TextDecoder().decode(buf));
-        if (d.objs){ loadShow(d); toast('Projet « ' + S.name + ' » chargé.'); return; }
+        if (d.objs){ const gf = d.gdtfFiles && typeof d.gdtfFiles === 'object' ? d.gdtfFiles : null; delete d.gdtfFiles; if (gf){ const ids = new Set((d.lib || []).filter(t => t && t.gdtf).map(t => t.id)), ps = []; for (const id in gf) if (ids.has(id) && typeof gf[id] === 'string'){ try { ps.push(rawPut(id, b64to(gf[id]))); } catch (_){ } } await Promise.all(ps); } loadShow(d); toast('Projet « ' + S.name + ' » chargé' + (gf ? ', avec ses fiches GDTF.' : '.')); return; }
         for (const t of (Array.isArray(d) ? d : d.types || d.lib || [])){ if (t.id && t.cat && t.name){ addType(t); nT++; } } }
       else if (ext === 'd4'){ addType(parseD4(new TextDecoder().decode(buf), f.name)); nT++; }
       else if (ext === 'gdtf'){ const z = (await zipLib()).unzipSync(buf); const k = Object.keys(z).find(n => /description\.xml$/i.test(n)); if (!k) throw new Error('description.xml introuvable');
@@ -1662,7 +1663,7 @@ function onClick(e){
     flib(){ window.FLIB?.toggle(true); },
     import(){ const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.gdtf,.d4,.mvr,.json,.zip,.obj,.mtl,.glb,.stl'; i.onchange = () => importFiles([...i.files]); i.click(); },
     autopatch: autoPatch, csave: cloudSave, cload: cloudLoad,
-    xproj(){ const d = JSON.parse(serialize()), pd = window.VENUE && VENUE.planData(); if (pd) d.planData = pd; const t = pd ? JSON.stringify(d) : JSON.stringify(d, null, 1); saveFile(slug(S.name) + '.json', t, pd ? undefined : t); },
+    xproj(){ const d = JSON.parse(serialize()), pd = window.VENUE && VENUE.planData(); if (pd) d.planData = pd; /* 4.70 : les fiches GDTF importées voyagent avec le projet exporté (elles n'étaient gardées que dans le navigateur : sur un autre ordinateur le projet perdait la 3D, les roues et les axes). Seulement à l'export en fichier, jamais dans la sauvegarde automatique. */ { const gf = {}; let n = 0, by = 0; for (const t of S.lib) if (t.gdtf && t.raw && S.objs.some(o => o.type === t.id)){ gf[t.id] = b64of(t.raw); n++; by += t.raw.length; } if (n){ d.gdtfFiles = gf; setTimeout(() => toast(`Projet exporté avec ${n} fiche${n > 1 ? 's' : ''} GDTF (${fmt(by / 1048576, 1)} Mo) : il s'ouvrira complet sur un autre ordinateur.`), 60); } } const t = pd ? JSON.stringify(d) : JSON.stringify(d, null, 1); saveFile(slug(S.name) + '.json', t, pd ? undefined : t); },
     xpatch(){ const t = csv(patchRows()); saveFile('patch.csv', '﻿' + t, t); }, xgear(){ const t = csv(gearRows()); saveFile('materiel.csv', '﻿' + t, t); }, xmvr: exportMvr,
     desk(){ window.DESK?.toggle(true); }, ledcfg(){ LEDW.toggle(true, UI.sel[UI.sel.length - 1]); },
     demo(){ pushUndo(0, 'Charger la démo'); loadShow(demoShow()); toast('Projet de démo chargé.'); }, clear(){ window.WS ? WS.run('new') : loadShow({ name: 'Nouveau projet', objs: [], cues: [], follow: false }); },
