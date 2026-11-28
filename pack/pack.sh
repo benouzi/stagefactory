@@ -1,23 +1,40 @@
 #!/bin/bash
 set -e
 /home/claude/local/build.sh >/dev/null
-SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.70.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
+SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.71.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
 # ---------------- récepteur NDI : koffi (appel de la bibliothèque NDI installée sur l'ordinateur) et son binaire par plateforme. pack/* n'est pas dans git : on les reprend de npm s'ils manquent.
 # (les quatre paquets en UNE commande : installés en deux fois, la seconde retirait koffi)
 KS=$P/koffi-src; KV=3.3.8
 if [ ! -d $KS/node_modules/koffi ] || [ ! -d $KS/node_modules/@koromix/koffi-win32-x64 ] || [ ! -d $KS/node_modules/@koromix/koffi-darwin-arm64 ] || [ ! -d $KS/node_modules/@koromix/koffi-darwin-x64 ]; then mkdir -p $KS; (cd $KS && { [ -f package.json ] || npm init -y >/dev/null; } && npm i --force --no-save koffi@$KV @koromix/koffi-win32-x64@$KV @koromix/koffi-darwin-x64@$KV @koromix/koffi-darwin-arm64@$KV >/dev/null 2>&1); fi
 koffi(){ # $1 = dossier où poser node_modules, $2 = plateforme (win32-x64, darwin-arm64, darwin-x64)
   mkdir -p "$1/node_modules/@koromix"; cp -r $KS/node_modules/koffi "$1/node_modules/"; rm -rf "$1/node_modules/koffi/doc" "$1/node_modules/koffi/vendor"; find "$1/node_modules/koffi" \( -name "*.cc" -o -name "*.hh" -o -name "*.c" -o -name "*.h" -o -name "*.S" -o -name "*.asm" -o -name "*.inc" \) -delete; cp -r "$KS/node_modules/@koromix/koffi-$2" "$1/node_modules/@koromix/"; }
+# ---------------- la fenêtre du logiciel : Electron (moteur d'affichage embarqué, plus besoin de Chrome ni d'Edge). pack/el-src n'est pas dans git : repris de npm.
+EV=45.5.0; EL=$P/el-src
+if [ ! -d $EL/node_modules/@electron/get ] || [ ! -d $EL/node_modules/resedit ]; then mkdir -p $EL; (cd $EL && { [ -f package.json ] || npm init -y >/dev/null; } && npm i electron@$EV @electron/get resedit pe-library >/dev/null 2>&1); fi
+elzip(){ # $1 = plateforme (win32, darwin), $2 = processeur : rend le chemin du zip officiel d'Electron (gardé en cache)
+  (cd $EL && node -e "require('@electron/get').downloadArtifact({version:'$EV',platform:'$1',arch:'$2',artifactName:'electron'}).then(f=>console.log(f)).catch(e=>{console.error(e.message);process.exit(1)})"); }
 # ---------------- exécutables Node (pack/rt n'est pas dans git) : repris de npm s'ils manquent
 NV=22.23.4; for pk in node-win-x64 $([ "$SF_ONLY" = win ] || echo node-bin-darwin-arm64 node-darwin-x64); do [ -d $P/rt/$pk-$NV/package ] || { mkdir -p $P/rt/$pk-$NV; (cd $P/rt/$pk-$NV && npm pack $pk@$NV >/dev/null 2>&1 && tar xzf $pk-$NV.tgz && rm $pk-$NV.tgz); }; done
 # ---------------- Windows : installateur NSIS
-cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/mcp-tools.json $P/win/; koffi $P/win win32-x64; cp $P/rt/node-win-x64-22.23.4/package/bin/node.exe $P/win/; cp $P/icon.ico $P/win/
+cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/migr.html $SRC/mcp-tools.json $P/win/; koffi $P/win win32-x64; cp $P/rt/node-win-x64-22.23.4/package/bin/node.exe $P/win/; cp $P/icon.ico $P/win/
+cp $P/icon.png $P/win/
+# fenêtre StageFactory : Electron dans win/coque, renommé, avec notre icône et notre nom ; l'application de la coque (main.js) dans resources/app
+mkdir -p $P/win/coque; unzip -qo "$(elzip win32 x64)" -d $P/win/coque; mv $P/win/coque/electron.exe $P/win/coque/StageFactory.exe; rm -f $P/win/coque/resources/default_app.asar
+find $P/win/coque/locales -name "*.pak" ! -name "fr.pak" ! -name "en-US.pak" -delete
+mkdir -p $P/win/coque/resources/app; cp $SRC/coque/main.js $SRC/coque/preload.js $SRC/coque/package.json $P/win/coque/resources/app/
+NODE_PATH=$EL/node_modules node /home/claude/tools/exe-icon.js $P/win/coque/StageFactory.exe $P/icon.ico $VER
 cat > $P/win/LISEZMOI.txt <<'TXT'
 STAGEFACTORY (ex-Onex Previz) - PREVISUALISATION 3D (Windows)
 
 Lancer « StageFactory » depuis le Bureau ou le menu Démarrer.
-L'application s'ouvre dans une fenêtre Chrome ou Edge. Une petite fenêtre noire réduite dans la barre
-des tâches fait la passerelle DMX : elle s'arrête toute seule quand tu fermes l'application.
+L'application s'ouvre dans sa propre fenêtre : ni Chrome ni Edge ne sont nécessaires.
+La passerelle DMX tourne en arrière-plan, sans fenêtre ; elle s'arrête quand tu fermes StageFactory.
+
+Au premier lancement de cette version, StageFactory propose de reprendre le dernier projet, les dispositions
+et les fiches GDTF que l'ancienne fenêtre (Chrome ou Edge) gardait en mémoire.
+
+Si la fenêtre ne s'ouvre pas : menu Démarrer > StageFactory > « StageFactory (dans Chrome) » ouvre le logiciel
+comme avant, dans Chrome ou Edge.
 
 Au premier lancement, Windows demande d'autoriser « Node.js JavaScript Runtime » sur le réseau :
 accepter (réseaux privés), sinon le DMX des consoles n'arrive pas.
@@ -54,17 +71,17 @@ RequestExecutionLevel user
 !insertmacro MUI_LANGUAGE "French"
 VIProductVersion "$VER.0"
 VIAddVersionKey /LANG=1036 "ProductName" "StageFactory"
-VIAddVersionKey /LANG=1036 "FileDescription" "Onex - prévisualisation 3D et passerelle DMX"
+VIAddVersionKey /LANG=1036 "FileDescription" "StageFactory - installation"
 VIAddVersionKey /LANG=1036 "FileVersion" "$VER"
 VIAddVersionKey /LANG=1036 "LegalCopyright" "Benjamin Ducrot"
 Function Lancer
   SetOutPath "\$INSTDIR"
-  Exec '"\$INSTDIR\\node.exe" serveur.js --app'
+  Exec '"\$INSTDIR\\coque\\StageFactory.exe"'
 FunctionEnd
 Section "StageFactory"
   ; ferme une version encore ouverte (sinon node.exe est verrouille et ne peut pas etre remplace)
   DetailPrint "Fermeture de StageFactory s'il est ouvert..."
-  nsExec::Exec \`powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { \$\$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"\`
+  nsExec::Exec \`powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node,StageFactory -ErrorAction SilentlyContinue | Where-Object { \$\$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"\`
   Pop \$0
   Sleep 1200
   ; node.exe peut rester verrouille par le connecteur Claude, qui le relance aussitot : on renomme l'ancien (Windows l'autorise meme en cours d'execution) et on pose le nouveau a cote
@@ -77,15 +94,18 @@ Section "StageFactory"
   SetOutPath "\$INSTDIR"
   RMDir /r "\$INSTDIR\\app"
   RMDir /r "\$INSTDIR\\node_modules"
+  RMDir /r "\$INSTDIR\\coque"
   File /r "$P/win/*.*"
   WriteUninstaller "\$INSTDIR\\Desinstaller.exe"
   ; raccourcis de l'ancien nom (Onex Previz) retires : le dossier d'installation et le registre gardent leur nom, pour une mise a jour en place
   Delete "\$DESKTOP\\Onex Previz.lnk"
   RMDir /r "\$SMPROGRAMS\\Onex Previz"
   CreateDirectory "\$SMPROGRAMS\\StageFactory"
-  CreateShortCut "\$SMPROGRAMS\\StageFactory\\StageFactory.lnk" "\$INSTDIR\\node.exe" "serveur.js --app" "\$INSTDIR\\icon.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "\$SMPROGRAMS\\StageFactory\\StageFactory.lnk" "\$INSTDIR\\coque\\StageFactory.exe" "" "\$INSTDIR\\icon.ico" 0
+  ; secours : l'ancienne façon (fenêtre Chrome ou Edge), si la fenêtre StageFactory ne démarrait pas sur un poste
+  CreateShortCut "\$SMPROGRAMS\\StageFactory\\StageFactory (dans Chrome).lnk" "\$INSTDIR\\node.exe" "serveur.js --app" "\$INSTDIR\\icon.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "\$SMPROGRAMS\\StageFactory\\Lisez-moi.lnk" "\$INSTDIR\\LISEZMOI.txt"
-  CreateShortCut "\$DESKTOP\\StageFactory.lnk" "\$INSTDIR\\node.exe" "serveur.js --app" "\$INSTDIR\\icon.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "\$DESKTOP\\StageFactory.lnk" "\$INSTDIR\\coque\\StageFactory.exe" "" "\$INSTDIR\\icon.ico" 0
   WriteRegStr HKCU "Software\\OnexPreviz" "InstallDir" "\$INSTDIR"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OnexPreviz" "DisplayName" "StageFactory"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OnexPreviz" "DisplayVersion" "$VER"
@@ -98,7 +118,7 @@ SectionEnd
 Section "Uninstall"
   ; ferme une version encore ouverte (sinon node.exe est verrouille et ne peut pas etre remplace)
   DetailPrint "Fermeture de StageFactory s'il est ouvert..."
-  nsExec::Exec \`powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { \$\$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"\`
+  nsExec::Exec \`powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node,StageFactory -ErrorAction SilentlyContinue | Where-Object { \$\$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"\`
   Pop \$0
   Sleep 1200
   Delete "\$DESKTOP\\StageFactory.lnk"
@@ -114,7 +134,9 @@ if [ -x $P/nsis/linux/makensis ]; then NSISDIR=$P/nsis $P/nsis/linux/makensis -V
 # ---------------- Mac : application dans un zip, une par type de processeur
 mac(){ # $1 = nom, $2 = binaire node
   local A="$P/mac/$1/StageFactory.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
-  cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/mcp-tools.json "$A/Contents/Resources/"; koffi "$A/Contents/Resources" "$3"; cp "$2" "$A/Contents/Resources/node"; chmod +x "$A/Contents/Resources/node"; cp $P/icon.icns "$A/Contents/Resources/"
+  cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/migr.html $SRC/mcp-tools.json "$A/Contents/Resources/"; koffi "$A/Contents/Resources" "$3"; cp "$2" "$A/Contents/Resources/node"; chmod +x "$A/Contents/Resources/node"; cp $P/icon.icns $P/icon.png "$A/Contents/Resources/"
+  # fenêtre StageFactory : l'Electron officiel, posé TEL QUEL (sa signature reste valide, indispensable sur Apple Silicon) ; notre application de coque est à côté et lui est passée en argument
+  mkdir -p "$A/Contents/Resources/coque"; cp $SRC/coque/main.js $SRC/coque/preload.js $SRC/coque/package.json "$A/Contents/Resources/coque/"; unzip -qo "$(elzip darwin ${3#darwin-})" -d "$A/Contents/Resources/el"; mv "$A/Contents/Resources/el/Electron.app" "$A/Contents/Resources/Electron.app"; rm -rf "$A/Contents/Resources/el"
   cat > "$A/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -138,7 +160,11 @@ PL
 # Lance le serveur local et la passerelle DMX ; il s'arrête quand la fenêtre de l'application est fermée.
 R="$(cd "$(dirname "$0")/../Resources" && pwd)"
 mkdir -p "$HOME/Library/Logs"
-cd "$R" && exec ./node serveur.js --app >> "$HOME/Library/Logs/OnexPreviz.log" 2>&1
+L="$HOME/Library/Logs/OnexPreviz.log"; E="$R/Electron.app/Contents/MacOS/Electron"
+cd "$R" || exit 1
+# la fenêtre StageFactory (moteur embarqué) ; SF_CHROME=1 ou un arrêt en moins de 8 s (elle n'a pas démarré) : ancienne façon, dans Chrome ou Edge
+if [ -x "$E" ] && [ -z "$SF_CHROME" ]; then T0=$(date +%s); SF_ROOT="$R" "$E" "$R/coque" >> "$L" 2>&1; RC=$?; [ $RC -eq 0 ] && exit 0; [ $(( $(date +%s) - T0 )) -ge 8 ] && exit $RC; echo "fenêtre StageFactory non démarrée (code $RC) : ouverture dans le navigateur" >> "$L"; fi
+exec ./node serveur.js --app >> "$L" 2>&1
 SH
   chmod +x "$A/Contents/MacOS/onex"
   cat > "$P/mac/$1/LISEZMOI.txt" <<'TXT'
@@ -149,8 +175,11 @@ ONEX — PRÉVISUALISATION 3D (Mac)
    Sur macOS 15 ou plus récent : Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
    Si macOS dit que l'application est endommagée, ouvrir le Terminal et coller :
    xattr -dr com.apple.quarantine "/Applications/StageFactory.app"
-3. L'application s'ouvre dans une fenêtre Chrome (ou Edge), sinon dans le navigateur par défaut.
-   Chrome est recommandé. La passerelle DMX tourne en arrière-plan et s'arrête quand la fenêtre est fermée.
+3. L'application s'ouvre dans sa propre fenêtre : ni Chrome ni Edge ne sont nécessaires.
+   Dans le Dock et la barre des menus elle porte encore le nom « Electron » (son moteur d'affichage).
+   La passerelle DMX tourne en arrière-plan et s'arrête quand la fenêtre est fermée.
+   Au premier lancement, StageFactory propose de reprendre ce que l'ancienne fenêtre Chrome gardait en mémoire.
+   Si la fenêtre ne s'ouvre pas, le logiciel s'ouvre comme avant, dans Chrome ou Edge.
 4. Accepter la demande d'accès au réseau local, sinon le DMX des consoles n'arrive pas.
 
 DMX : menu Outils > DMX / réseau.

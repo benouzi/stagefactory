@@ -18,19 +18,19 @@ RequestExecutionLevel user
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "French"
-VIProductVersion "4.67.2.0"
+VIProductVersion "4.71.0.0"
 VIAddVersionKey /LANG=1036 "ProductName" "StageFactory"
-VIAddVersionKey /LANG=1036 "FileDescription" "Onex - prévisualisation 3D et passerelle DMX"
-VIAddVersionKey /LANG=1036 "FileVersion" "4.67.2"
+VIAddVersionKey /LANG=1036 "FileDescription" "StageFactory - installation"
+VIAddVersionKey /LANG=1036 "FileVersion" "4.71.0"
 VIAddVersionKey /LANG=1036 "LegalCopyright" "Benjamin Ducrot"
 Function Lancer
   SetOutPath "$INSTDIR"
-  Exec '"$INSTDIR\node.exe" serveur.js --app'
+  Exec '"$INSTDIR\coque\StageFactory.exe"'
 FunctionEnd
 Section "StageFactory"
   ; ferme une version encore ouverte (sinon node.exe est verrouille et ne peut pas etre remplace)
   DetailPrint "Fermeture de StageFactory s'il est ouvert..."
-  nsExec::Exec `powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"`
+  nsExec::Exec `powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node,StageFactory -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"`
   Pop $0
   Sleep 1200
   ; node.exe peut rester verrouille par le connecteur Claude, qui le relance aussitot : on renomme l'ancien (Windows l'autorise meme en cours d'execution) et on pose le nouveau a cote
@@ -43,18 +43,21 @@ Section "StageFactory"
   SetOutPath "$INSTDIR"
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\node_modules"
+  RMDir /r "$INSTDIR\coque"
   File /r "/home/claude/pack/win/*.*"
   WriteUninstaller "$INSTDIR\Desinstaller.exe"
   ; raccourcis de l'ancien nom (Onex Previz) retires : le dossier d'installation et le registre gardent leur nom, pour une mise a jour en place
   Delete "$DESKTOP\Onex Previz.lnk"
   RMDir /r "$SMPROGRAMS\Onex Previz"
   CreateDirectory "$SMPROGRAMS\StageFactory"
-  CreateShortCut "$SMPROGRAMS\StageFactory\StageFactory.lnk" "$INSTDIR\node.exe" "serveur.js --app" "$INSTDIR\icon.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "$SMPROGRAMS\StageFactory\StageFactory.lnk" "$INSTDIR\coque\StageFactory.exe" "" "$INSTDIR\icon.ico" 0
+  ; secours : l'ancienne façon (fenêtre Chrome ou Edge), si la fenêtre StageFactory ne démarrait pas sur un poste
+  CreateShortCut "$SMPROGRAMS\StageFactory\StageFactory (dans Chrome).lnk" "$INSTDIR\node.exe" "serveur.js --app" "$INSTDIR\icon.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "$SMPROGRAMS\StageFactory\Lisez-moi.lnk" "$INSTDIR\LISEZMOI.txt"
-  CreateShortCut "$DESKTOP\StageFactory.lnk" "$INSTDIR\node.exe" "serveur.js --app" "$INSTDIR\icon.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "$DESKTOP\StageFactory.lnk" "$INSTDIR\coque\StageFactory.exe" "" "$INSTDIR\icon.ico" 0
   WriteRegStr HKCU "Software\OnexPreviz" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayName" "StageFactory"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayVersion" "4.67.2"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayVersion" "4.71.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "Publisher" "Benjamin Ducrot"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayIcon" "$INSTDIR\icon.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "UninstallString" '"$INSTDIR\Desinstaller.exe"'
@@ -64,7 +67,7 @@ SectionEnd
 Section "Uninstall"
   ; ferme une version encore ouverte (sinon node.exe est verrouille et ne peut pas etre remplace)
   DetailPrint "Fermeture de StageFactory s'il est ouvert..."
-  nsExec::Exec `powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"`
+  nsExec::Exec `powershell -NoProfile -WindowStyle Hidden -Command "Get-Process node,StageFactory -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*OnexPreviz*' } | Stop-Process -Force"`
   Pop $0
   Sleep 1200
   Delete "$DESKTOP\StageFactory.lnk"

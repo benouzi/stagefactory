@@ -122,6 +122,7 @@ Pour créer une ambiance lumineuse : règle les groupes avec update_objects (sel
     if (st.listening){ if (st.dict) st.dict.stop().catch(() => {}); else if (rec) rec.stop(); return; }
     base = box.value ? box.value.trim() + ' ' : '';
     if (st.dict){ st.dict.start().catch(e => { st.listening = false; ST.toast(e && e.code === 'not_granted' ? 'Micro refusé : continue au clavier.' : 'Dictée indisponible ici.', true); render(); }); return; }
+    /* la dictée du navigateur passe par un service en ligne de Chrome, absent de la fenêtre StageFactory (moteur embarqué) : on le dit au lieu d'afficher « network » */ if (window.SF_COQUE) return ST.toast('La dictée vocale passe par un service de Chrome : elle n\'existe pas dans la fenêtre StageFactory. Tape ta demande, ou ouvre « StageFactory (dans Chrome) ».', true);
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return ST.toast('La dictée n\'est pas disponible dans ce navigateur.', true);
     rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
     rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; const b = $('#aiTxt'); if (b) b.value = base + t; };

@@ -1,7 +1,7 @@
 // StageFactory (ex-Onex Previz) : serveur local et passerelle DMX (Art-Net + sACN). Aucune dépendance : Node.js suffit.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), dgram = require('dgram'), crypto = require('crypto'), os = require('os'), { exec } = require('child_process');
-const ROOT = path.join(__dirname, 'app'), PORT0 = +process.env.PORT || 8765, NOOPEN = process.argv.includes('--no-open'), APPMODE = process.argv.includes('--app');
+const ROOT = path.join(__dirname, 'app'), PORT0 = +process.env.PORT || 8765, NOOPEN = process.argv.includes('--no-open'), APPMODE = process.argv.includes('--app'), COQUE = process.argv.includes('--coque');   /* --coque : lancé par la fenêtre StageFactory (local/coque/main.js), qui affiche l'application elle-même */
 const ART_PORT = +process.env.ARTNET_PORT || 6454, SACN_PORT = +process.env.SACN_PORT || 5568;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
@@ -85,7 +85,10 @@ function mcpRoute(p, req, res){
     if (MCP.q.length && (mcpOwner() || wid) === wid){ w.busy = true; return jsonOut(res, 200, MCP.q.shift()); }
     w.res = res; w.t = setTimeout(() => { if (w.res === res){ w.res = null; w.seen = Date.now(); MCP.lastPoll = Date.now(); jsonOut(res, 200, {}); } }, 25000); req.on('close', () => { if (w.res === res){ clearTimeout(w.t); w.res = null; } }); return; }
   if (p === '/api/mcp/result' && req.method === 'POST') return void bodyOf(req).then(b => { const h = MCP.pend.get(b.id); if (h){ MCP.pend.delete(b.id); clearTimeout(h.t); jsonOut(h.res, 200, b.error ? { error: String(b.error) } : { result: b.result }); } jsonOut(res, 200, { ok: true }); });
-  if (p === '/api/mcp/call' && req.method === 'POST') return void bodyOf(req).then(b => { const own = mcpOwner(); if (!own && Date.now() - MCP.lastPoll > 40000) return jsonOut(res, 200, { error: 'fenêtre fermée', code: 'no_window' });
+  if (p === '/api/mcp/call' && req.method === 'POST') return void bodyOf(req).then(async b => { let own = mcpOwner();
+    /* aucune fenêtre à l'écoute : si le logiciel vient d'être lancé (la page met quelques secondes à se brancher) ou si une fenêtre répondait il y a peu (page rechargée), on l'attend jusqu'à 10 s au lieu de répondre « fenêtre fermée » */
+    if (!own && Date.now() - MCP.lastPoll > 40000 && ((!MCP.lastPoll && process.uptime() < 180) || Date.now() - MCP.lastPoll < 180000)){ const t0 = Date.now(); while (!own && Date.now() - t0 < 10000 && Date.now() - MCP.lastPoll > 40000){ await new Promise(r => setTimeout(r, 250)); own = mcpOwner(); } }
+    if (!own && Date.now() - MCP.lastPoll > 40000) return jsonOut(res, 200, { error: 'fenêtre fermée', code: 'no_window' });
     const job = { id: 'm' + (++MCP.n), name: String(b.name || ''), args: b.args || {} }; MCP.pend.set(job.id, { res, t: setTimeout(() => { if (MCP.pend.delete(job.id)) jsonOut(res, 200, { error: 'StageFactory n\'a pas répondu à temps.' }); }, 80000) });
     { const w = own && MCP.wins.get(own); if (w && w.res){ const r = w.res; w.res = null; clearTimeout(w.t); w.seen = Date.now(); w.busy = true; jsonOut(r, 200, job); } else MCP.q.push(job); } });
   jsonOut(res, 404, { error: 'inconnu' });
@@ -124,6 +127,21 @@ function ndiRoute(p, req, res){ const q = new URL(req.url, 'http://x').searchPar
     return void N.frame(src, +q.get('after') || 0, q.get('bw') === 'low' ? 'low' : 'high', w).then(r => { if (r.err) return jsonOut(res, 502, { err: r.err }); if (r.none){ res.writeHead(204, { 'X-Age': String(r.age), 'Cache-Control': 'no-store' }); return res.end(); }
       const f = r.r; res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': f.buf.length, 'X-W': f.w, 'X-H': f.h, 'X-Seq': f.seq, 'X-Src-W': f.sw, 'X-Src-H': f.sh, 'X-Fps': f.fps, 'Cache-Control': 'no-store' }); res.end(f.buf); }).catch(e => jsonOut(res, 502, { err: e.message })); }
   jsonOut(res, 404, { err: 'inconnu' }); }
+// ---------------------------------------------------------------- reprise des réglages de l'ancienne fenêtre (Chrome / Edge) vers la fenêtre StageFactory
+// Le projet en cours, les dispositions, les favoris, les fiches GDTF et les plans sont gardés PAR LE NAVIGATEUR (localStorage « onex.* », IndexedDB « stagefactory », « stagefactory-gdtf »).
+// La fenêtre StageFactory a son propre stockage, vide au départ : la page migr.html, ouverte une fois dans l'ancien navigateur, envoie tout ici ; la même page, dans la nouvelle fenêtre, le reprend.
+const MIG = { ls: null, recs: [], done: false, browser: '', t: 0 };
+function migrRoute(p, req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  const c = cfgRead(), base = 'http://localhost:' + server.address().port;
+  if (p === '/api/migr/page') return void fs.readFile(path.join(__dirname, 'migr.html'), (e, d) => { if (e){ res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' }); res.end(d); });
+  if (p === '/api/migr/status') return jsonOut(res, 200, { need: COQUE && !(c.coque && c.coque.migr), etat: (c.coque && c.coque.migr) || '', recu: MIG.done, cles: MIG.ls ? Object.keys(MIG.ls).length : 0, fichiers: MIG.recs.length, navigateur: MIG.browser, coque: COQUE });
+  if (p === '/api/migr/open' && req.method === 'POST'){ MIG.ls = null; MIG.recs = []; MIG.done = false; MIG.t = Date.now(); MIG.browser = openUI(base + '/api/migr/page?out=1', 'chrome') || ''; return jsonOut(res, 200, { ok: !!MIG.browser, navigateur: MIG.browser }); }
+  if (p === '/api/migr/put' && req.method === 'POST') return void bodyOf(req).then(b => { if (b.ls && typeof b.ls === 'object') MIG.ls = b.ls; if (b.rec && typeof b.rec === 'object') MIG.recs.push(b.rec); if (b.done) MIG.done = true; jsonOut(res, 200, { ok: true }); });
+  if (p === '/api/migr/get'){ const i = +new URL(req.url, 'http://x').searchParams.get('i'); return jsonOut(res, 200, i < 0 ? { ls: MIG.ls || {}, n: MIG.recs.length } : { rec: MIG.recs[i] || null }); }
+  if (p === '/api/migr/mark' && req.method === 'POST') return void bodyOf(req).then(b => { c.coque = { migr: b.migr === 'faite' ? 'faite' : 'refusee', le: new Date().toISOString().slice(0, 10) }; try { cfgWrite(c); } catch (e){ return jsonOut(res, 200, { ok: false, error: e.message }); } MIG.ls = null; MIG.recs = []; jsonOut(res, 200, { ok: true }); });
+  jsonOut(res, 404, { error: 'inconnu' });
+}
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
   if (p === '/__onex'){ res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('onex'); }
@@ -133,6 +151,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/img/')) return imgRoute(p, req, res);
   if (p.startsWith('/api/mcp/')) return mcpRoute(p, req, res);
   if (p.startsWith('/api/ndi/')) return ndiRoute(p, req, res);
+  if (p.startsWith('/api/migr/')) return migrRoute(p, req, res);
   const f = path.normalize(path.join(ROOT, p)); if (!f.startsWith(ROOT)){ res.writeHead(403); return res.end(); }
   fs.readFile(f, (e, data) => { if (e){ res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(data); });
 });
@@ -202,16 +221,16 @@ setInterval(status, 1500);
 
 // ------------------------------------------------------------------ démarrage
 // ouvre l'application dans une fenêtre dédiée (Chrome ou Edge en mode application), sinon dans le navigateur par défaut
-function openUI(url){
-  if (NOOPEN) return; const { spawn } = require('child_process'), W = process.platform === 'win32', M = process.platform === 'darwin';
-  const fallback = () => exec(W ? `start "" "${url}"` : M ? `open "${url}"` : `xdg-open "${url}"`, () => {});
+function openUI(url, force){
+  if (NOOPEN && !force) return ''; const { spawn } = require('child_process'), W = process.platform === 'win32', M = process.platform === 'darwin';
+  const fallback = () => { if (force === 'chrome') return ''; exec(W ? `start "" "${url}"` : M ? `open "${url}"` : `xdg-open "${url}"`, () => {}); return 'defaut'; };
   if (W){ const pf = [process.env['ProgramFiles'], process.env['ProgramFiles(x86)'], process.env['LOCALAPPDATA']].filter(Boolean), c = [];
     for (const d of pf){ c.push(path.join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')); c.push(path.join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe')); }
     const exe = c.find(f => fs.existsSync(f)); if (!exe) return fallback();
-    try { spawn(exe, ['--app=' + url, '--start-maximized'], { detached: true, stdio: 'ignore' }).unref(); } catch (_){ fallback(); } }
+    try { spawn(exe, ['--app=' + url, '--start-maximized'], { detached: true, stdio: 'ignore' }).unref(); return path.basename(exe); } catch (_){ return fallback(); } }
   else if (M){ const apps = ['Google Chrome', 'Microsoft Edge', 'Brave Browser', 'Chromium'], home = os.homedir(), a = apps.find(n => fs.existsSync(`/Applications/${n}.app`) || fs.existsSync(`${home}/Applications/${n}.app`));
-    if (!a) return fallback(); exec(`open -na "${a}" --args --app="${url}" --window-position=0,0 --window-size=1280,800`, e => { if (e) fallback(); }); }
-  else fallback();
+    if (!a) return fallback(); exec(`open -na "${a}" --args --app="${url}" --window-position=0,0 --window-size=1280,800`, e => { if (e) fallback(); }); return a; }
+  else return process.env.SF_OLD_BROWSER ? (spawn(process.env.SF_OLD_BROWSER, ['--app=' + url], { detached: true, stdio: 'ignore' }).unref(), 'essai') : fallback();   /* SF_OLD_BROWSER : pour les essais sous Linux */
 }
 function listen(port, tries){
   server.once('error', e => {
@@ -221,4 +240,6 @@ function listen(port, tries){
   server.listen(port, '127.0.0.1', () => { const url = 'http://localhost:' + port; console.log('\n  StageFactory\n  Adresse : ' + url + '\n  Ce programme fait la passerelle DMX : il s\'arrête quand tu fermes la fenêtre de l\'application.\n');
     const a = ifaces(); if (a.length) console.log('  Adresse(s) réseau de ce poste, à viser depuis la console : ' + a.join(', ') + '\n'); openUI(url); });
 }
+/* lancé par la fenêtre StageFactory : elle tient notre entrée standard ; si elle disparaît (fermée, plantée, tuée), on s'arrête aussi */
+if (COQUE){ const fin = () => { log('Fenêtre StageFactory fermée : arrêt.'); process.exit(0); }; process.stdin.on('end', fin); process.stdin.on('close', fin); process.stdin.on('error', fin); process.stdin.resume(); }
 listen(PORT0, 10);
