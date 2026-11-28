@@ -918,3 +918,10 @@ Benjamin commence un vrai projet et signale les défauts un par un. Chaque corre
 - `lib.js`, `rows()` : boutons « Tous · n », « Fabricant · n », « Utilisateurs · n » (`data-lup`, état `L.up`). Les catégories sont les valeurs du champ `uploader` de GDTF Share (« Manuf. », « User ») ; une valeur inconnue est affichée telle quelle. Les comptes suivent la recherche ; un filtre qui ne donne plus rien pour la recherche en cours se relâche. Pastille « Fabricant » / « Utilisateurs » sur chaque ligne ; à appareil égal, fabricant d'abord puis le plus récent.
 - `tools/mock-gdtf-share.js` accepte `MOCK_LIST` ; essai `t152` (clics et frappe réels). t146, t149 repassent.
 - **Pas vérifié** : sur le vrai GDTF Share (seules « Manuf. » et « User » y ont été vues, le 28.11) ; pas lancé sur Mac/PC de Benjamin. Le filtre n'est pas gardé d'une session à l'autre.
+
+## 113. 4.69.0 — groupes lumière depuis le clic droit
+- Demandé par Benjamin (capture du menu contextuel de la liste des objets, 5 Mini-B sélectionnés).
+- `app.js` : commandes `grpSet` « Mettre dans un groupe… » (fenêtre : nom, groupes du projet en boutons avec effectif, Entrée valide), `grpOut` « Retirer du groupe », `grpSel` « Sélectionner tout le groupe » ; dans le menu contextuel (`CTX`) et le menu Édition. Le groupe reste le champ `o.grp` (inspecteur, pupitre `store group`, connecteur) : rien de nouveau dans le projet. Seuls les projecteurs sont concernés ; 24 caractères ; un Ctrl+Z annule.
+- Essai `t153` (clics droits réels dans la liste, frappe, Entrée, sélection mêlée, annulation). t40 (pupitre) repasse.
+- **Pas vérifié** : clic droit dans la vue 3D (même menu, pas rejoué) ; sur Mac/PC de Benjamin.
+- **Signalé le même soir, non traité** : « dans le pupitre le cue ne marche pas » — pas reproduit (t40 passe avec des appareils génériques) ; lui demander le geste exact et le type d'appareil (Mini-B GDTF).
