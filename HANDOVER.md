@@ -1069,3 +1069,26 @@ Demande : « changer la disposition d'origine : à droite la liste d'objets et e
 - **Un poste qui a déjà une disposition gardée la conserve** : la nouvelle s'obtient par ▦ → « Disposition d'origine ». Les dispositions par métier ne sont pas touchées.
 - Essai `t163` (1920 et 1366 px : géométrie des trois zones, ▦ → Disposition d'origine cliqué, fermeture / réouverture de la liste ; capture regardée `shots/t163-1920.png`). Aide « Panneaux et fenêtres » mise à jour.
 
+
+Complément au point 120 (16 h 30) : quand le groupe du bas revient seul (« ⇲ Ancrer », réouverture d'un onglet du bas alors qu'il n'y en avait plus), `add()` repose ensuite la colonne de droite (`col`) pour qu'elle descende toujours jusqu'en bas ; la liste des objets n'est plus prise comme « voisin » du groupe du bas. Essais t127, t129, t132 mis à jour (la liste n'est plus un onglet du bas ; à droite, étroite, elle s'affiche en version réduite).
+
+## 121. 4.72.5 — étrier des projecteurs fixes génériques (29.11.2026, 17 h)
+
+Retour de Benjamin sur capture (une découpe posée au sol) : « les modèles génériques sont à vérifier, que le bras soit au bon niveau et qu'il tourne bien en même temps que le projecteur ».
+
+**Constat** (captures `shots/vg-avant-*.png`) : pour tous les projecteurs FIXES (PAR, découpes, fresnel, PC, poursuite, barre, blinder), l'étrier était une pièce du socle : il restait face au public quel que soit le pan, et le corps pivotait autour de sa LENTILLE — il dépassait donc d'un seul côté et l'étrier se retrouvait à un bout. Les lyres étaient déjà justes (point 4.66).
+
+**Fait** (`app/stage.js`, construction des appareils `cat: 'lum'`) :
+- l'étrier et ses deux molettes sont dans un groupe à part, `r.arm`, placé au point de bascule ; à chaque image `r.arm.rotation.y = pan` et la tête prend `rotation.set(-tilt, pan, 0, 'YXZ')` (même convention que les lyres, même direction que `dirOf`). L'axe des molettes est donc exactement l'axe de bascule ;
+- le corps bascule autour de son MILIEU : `r.lensPost` décale les pièces de la tête du centre de leur boîte englobante et note `r.bOff` ; la lumière part toujours de la lentille (`r.bNode`, mécanisme déjà utilisé pour les lyres) ;
+- la largeur de l'étrier suit la largeur réelle de la référence quand elle a des cotes (`t.dim`) — avant, largeur fixe ;
+- `bake()` : `r.arm` est fusionné à part, pour rester mobile ; posé au sol, une petite couronne sous l'étrier, la semelle reste fixe.
+- Les lyres et les modèles 3D des fiches GDTF ne sont pas touchés (la fiche masque tout le générique, étrier compris).
+
+**Vérifié** : `tools/t164.py` (38 contrôles : 9 références × posé/accroché × 3 orientations — étrier tourné du pan, axe des molettes = axe de bascule, direction de la lumière inchangée, pivot au milieu du corps, étrier à la largeur du corps) ; captures `shots/vg-apres-sol.png` et `vg-apres-acc.png` (outil `tools/vg.py <nom> <pan> <tilt>`).
+
+**Pas vérifié / limites connues** : pas regardé sur la machine de Benjamin ; le point de bascule reste à 30 cm de l'accroche pour tous : une longue découpe (ou la poursuite) pointée à la verticale dépasse encore l'accroche ou le sol de quelques centimètres (avant c'était toute la longueur) ; la poursuite a un étrier alors qu'en vrai elle est sur pied ; l'orientation des couteaux d'une découpe fixe suit maintenant le pan (plus juste, mais un projet ancien avec couteaux réglés ET pan non nul peut voir sa découpe tourner un peu).
+
+**Demande en attente** (16 h 08) : une page web pour présenter le logiciel et proposer l'alpha aux régisseurs. 14 suggestions envoyées (promesse, vidéo, usages, « ce qui marche / ce qui manque », accès sur demande, retours, avertissement charges, vérifier le nom, signature des installeurs). Attendre ses numéros avant de faire quoi que ce soit.
+
+**À regarder** : `tools/t75.py` échoue sur « aucune erreur de page » (« THREE.WebGLProgram: Shader Error … VALIDATE_STATUS false », journal vide) — déjà le cas en 4.72.1 et 4.72.2 (vérifié en remettant ces versions), donc sans rapport avec les étriers ; toutes ses autres vérifications passent. Cause non cherchée (piste : contexte WebGL perdu dans le bac à sable quand les vignettes de la bibliothèque créent leur propre rendu). `t110` et `t112` ne tournent pas ici (fichier `/tmp/m3/decor.obj` absent, service externe en 502).
