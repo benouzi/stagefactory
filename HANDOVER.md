@@ -1128,3 +1128,13 @@ Feu vert de Benjamin pour relever les références restantes. (La page de prése
 70 références sur 95 ont maintenant une plage relevée (`t165` le vérifie).
 
 **Restent en plage TYPE (25)** — rien de fiable trouvé ce soir : Barco HDX-4K20 FLEX, UDX-4K40 FLEX, UDX-W40 FLEX ; Christie Griffyn (3), Crimson WU31, DWU23/19/15-HS, 4K860-iS, 4K10-HS, 4K7-HS ; Digital Projection (10 : la plage est donnée par optique, en « frame », dans chaque fiche) ; Epson PQ2010B, L20000U. Méthode : `WebFetch` sur la page de spécifications du fabricant avec une question ciblée (très peu coûteux) ; `WebSearch` coûte dix fois plus de contexte. Les pages Barco / Christie / DP demandent l'accord de Benjamin pour être ouvertes (adresse non vue dans la conversation) : lui demander quand il est là.
+
+## 124. 4.72.8 — plages de décalage optique par optique ; 77 références sur 95 (29.11.2026, 23 h 10)
+
+- `app/catalog.js`, table `LNS` (nouvelle) : plage relevée OPTIQUE PAR OPTIQUE, l'optique du catalogue étant retrouvée par son rapport. Christie DWU23/19/15-HS (« HS Series 2K lens throw ratios », 020-103718-02, en % de la demi-image, divisé par deux : ±60 / ±25 pour les zooms de 1,2 à 10,8:1, ±13,5 / ±5,5 pour 0,84–1,02 et 1,02–1,36, ±32,5 / ±15 pour 0,65–0,75, +50 −25 / +12,5 −2 pour le 0,38) ; Digital Projection M-Vision 21000 WU II et 27000 WU (fiche du projecteur, « Lens Shift (Frame) » = fraction de l'image : 0,5 / 0,15 en général, +0,5 −0,3 pour les zooms de 1,5 à 7:1).
+- `SER` : Barco UDX-4K40 FLEX et UDX-W40 FLEX reprennent la plage de la plateforme UDX (manuel R5906112), dit comme tel dans la fiche.
+- 77 références sur 95 ont une plage relevée (`t165`).
+
+**Restent en plage TYPE (18)**
+- Christie Griffyn 4K32/4K35/4K50-RGB : le tableau « Griffyn Series lens throw ratios » (020-103422-08) a été lu (ex. 1,45–2,17:1 : ±55 % V, ±20 % H ; 1,13–1,66 : ±45 / ±20 ; 4,98–7,69 : ±90 / ±40), mais il ne dit pas si 100 % = l'image ou la demi-image, et ces références n'ont pas de liste d'optiques dans le catalogue : non appliqué, pour ne pas inventer. À trancher avec le manuel du Griffyn.
+- Christie Crimson WU31, 4K860-iS, 4K10-HS, 4K7-HS ; Barco HDX-4K20 FLEX (le site barco.com refuse la lecture automatique) ; Epson PQ2010B, L20000U ; Digital Projection M-Vision 23000 et 30000, E-Vision 13500i, TITAN 47000 et 41000, Satellite MLS (3) : fiches non lues.
