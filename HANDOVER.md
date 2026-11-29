@@ -1060,3 +1060,12 @@ Benjamin : « fais les 3 » (les trois idées du point 118).
 - Pendant la préparation l'image est figée sur la dernière vue (voulu : pas d'écran noir).
 - Essai `t162` porté à 19 contrôles (programmes rangés selon que l'image était suspendue ou non à leur création). **Piège de mesure** : ranger les programmes par étape du script trompe (les premières images suivent tout de suite) ; il faut lire `APP.hold` au moment de `linkProgram`.
 
+## 120. 4.72.4 — nouvelle disposition d'origine des panneaux (29.11.2026, 15 h 55)
+Capture de Benjamin prise sur son MAC : barre de titre « StageFactory », dossier de données actif (boutons Enregistrer / Dernier enregistrement / Projets et sauvegardes) → **la fenêtre Mac démarre et le dossier de données marche** (il n'a pas dit si le Dock affiche « StageFactory » ou « Electron » : à lui demander).
+Demande : « changer la disposition d'origine : à droite la liste d'objets et en dessous l'inspecteur qui descend jusqu'en bas ».
+- `panels.js`, `add('objs')` : la Liste des objets se pose AU-DESSUS de l'Inspecteur (36 % de la hauteur) quand il est ancré ; sans Inspecteur, elle prend la colonne de droite. Elle n'est plus un onglet du groupe du bas par défaut (elle reste dans `BOT` pour l'ordre des raccourcis et du menu ▦).
+- `fresh()` pose les panneaux dans l'ordre qui fait la disposition : 3D → plan à sa droite → groupe du bas SOUS les deux → Inspecteur sur tout le bord droit (donc jusqu'en bas) → liste au-dessus de lui.
+- Fermer la liste (touche O) : l'Inspecteur reprend toute la colonne ; la rouvrir : elle revient au-dessus.
+- **Un poste qui a déjà une disposition gardée la conserve** : la nouvelle s'obtient par ▦ → « Disposition d'origine ». Les dispositions par métier ne sont pas touchées.
+- Essai `t163` (1920 et 1366 px : géométrie des trois zones, ▦ → Disposition d'origine cliqué, fermeture / réouverture de la liste ; capture regardée `shots/t163-1920.png`). Aide « Panneaux et fenêtres » mise à jour.
+

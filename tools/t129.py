@@ -63,7 +63,7 @@ with sync_playwright() as p:
     r=ev("(()=>{const t=PANELS.api.getPanel('rig').group.element.querySelector('[data-dva=dock]').getBoundingClientRect();return [t.left+t.width/2,t.top+t.height/2]})()"); pg.mouse.click(*r); pg.wait_for_timeout(900)
     st=ev("['patch','rig','lib'].map(i=>PANELS.api.getPanel(i).group.api.location.type+':'+PANELS.api.getPanel(i).group.id)")
     chk('« ⇲ Ancrer tout » : Patch et Rigging reviennent en bas avec la Bibliothèque', all(x.startswith('grid') for x in st) and len(set(st))==1, st)
-    order=ev("PANELS.api.getPanel('lib').group.panels.map(p=>p.id)"); chk("ordre des onglets du bas retrouvé", order==['patch','lib','objs','rig','secu','con','warn'], order)
+    order=ev("PANELS.api.getPanel('lib').group.panels.map(p=>p.id)"); chk("ordre des onglets du bas retrouvé", order==['patch','lib','rig','secu','con','warn'], order)
     # geste 7 : ▦ -> enregistrer une disposition en tapant son nom
     r=ev("(()=>{const t=document.querySelector('#dvBtn').getBoundingClientRect();return [t.left+t.width/2,t.top+t.height/2]})()"); pg.mouse.click(*r); pg.wait_for_timeout(300)
     r=ev("(()=>{const t=document.querySelector('#dvPop [data-da=save]').getBoundingClientRect();return [t.left+40,t.top+t.height/2]})()"); pg.mouse.click(*r); pg.wait_for_timeout(300)
@@ -75,3 +75,5 @@ with sync_playwright() as p:
     env=ev("(()=>{const s=document.querySelector('#side');const x=s.querySelector('.dockX');return {panel:PANELS.has('env'),x:x?getComputedStyle(x).display:'absent'}})()"); chk('Environnement : pas de seconde croix', env['panel'] and env['x'] in('none','absent'), env)
     chk('aucune erreur de script', not errs, errs[:4])
     print('RESULTAT',sum(ok),'/',len(ok)); b.close()
+
+# 4.72.4 : la liste des objets n'est plus un onglet du bas par défaut (elle est à droite, au-dessus de l'Inspecteur)

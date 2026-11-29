@@ -8,6 +8,7 @@ def ok(c,m,x=''):
     print(('OK  ' if c else '!!  ')+m,str(x)[:420],flush=True)
     if not c: bad.append(m)
 BOT=['patch','lib','objs','rig','secu','con','warn']
+BAS=[k for k in BOT if k!='objs']          # 4.72.4 : la liste des objets est à droite, plus en bas
 with sync_playwright() as p:
     b,pg,errs=open_app(p,1500,900); ev=pg.evaluate; pg.on('pageerror',lambda e:errs.append('pageerror '+str(e)[:300]))
     pg.wait_for_function("window.STAGE && window.PANELS && PANELS.ready && window.OBJLIST && window.LIBWIN && !!PLAN.world",timeout=90000); pg.wait_for_timeout(2500)
@@ -18,9 +19,9 @@ with sync_playwright() as p:
     tab=lambda t: '#dvRoot .dv-tab:has-text("%s")'%t
     ok(set(has())>={'v3d','plan','insp',*BOT},'disposition d\'origine : vue 3D, plan, inspecteur et les sept onglets du bas, tous des panneaux du même système',has())
     g=ev("[...document.querySelectorAll('#dvRoot .dv-groupview')].map(g=>[...g.querySelectorAll('.dv-tab')].map(t=>(t.querySelector('.dv-default-tab-content')||t).textContent.trim())).find(a=>a.includes('Patch'))")
-    ok(g==['Patch','Bibliothèque','Liste des objets','Rigging et charges','Sécurité','Console','Avertissements'],'en bas, les onglets sont rangés comme avant, dans le même ordre',g)
+    ok(g==['Patch','Bibliothèque','Rigging et charges','Sécurité','Console','Avertissements'],'en bas, les onglets sont rangés comme avant, dans le même ordre',g)
     v=H('v3d'); pl=H('plan'); ins=H('insp'); lb=H('lib')
-    ok(v[1]<=52 and pl[0]>=v[0]+v[2]-2 and ins[0]>=pl[0]+pl[2]-2 and lb[1]>=v[1]+v[3]-2 and lb[2]>1300,'rien ne se chevauche : 3D | plan | inspecteur, et les onglets du bas sur toute la largeur',[v,pl,ins,lb])
+    ok(v[1]<=52 and pl[0]>=v[0]+v[2]-2 and ins[0]>=pl[0]+pl[2]-2 and lb[1]>=v[1]+v[3]-2 and lb[2]>900 and lb[0]+lb[2]<=ins[0]+3,'rien ne se chevauche : 3D | plan | colonne de droite, et les onglets du bas sous la 3D et le plan (4.72.4)',[v,pl,ins,lb])
     c=ev("(()=>{const r=document.querySelector('#c').getBoundingClientRect();return [Math.round(r.left),Math.round(r.width),Math.round(r.bottom)]})()"); ok(abs(c[0]-v[0])<=1 and abs(c[1]-v[2])<=1 and abs(c[2]-(v[1]+v[3]))<=1,'la vue 3D remplit exactement son panneau',[c,v])
     ok(ev("getComputedStyle(document.querySelector('#drawer')).display==='none' && getComputedStyle(document.querySelector('#libWin .lw-bar')).display==='none' && !document.querySelector('.wbar[style*=flex]')"),'plus d\'autre sorte de fenêtre : l\'ancien tiroir, les barres « Ancrer » et la barre de la bibliothèque ont disparu')
     # chaque onglet du bas affiche son contenu, et seulement lui
@@ -33,7 +34,7 @@ with sync_playwright() as p:
     ev("STAGE.UI.placing='par-zoom';STAGE.render()"); pg.mouse.click(v[0]+v[2]*.5,v[1]+v[3]*.62); pg.wait_for_timeout(700); ok(ev("STAGE.S.objs.length")==1,'clic dans la vue 3D : le projecteur choisi est posé')
     W="([x,z])=>{const r=document.querySelector('#plan2d').getBoundingClientRect();return [r.left+PLAN.P.ox+x*PLAN.P.s,r.top+PLAN.P.oy+z*PLAN.P.s]}"
     ev("STAGE.select([]);STAGE.UI.placing='decoupe';STAGE.render()"); pg.mouse.click(*ev(W,[2,2])); pg.wait_for_timeout(700); q=ev("STAGE.S.objs[STAGE.S.objs.length-1].pos"); ok(ev("STAGE.S.objs.length")==2 and abs(q[0]-2)<.1 and abs(q[2]-2)<.1,'clic sur le plan : la découpe est posée au bon endroit',q)
-    pg.click(tab('Liste des objets')); pg.wait_for_timeout(700); ok(ev("document.querySelectorAll('#olWin tr.olr').length")==2 and ev("!!document.querySelector('#olWin #olx th[data-ols=w]')"),'onglet « Liste des objets » : le tableau complet, avec les deux objets')
+    pg.click(tab('Liste des objets')); pg.wait_for_timeout(700); ok(ev("document.querySelectorAll('#olWin tr.olr').length")==2 and ev("!!document.querySelector('#olWin .olmini')"),'panneau « Liste des objets » (à droite, étroit) : la liste réduite, avec les deux objets')
     ev("STAGE.select([])"); pg.wait_for_timeout(300); pg.click('#olWin tr.olr td.mu'); pg.wait_for_timeout(600); ok(ev("STAGE.UI.sel.length")==1 and ev("!!document.querySelector('#console [data-k=pan]')") and ev("document.querySelector('#console').closest('#dvRoot')!==null"),'clic sur une ligne : ses réglages s\'affichent dans le panneau Inspecteur')
     pg.click(tab('Patch')); pg.wait_for_timeout(500); ok('1.001' in ev("document.querySelector('.drp[data-dt=patch]').innerText") or ev("document.querySelectorAll('.drp[data-dt=patch] tr').length")>=2,'onglet Patch : les deux projecteurs y sont')
     # tracer un pont dans la vue 3D (outil du rail)
@@ -46,7 +47,7 @@ with sync_playwright() as p:
     pg.click(tab('Sécurité')); pg.wait_for_timeout(300); pg.click(tab('Sécurité')+' [data-tb=close]'); pg.wait_for_timeout(600); ok('secu' not in has(),'✕ d\'un onglet : le panneau est fermé',has())
     pg.click('#dvBtn'); pg.wait_for_timeout(300); pg.click('#dvPop [data-dp=secu]'); pg.wait_for_timeout(700); g=ev("[...document.querySelectorAll('#dvRoot .dv-groupview')].map(g=>[...g.querySelectorAll('.dv-tab')].map(t=>(t.querySelector('.dv-default-tab-content')||t).textContent.trim())).find(a=>a.includes('Patch'))")
     ok('secu' in has() and g.index('Sécurité')==g.index('Rigging et charges')+1,'bouton ▦ → « Sécurité » : il revient à sa place parmi les onglets',g); pg.keyboard.press('Escape'); pg.mouse.click(700,25); pg.wait_for_timeout(300)
-    pg.keyboard.press('o'); pg.wait_for_timeout(700); ok(ev("PANELS.visible('objs')"),'touche O : la liste des objets passe devant'); pg.keyboard.press('o'); pg.wait_for_timeout(700); ok('objs' not in has(),'touche O encore : elle se ferme'); pg.keyboard.press('o'); pg.wait_for_timeout(700); ok(ev("PANELS.visible('objs')"),'… et se rouvre')
+    ok(ev("PANELS.visible('objs')"),'la liste des objets est visible d\'origine, à droite (4.72.4)'); pg.keyboard.press('o'); pg.wait_for_timeout(700); ok('objs' not in has(),'touche O : elle se ferme'); pg.keyboard.press('o'); pg.wait_for_timeout(700); ok(ev("PANELS.visible('objs')") and loc('objs')=='grid' and H('objs')[0]>=H('v3d')[0]+H('v3d')[2]-4 and H('objs')[1]<H('insp')[1],'… et se rouvre à sa place, au-dessus de l\'Inspecteur',[H('objs'),H('insp')])
     pg.click(tab('Inspecteur')+' [data-tb=close]'); pg.wait_for_timeout(600); ok('insp' not in has() and ev("document.querySelector('#console').classList.contains('hide')"),'✕ de l\'onglet Inspecteur : fermé, comme avec la touche L'); pg.click('#conBtn'); pg.wait_for_timeout(600); ok('insp' in has(),'bouton « Inspecteur » : il revient')
     # détacher UN onglet du bas, le ranger
     pg.click(tab('Console')); pg.wait_for_timeout(300); ev("PANELS.float('con',{x:300,y:160,width:460,height:360})"); pg.wait_for_timeout(800); fo=H('con')
@@ -54,7 +55,7 @@ with sync_playwright() as p:
     pg.click('#dvRoot .dv-resize-container .dvact [data-dva=dock]'); pg.wait_for_timeout(900); g=ev("[...document.querySelectorAll('#dvRoot .dv-groupview')].map(g=>[...g.querySelectorAll('.dv-tab')].map(t=>(t.querySelector('.dv-default-tab-content')||t).textContent.trim())).find(a=>a.includes('Patch'))"); ok(loc('con')=='grid' and 'Console' in g and g.index('Console')==g.index('Sécurité')+1,'« ⇲ Ancrer » : il retourne à sa place, entre Sécurité et Avertissements',g)
     # tout le groupe du bas : flotter, ancrer, glisser, menu
     pg.click(tab('Bibliothèque')); pg.wait_for_timeout(300); pg.locator('#dvRoot .dv-groupview:has(.dv-tab:has-text("Bibliothèque")) .dvact [data-dva=menu]').first.click(); pg.wait_for_timeout(300); pg.click('#dvPlace [data-pw=float]'); pg.wait_for_timeout(800)
-    ok(all(loc(k)=='floating' for k in BOT),'menu ▾ « Flottant » du groupe du bas : tous ses onglets flottent ensemble'); pg.click('#dvRoot .dvact [data-dva=dock]'); pg.wait_for_timeout(900); r=H('lib'); ok(all(loc(k)=='grid' for k in BOT) and r[2]>1300 and r[1]>500,'« ⇲ Ancrer » : le groupe revient en bas, sur toute la largeur',r)
+    ok(all(loc(k)=='floating' for k in BAS),'menu ▾ « Flottant » du groupe du bas : tous ses onglets flottent ensemble'); pg.click('#dvRoot .dvact [data-dva=dock]'); pg.wait_for_timeout(900); r=H('lib'); ok(all(loc(k)=='grid' for k in BAS) and r[2]>900 and r[1]>500 and H('insp')[1]+H('insp')[3]>ev('innerHeight')-40 and r[0]+r[2]<=H('insp')[0]+3,'« ⇲ Ancrer » : le groupe revient en bas, et la colonne de droite descend toujours jusqu\'en bas',[r,H('insp'),H('objs')])
     ev("PANELS.float('lib',{x:300,y:200,width:600,height:300})"); pg.wait_for_timeout(800); tb=pg.locator('#dvRoot .dv-resize-container .dv-tab:has-text("Bibliothèque")').bounding_box(); ins=H('insp')
     pg.mouse.move(tb['x']+20,tb['y']+10); pg.mouse.down(); pg.mouse.move(tb['x']+40,tb['y']+40,steps=4); pg.mouse.move(ins[0]+ins[2]//2,ins[1]+20,steps=12); pg.wait_for_timeout(300); pg.mouse.move(ins[0]+ins[2]//2,ins[1]+24,steps=2); pg.wait_for_timeout(200); pg.mouse.up(); pg.wait_for_timeout(900)
     ok(loc('lib')=='grid' and H('lib')[0]>1000,'onglet Bibliothèque tiré et lâché sur l\'inspecteur : il s\'aimante à droite',H('lib'))
@@ -63,7 +64,7 @@ with sync_playwright() as p:
     ev("PANELS.float('patch',{x:300,y:200,width:600,height:300})"); pg.wait_for_timeout(800); pg.click('#dvRoot .dv-resize-container .dvact [data-dva=menu]'); pg.wait_for_timeout(300); pg.click('#dvPlace [data-pw=gauche]'); pg.wait_for_timeout(900); r=H('patch'); ok(loc('patch')=='grid' and r[0]<80 and H('v3d')[1]<=52,'menu ▾ → « À gauche » : le Patch se range à gauche sans viser',r)
     # disposition gardée, nommée
     ev("PANELS.save('Essai')"); pg.wait_for_timeout(700); ok(ev("localStorage.getItem('onex.dvLayout')!==null") and 'Essai' in ev("PANELS.layouts()"),'la disposition est gardée, et on peut en enregistrer une sous un nom')
-    ev("PANELS.reset()"); pg.wait_for_timeout(900); g=ev("[...document.querySelectorAll('#dvRoot .dv-groupview')].map(g=>[...g.querySelectorAll('.dv-tab')].map(t=>(t.querySelector('.dv-default-tab-content')||t).textContent.trim())).find(a=>a.includes('Patch'))"); ok(g==['Patch','Bibliothèque','Liste des objets','Rigging et charges','Sécurité','Console','Avertissements'] and H('v3d')[1]<=52,'« Disposition d\'origine » remet tout en place',g)
+    ev("PANELS.reset()"); pg.wait_for_timeout(900); g=ev("[...document.querySelectorAll('#dvRoot .dv-groupview')].map(g=>[...g.querySelectorAll('.dv-tab')].map(t=>(t.querySelector('.dv-default-tab-content')||t).textContent.trim())).find(a=>a.includes('Patch'))"); ok(g==['Patch','Bibliothèque','Rigging et charges','Sécurité','Console','Avertissements'] and H('v3d')[1]<=52,'« Disposition d\'origine » remet tout en place',g)
     pg.click('#dvBtn'); pg.wait_for_timeout(300); pg.click('#dvPop [data-dl]'); pg.wait_for_timeout(900); ok(H('patch')[0]<80 and ev("STAGE.S.objs.length")==2,'reprise de la disposition « Essai » : le Patch est de nouveau à gauche, le projet est intact')
     # garde-fous
     ev("PANELS.reset()"); pg.wait_for_timeout(700); ev("PANELS.float('v3d')"); pg.wait_for_timeout(1200); ok(loc('v3d')=='grid' and H('v3d')[1]<=52,'faire flotter la vue 3D est refusé : elle reste à sa place')

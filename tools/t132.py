@@ -16,9 +16,9 @@ with sync_playwright() as p:
     # le rouvrir par ▦
     r=ev("(()=>{const t=document.querySelector('#dvBtn').getBoundingClientRect();return [t.left+t.width/2,t.top+t.height/2]})()"); pg.mouse.click(*r); pg.wait_for_timeout(300)
     r=ev("(()=>{const t=document.querySelector('#dvPop [data-dp=secu]').getBoundingClientRect();return [t.left+40,t.top+t.height/2]})()"); pg.mouse.click(*r); pg.wait_for_timeout(700); pg.keyboard.press('Escape'); pg.mouse.click(700,300); pg.wait_for_timeout(300)
-    g=ev("PANELS.api.getPanel('secu').group.panels.map(p=>p.id)"); chk('rouvert par ▦ : Sécurité revient à son rang, avec son contenu', g==['patch','lib','objs','rig','secu','con','warn'] and ev("PANELS.holder('secu').textContent.length>50"), g)
+    g=ev("PANELS.api.getPanel('secu').group.panels.map(p=>p.id)"); chk('rouvert par ▦ : Sécurité revient à son rang, avec son contenu', g==['patch','lib','rig','secu','con','warn'] and ev("PANELS.holder('secu').textContent.length>50"), g)
     # fermer tous les onglets du bas un par un
-    for i in ['patch','lib','objs','rig','secu','con','warn']:
+    for i in ['patch','lib','rig','secu','con','warn']:
         pg.mouse.click(*tabc(i)); pg.wait_for_timeout(250); pg.mouse.click(*closeb(i)); pg.wait_for_timeout(450)
     v=ev("(()=>{const r=PANELS.holder('v3d').getBoundingClientRect();return [r.top,r.bottom,innerHeight]})()")
     chk('tous les onglets du bas fermés : aucun fantôme, la vue 3D prend la hauteur', ev(ghost)==[] and v[1]>v[2]-60, (ev(ghost),v)); pg.screenshot(path=S+'2-bas-ferme.png')
@@ -42,3 +42,5 @@ with sync_playwright() as p:
     # pupitre
     ev("document.querySelector('#deskBtn')&&document.querySelector('#deskBtn').click()"); pg.wait_for_timeout(1200); pg.screenshot(path=S+'7-pupitre.png')
     chk('aucune erreur de script', not errs, errs[:3]); print('RESULTAT',sum(ok),'/',len(ok)); b.close()
+
+# 4.72.4 : la liste des objets n'est plus un onglet du bas par défaut (elle est à droite, au-dessus de l'Inspecteur)
