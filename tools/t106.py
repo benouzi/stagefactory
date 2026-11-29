@@ -26,6 +26,7 @@ with sync_playwright() as p:
     ok(dist(g['ctr'],[0,2.688,-3])<.03 and (g['kx']>.02 or g['ky']>.02),'projecteur désaxé et incliné : l\'image arrive bien au centre mais en trapèze, et c\'est dit',[g['kx'],g['ky'],g['cn']])
     pg.wait_for_timeout(400); ev("STAGE.UI.tab='prop';STAGE.render()"); pg.wait_for_timeout(300)
     inf=ev("document.querySelector('#console')?.innerText||''").replace('\n',' '); ok('Trapèze' in inf and 'Décalage V' in inf and ev("!!document.querySelector('#console [data-vp=pin]')"),'la fiche montre le trapèze, les décalages d\'optique et les boutons pour viser',inf[inf.find('Distance'):][:200])
+    ev("(id)=>{STAGE.typeOf(STAGE.byId(id)).shift={v:[-60,60],h:[-60,60],zone:'rect'}}",vid)          # 4.72.6 : plus d'appareil sans limite ; l'essai de géométrie se fait avec une plage connue qui contient le décalage demandé
     ev("(id)=>VIDEO.aim(STAGE.byId(id),VIDEO.scrOf(STAGE.byId(id)),'shift')",vid); g=ev(G,vid); S=scr_bl(g)
     ok(g['kx']<.005 and g['ky']<.005 and dist(g['ctr'],[0,2.688,-3])<.03 and (abs(g['pan']-180)<.01 or abs(g['pan']+180)<.01),'décaler l\'optique : le projecteur reste d\'équerre, plus de trapèze, image centrée sur l\'écran',[g['pan'],g['tilt'],g['lsh'],g['lsv'],g['kx'],g['ky'],g['ctr']])
     th=g['th']; W=8/th; H=W*1200/1920; ok(abs(g['W']-W)<.02 and abs(g['lsh']-(0-3)/W*100)<.6 and abs(g['lsv']-(2.688-g['src'][1])/H*100)<.6,'le décalage affiché est celui de la géométrie (écart / taille d\'image)',[g['lsh'],g['lsv'],W,H,g['src']])

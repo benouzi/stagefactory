@@ -1092,3 +1092,26 @@ Retour de Benjamin sur capture (une découpe posée au sol) : « les modèles g�
 **Demande en attente** (16 h 08) : une page web pour présenter le logiciel et proposer l'alpha aux régisseurs. 14 suggestions envoyées (promesse, vidéo, usages, « ce qui marche / ce qui manque », accès sur demande, retours, avertissement charges, vérifier le nom, signature des installeurs). Attendre ses numéros avant de faire quoi que ce soit.
 
 **À regarder** : `tools/t75.py` échoue sur « aucune erreur de page » (« THREE.WebGLProgram: Shader Error … VALIDATE_STATUS false », journal vide) — déjà le cas en 4.72.1 et 4.72.2 (vérifié en remettant ces versions), donc sans rapport avec les étriers ; toutes ses autres vérifications passent. Cause non cherchée (piste : contexte WebGL perdu dans le bac à sable quand les vignettes de la bibliothèque créent leur propre rendu). `t110` et `t112` ne tournent pas ici (fichier `/tmp/m3/decor.obj` absent, service externe en 502).
+
+## 122. 4.72.6 — décalage d'optique réaliste des vidéoprojecteurs (29.11.2026, 21 h 30)
+
+Retour de Benjamin (Barco I600) : « le projecteur ne bougeait pas mais le décalage ne se faisait pas comme un vrai décalage, il changeait l'angle de projection. Il faudrait que ce réglage soit réaliste ; le rapport de décalage est dans la doc de chaque projecteur. » Il a validé les 7 propositions.
+
+**Constat** : la géométrie était déjà celle d'un vrai décalage (cône de projection désaxé, `vpOptics` : `cx`, `cy`), mais 90 vidéoprojecteurs sur 95 n'avaient AUCUNE plage : curseurs de ±100 % / ±150 %, sans rapport avec un vrai appareil. Poussés aussi loin, sans mur derrière, le faisceau part de travers et l'image file sur le sol : cela ressemble à une inclinaison. L'I600 était dans ce cas.
+
+**Fait**
+1. `app/catalog.js` — table `SER` : plage relevée PAR SÉRIE sur les documents des fabricants, en % de l'image ENTIÈRE, avec le texte de la fiche recopié dans « Décalage d'optique (fiche) » et la source dans `over.shiftSrc`. Relevé le 29.11 : Barco I600 (manuel R5917789, annexe A : 110 % V / 30 % H de la DEMI-image → ±55 % / ±15 %), Panasonic RQ50K (±45 / ±16), RQ35K-RZ34K (±55 / ±20), RQ25K-RZ24K-RQ18K-RZ17K-RZ14K (±66 / ±24), REQ-REZ 15/12/10/80 (±60 / ±29), MZ20KL-17-14-11 (±60 / ±20), RQ7L-RQ6L-RZ7L-RZ6L (+55 −18 / +30 −10), FRQ60-50 (+71 −48 / +34 −27), FRZ60 (+64 −44 / +34 −27). `max: true` = plage la plus large de la série, réduite avec certaines optiques (dit dans le texte). 35 références ont maintenant une plage relevée (5 avant).
+2. `app/stage.js` — `vpShift` ne rend plus jamais « pas de limite » : sans relevé, plage TYPE `SHTYP` (V ±50 %, H ±20 %), annoncée comme telle (⚠, trait pointillé) ; le générique « VP ultra-courte focale » (`ust: true`) : pas de décalage (`SHUST`). Une optique ultra-courte interchangeable non relevée garde la plage type (certaines se décalent beaucoup, ex. ET-D3LEU100).
+3. Zone combinée : `shiftFit(SH, h, v, moved)` — losange |h|/Hmax + |v|/Vmax ≤ 1 autour de la position de repos (forme prudente, celle que Sony chiffre dans ses notices ; `zone: 'rect'` sur une plage = axes indépendants, à n'écrire que si la notice le dit). L'axe que l'on bouge s'arrête au bord, l'autre ne bouge pas (comme le moteur). Appliqué dans `vpOptics`, à l'écriture (`onInput`), au changement d'optique.
+4. Inspecteur, section Optique : curseurs bornés à la plage, schéma « Zone de décalage » (`shiftZone`, point de la position actuelle mis à jour pendant le réglage), origine de la plage écrite dessous.
+5. Modèle 3D : l'optique est un groupe à part (`r.vpLensG`, hors `bake`) qui glisse devant le corps (indicatif : 50 % = 4,5 cm) ; le corps ne tourne pas.
+6. `app/video.js`, « Viser → Décaler l'optique » : le décalage d'abord ; s'il ne suffit pas, le projecteur ne s'incline que du reste et le message dit de combien de degrés, et pourquoi (plage du fabricant, plage type, plage maxi selon l'optique).
+
+**Vérifié** : `tools/t165.py` (25 contrôles : plages, zone, image qui reste un rectangle de même taille et glisse du bon pourcentage, corps immobile, optique qui glisse, curseurs, schéma, visée) ; capture `shots/t165-insp.png`.
+
+**Pas fait / pas vérifié**
+- Les 60 autres références (Epson PU/PQ/L, Christie Griffyn/Crimson/HS/iS, Digital Projection, Barco G62/G100/HDX/UDX FLEX, Panasonic MZ882/MZ880/MZ16KL/VMZ71/RZ120) restent en plage TYPE : à relever série par série, même méthode (une ligne dans `SER`).
+- La plage par OPTIQUE n'est relevée que pour les références d'origine (Panasonic RZ21K, Christie M 4K25) ; ailleurs c'est la plage de la série.
+- La FORME exacte de la zone (schéma de chaque notice) n'est relevée nulle part : losange prudent partout. Il peut refuser une combinaison que le vrai appareil accepte, jamais l'inverse.
+- Barco : deux documents se contredisent sur l'horizontal de l'I600 (30 % dans le manuel en ligne, 50 % dans une ancienne fiche produit) ; le manuel a été retenu.
+- Pas essayé sur la machine de Benjamin ni comparé à un vrai I600.

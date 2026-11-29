@@ -128,6 +128,21 @@ CATALOG.push(
     if (mo && mo.includes(';')) for (const seg of mo.split(/;|\bet\b|\)/)){ const m = seg.trim().match(/(\d+(?:[.,]\d+)?)(?:\s*-\s*(\d+(?:[.,]\d+)?))?(?:\s*:\s*1)?(?:\s*UST)?$/); if (!m) continue; const a = num(m[1]), b = m[2] ? num(m[2]) : a; if (!(a > .15 && b >= a && b < 25)) continue; const id = 'n-' + a + '-' + b; if (!L.some(l => l.id === id)) L.push({ id, name: (a === b ? fr(a) : fr(a) + '–' + fr(b)) + ':1' + (a === b ? ' (fixe)' : ''), throw: [a, b] }); }
     else if (std){ const m = std.match(/^([\w-]+),.*rapport (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)/); if (m) L.push({ id: m[1], name: m[1] + ' (optique standard, ' + fr(m[2]) + '–' + fr(m[3]) + ':1)', throw: [+m[2], +m[3]] }); }
     if (L.length){ L.sort((p, q) => p.throw[0] - q.throw[0]); const d = L.find(l => l.throw[0] <= 1.5 && l.throw[1] >= 1.5 && l.throw[0] < l.throw[1]) || L.find(l => l.throw[0] < l.throw[1]) || L[0]; c.over.lenses = L; c.over.lens = d.id; if (!c.over.throw) c.over.throw = d.throw; c.over.lensNominal = true; c.over.lensSrc = 'Rapports nominaux écrits dans la fiche de l\'appareil (' + (c.src || 'source du catalogue') + ') ; plage de décalage non relevée'; } } }
+// ---- 4.72.6 : plages de décalage d'optique relevées par SÉRIE sur les documents des fabricants (demande de Benjamin, 29.11 : « le rapport de décalage est dans la doc de chaque projecteur »).
+// Toujours en % de l'image ENTIÈRE, projecteur posé (haut et droite positifs). max: true = plage la plus large de la série, qui se réduit avec certaines optiques (dit dans le texte).
+// Une série absente de cette table reste « non relevée » : le logiciel applique alors une plage type, annoncée comme telle (stage.js, SHTYP).
+{ const PA = 'Panasonic, fiche technique de la série (docs.connect.panasonic.com)', SER = [
+    [/^panasonic-pt-rq50k$/, { v: [-45, 45], h: [-16, 16], max: true }, 'V ±45 %, H ±16 % (±25 % / ±8 % avec l\'ET-D3QT600)', PA],
+    [/^panasonic-pt-(rq35k|rz34k)$/, { v: [-55, 55], h: [-20, 20], max: true }, 'V ±55 %, H ±20 % (±44 % / ±15 % avec ET-D75LE6 / ET-D3LEW60, ±48 % / ±15 % avec ET-D3LEW200)', PA],
+    [/^panasonic-pt-(rq25k|rz24k|rq18k|rz17k|rz14k)$/, { v: [-66, 66], h: [-24, 24], max: true }, 'V ±66 %, H ±24 % (±52 % / ±18 % avec ET-D75LE6)', PA],
+    [/^panasonic-pt-re[qz](15|12|10|80)$/, { v: [-60, 60], h: [-29, 29], max: true }, 'V ±60 %, H ±29 % avec ET-C1W400 / W500 / S600 / T700 (±50 % / ±23 % avec ET-C1W300 / U100)', PA],
+    [/^panasonic-pt-mz(20|17|14|11)kl$/, { v: [-60, 60], h: [-20, 20], max: true }, 'V ±60 %, H ±20 % (V ±40 % avec ET-EMW200, ±50 % avec ET-EMW300, +50 / −20 % avec ET-EMU100)', PA],
+    [/^panasonic-pt-r[qz][76]l$/, { v: [-18, 55], h: [-10, 30], max: true }, 'V +55 / −18 %, H +30 / −10 % avec les zooms ET-DLE085 à DLE450 (moins avec ET-DLE060)', PA],
+    [/^panasonic-pt-frq(60|50)$/, { v: [-48, 71], h: [-27, 34] }, 'V +71 / −48 %, H +34 / −27 % (manuel)', PA],
+    [/^panasonic-pt-frz60$/, { v: [-44, 64], h: [-27, 34] }, 'V +64 / −44 %, H +34 / −27 % (manuel)', PA],
+    [/^barco-i600-/, { v: [-55, 55], h: [-15, 15], max: true }, 'vertical jusqu\'à 110 %, horizontal jusqu\'à 30 %, « selon l\'optique » (100 % = une demi-image, soit V ±55 % et H ±15 % de l\'image entière)', 'Barco, manuel d\'installation I600 (R5917789), annexe A'],
+  ];
+  for (const c of CATALOG){ if (c.fam !== 'videoproj') continue; const e = SER.find(x => x[0].test(c.id)); if (!e) continue; c.over = c.over || {}; if (c.over.shift === undefined){ c.over.shift = e[1]; c.over.shiftSrc = e[3]; } c.spec = c.spec || {}; if (!c.spec['Décalage d\'optique (fiche)']) c.spec['Décalage d\'optique (fiche)'] = e[2]; } }
 // ---- classement fin, déduit de ce que dit la fiche (jamais une donnée ajoutée) : sert au rangement et au choix du modèle 3D
 for (const c of CATALOG){ const s = c.spec || {}, T = ((s.Type || '') + ' ' + c.model).toLowerCase();
   if (c.fam === 'boitier') c.fam = s['Capacité de levage'] ? 'moteur' : (s['Charge maximale'] || s['Hauteur maximale']) ? 'levage' : /console|pupitre|surface|mixer|mélangeur|table de mixage|wing|desk/.test(T) ? 'console' : /ampli|processeur|stage ?box|rack|interface|engine|moteur de mixage/.test(T) ? 'rack' : /direct|\bdi\b/.test(T) ? 'di' : 'boitier';
