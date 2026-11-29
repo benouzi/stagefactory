@@ -1024,4 +1024,4 @@ Benjamin : « Un truc important à changer. Je veux que le mode spectacle ne s'e
 - `tools/h.py` : les essais écrits avant comptaient sur l'enclenchement à la pose (niveaux lus dans le noir) → `STAGE.place` l'enclenche dans le harnais, comme avant ; `SF_NOLIVE=1` = comportement réel. **Un nouvel essai qui lit la lumière doit appeler `STAGE.setLive(true)` lui-même.**
 - Essai `t161` (14 contrôles, `SF_NOLIVE=1`, pose à la vraie souris depuis la bibliothèque, bouton cliqué).
 - Pas vérifié : sur son PC ; la démonstration (`?demo` / « Ouvrir la démonstration ») n'a pas été regardée — si elle s'ouvrait en mode spectacle par un autre chemin, le signaler.
-
+- `local/mcp-tools.json` (liste d'outils de secours, lue par le connecteur quand le logiciel est fermé) : description de `set_show` corrigée à la main APRÈS la construction des installeurs 4.72.1 — ils contiennent encore l'ancienne ; sans effet quand le logiciel est ouvert (la page publie la liste à jour). `t49` réécrit ce fichier avec la liste de secours si la page n'a pas encore publié la sienne : à surveiller.
