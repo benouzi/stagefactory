@@ -24,7 +24,7 @@ export function initProg(A, ST){
     for (const id in to){ const ob = ST.byId(id); if (!ob) continue; const L = LAST.get(id) || ob, f = from[id] = {}; for (const a in to[id]) f[a] = (r.on && r.cur[id] && r.cur[id][a] !== undefined ? r.cur[id][a] : L[a]) ?? to[id][a];
       const rr = ST.RT.get(id); if (rr && to[id].fx && f.fx !== to[id].fx){ rr.fxFrom = f.fx || 'fixe'; rr.fxMix = 0; } }
     Object.assign(r, { cue: i, on: true, t0: ++clock, k: 0, dur: o.instant ? 0 : cue.fade ?? 1.5, from, to, cur: from, clean: rel ? clean : null, hazeFrom: S.haze, haze: cue.haze });
-    if (si === 0){ UI.cue = i; UI.autoT = 0; } if (S.black) S.black = false; if (!A.live) ST.setLive(true); return true;
+    if (si === 0){ UI.cue = i; UI.autoT = 0; } if (S.black) S.black = false; ST.liveHint?.(); /* 4.72.1 : lancer une mémoire n'enclenche plus le mode spectacle */ return true;
   }
   function off(si){ const r = RTS[si]; if (!r || !r.on) return; r.on = false; const P = prog();
     for (const id in r.to){ const ob = ST.byId(id); if (!ob || (P[id] && 'dim' in P[id]) || hasSource(id, 'dim', si)) continue; ob.dim = 0; const L = LAST.get(id); if (L) L.dim = 0; const rr = ST.RT.get(id); if (rr) rr.fxFrom = null; }

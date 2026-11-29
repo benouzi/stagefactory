@@ -77,14 +77,14 @@ export function initAudio(A, ST, AUD){
   panel.addEventListener('click', e => { const a = e.target.closest('[data-au]')?.dataset.au; if (!a) return;
     if (a === 'close') toggle(false);
     else if (a === 'file'){ const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac'; i.onchange = () => i.files[0] && load(i.files[0]); i.click(); }
-    else if (a === 'play' && st.el){ ensure(); st.ctx.resume(); if (playing()) st.el.pause(); else { st.el.play().catch(() => ST.toast('Lecture refusée par le navigateur.', true)); if (!A.live) ST.setLive(true); } setTimeout(render, 60); }
+    else if (a === 'play' && st.el){ ensure(); st.ctx.resume(); if (playing()) st.el.pause(); else { st.el.play().catch(() => ST.toast('Lecture refusée par le navigateur.', true)); ST.liveHint?.(); } setTimeout(render, 60); }
     else if (a === 'stop' && st.el){ st.el.pause(); st.el.currentTime = 0; render(); }
     else if (a === 'tap'){ const now = performance.now(); taps = taps.filter(t => now - t < 2500); taps.push(now); if (taps.length >= 3){ const iv = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); st.bpm = Math.max(40, Math.min(220, 60000 / iv)); st.auto = false; cfg().bpm = st.bpm; const cb = panel.querySelector('[data-au=auto]'); if (cb) cb.checked = false; } st.beat = 1; } });
   panel.addEventListener('input', e => { const el = e.target, a = el.dataset.au;
     if (a === 'seek' && st.el && st.el.duration) st.el.currentTime = el.value / 1000 * st.el.duration; else if (a === 'vol'){ ensure(); st.gain.gain.value = +el.value; } else if (a === 'sens'){ cfg().sens = +el.value; ST.touch(); }
     else if (el.dataset.aa){ (cfg().groups[el.dataset.aa] ??= { mode: '' }).amt = +el.value; ST.touch(); } });
   panel.addEventListener('change', e => { const el = e.target, a = el.dataset.au;
-    if (a === 'auto') st.auto = el.checked; else if (a === 'clock'){ st.clockOn = el.checked; st.clock = 0; if (st.clockOn && !A.live) ST.setLive(true); }
+    if (a === 'auto') st.auto = el.checked; else if (a === 'clock'){ st.clockOn = el.checked; st.clock = 0; if (st.clockOn) ST.liveHint?.(); }
     else if (el.dataset.ag !== undefined && el.tagName === 'SELECT'){ ST.pushUndo(0, 'Réaction audio'); (cfg().groups[el.dataset.ag] ??= { amt: .8 }).mode = el.value; ST.touch(); } });
   function toggle(f){ st.open = f ?? !st.open; panel.style.display = st.open ? 'block' : 'none'; if (st.open) render(); }
   window.AUDIO = { toggle, st, load, cfg, render, MODES, isOpen: () => st.open, test: (b, m, h, beat) => { st.bass = b; st.mid = m; st.high = h; st.lvl = (b + m + h) / 3; if (beat){ st.beat = 1; st.nb++; } AUD.on = Object.values(cfg().groups).some(g => g && g.mode); } };

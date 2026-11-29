@@ -1015,3 +1015,13 @@ Repassent : t159, t49, t157, t155, t152, t48, t154, t76, t140, t40, a1 (0 erreur
 
 **Suite** : lot A (recette des points 109 à 115 sur son PC + fluidité dans la nouvelle fenêtre), puis C (rendu), puis D (structures).
 
+## 117. 4.72.1 — le mode spectacle ne s'enclenche QUE par son bouton (29.11.2026, 10 h 13)
+Benjamin : « Un truc important à changer. Je veux que le mode spectacle ne s'enclenche seulement quand on appuie sur le bouton. On doit pouvoir déposer les machines sans le déclencher. »
+- **Retirés, tous les enclenchements automatiques** : pose d'un projecteur ou d'un vidéoprojecteur (`place` dans `stage.js` — c'était celui qui le gênait), ouverture du pupitre (`desk.js toggle`), lancement d'une mémoire (`prog.js`), enchaînement automatique (`stage.js` et `desk.js`), lecture de la musique et horloge (`audio.js`), `autoplay` de l'outil `set_show` (`ai.js`).
+- **Restent, parce que ce sont des demandes explicites** : le bouton « Mode spectacle » de la barre du haut, Affichage → Mode spectacle, le bouton du pupitre, et `set_show { live: true }` quand l'utilisateur le demande à l'assistant. La consigne donnée à l'assistant (`context()` dans `ai.js`) et la description de l'outil disent maintenant de NE PAS le faire de lui-même.
+- Les extinctions automatiques sont gardées (projet chargé sans aucune lumière, changement d'ambiance de salle).
+- `liveHint()` (`stage.js`, exporté) : quand on lance une mémoire, l'enchaînement ou la musique alors que le mode est éteint, UN message par séance le dit (« la lumière de service reste allumée »). Rien à la pose d'un appareil. À retirer s'il le trouve de trop.
+- `tools/h.py` : les essais écrits avant comptaient sur l'enclenchement à la pose (niveaux lus dans le noir) → `STAGE.place` l'enclenche dans le harnais, comme avant ; `SF_NOLIVE=1` = comportement réel. **Un nouvel essai qui lit la lumière doit appeler `STAGE.setLive(true)` lui-même.**
+- Essai `t161` (14 contrôles, `SF_NOLIVE=1`, pose à la vraie souris depuis la bibliothèque, bouton cliqué).
+- Pas vérifié : sur son PC ; la démonstration (`?demo` / « Ouvrir la démonstration ») n'a pas été regardée — si elle s'ouvrait en mode spectacle par un autre chemin, le signaler.
+

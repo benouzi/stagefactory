@@ -25,6 +25,8 @@ def open_app(p, w=900, h=560, quality='basse'):
     pg.goto(BASE+'index.html'+('' if os.environ.get('SF_BLANK') else '?demo'))
     pg.wait_for_function("window.STAGE && document.querySelector('#loader').style.display==='none'",timeout=240000)
     pg.evaluate(f"(()=>{{const e=document.querySelector('#qual');e.value='{quality}';e.dispatchEvent(new Event('change'))}})()")
+    # 4.72.1 : poser un appareil n'enclenche plus le mode spectacle. Les essais écrits avant comptaient dessus (niveaux lus dans le noir) : STAGE.place l'enclenche ici, comme avant. SF_NOLIVE=1 : comportement réel du logiciel.
+    if not os.environ.get('SF_NOLIVE'): pg.evaluate("(()=>{const P=STAGE.place;STAGE.place=function(){const o=P.apply(this,arguments);try{const t=o&&STAGE.typeOf(o);if(t&&(t.cat==='lum'||t.cat==='vid')&&!APP.live)STAGE.setLive(true)}catch(e){}return o}})()")
     return b,pg,errs
 def gdtf_bytes():
     xml='''<?xml version="1.0" encoding="UTF-8"?><GDTF DataVersion="1.2"><FixtureType Name="TestSpot" LongName="Test Spot 700" Manufacturer="Acme" FixtureTypeID="AAAA-1111">
