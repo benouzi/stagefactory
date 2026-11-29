@@ -748,7 +748,7 @@ function setConfig(id, instant){
 const before = (k, label) => { if (APP.beforeChange) APP.beforeChange(k, label); };
 function customConfig(){ cfgId = null; document.querySelectorAll('#cfg button').forEach(b => b.classList.remove('on')); $('#cfginfo').textContent = 'Configuration personnalisée.'; }
 for (const [id, c] of Object.entries(CONFIGS)){
-  const b = document.createElement('button'); b.innerHTML = `${c.label}<small>${c.sub}</small>`; b.dataset.id = id; b.onclick = () => userConfig(id); $('#cfg').appendChild(b);
+  const b = document.createElement('button'); b.innerHTML = `${c.label}<small>${c.sub}</small>`; b.dataset.id = id; b.onclick = () => window.STAGE && window.STAGE.busy ? window.STAGE.busy('Configuration « ' + c.label + ' »…', () => userConfig(id)) : userConfig(id); $('#cfg').appendChild(b);
 }
 
 // ---------- boîtes dynamiques (marches, praticables, mobilier) ----------
@@ -1472,7 +1472,7 @@ function hud(){
 // ---------- post-traitement ----------
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(PR);
-const renderPass = new RenderPass(scene, persp); composer.addPass(renderPass);
+const renderPass = new RenderPass(scene, persp); composer.addPass(renderPass); APP.composer = composer; APP.drawMode = () => (quality === 'basse' || camera !== persp) ? 'direct' : 'composer';
 const gtao = new GTAOPass(scene, persp, VW(), VH());
 gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.2, samples: 16 });
 gtao.blendIntensity = 1;
@@ -1507,6 +1507,7 @@ function resize(){
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock(); let hudT = 0; let fpsN = 0, fpsT = 0, fpsLow = 0, fpsSaid = false, fpsLast = performance.now();
 renderer.setAnimationLoop(() => {
+  if (APP.hold) return;          // 4.72.3 : image suspendue pendant que la carte graphique prépare l'éclairage sans bloquer (STAGE.prep)
   const dt = Math.min(clock.getDelta(), 0.05);
   stepTribune(dt);
   stepFosse(dt);
@@ -1569,7 +1570,7 @@ const SECTF = {}; function sectionPointsF(z = -1){ const key = z + JSON.stringif
   SECTF.key = key; return SECTF.pts = new Float32Array(out); }
 APP.sectionPointsF = sectionPointsF; APP.sectionPoints = sectionPoints; Object.assign(APP, { setVenue, venueBounds, VDEF, percheLen: i => (VEN.cur.type !== 'param' ? 16 : PERCHES[i] && !PERCHES[i].off ? PERCHES[i].len : VEN.cur.percheLen), percheX: i => (PERCHES[i] && !PERCHES[i].off ? PERCHES[i].x || 0 : 0), PLANS, setPlanData, planXf, planPaint, planBounds, planLayers, venueNorm, MAXP }); Object.defineProperty(APP, 'venue', { get: () => VEN.cur });
 // gros bouton du mode spectacle, toujours visible
-{ const lb = $('#liveBtn'); lb.onclick = () => window.STAGE && window.STAGE.setLive(!APP.live); setInterval(() => { if (lb.classList.contains('on') !== !!APP.live){ lb.classList.toggle('on', !!APP.live); lb.querySelector('span').textContent = APP.live ? 'SPECTACLE' : 'Mode spectacle'; lb.title = APP.live ? 'Mode spectacle actif : cliquer pour revenir à la lumière de service' : 'Passer en mode spectacle : éteint la lumière de service, allume projecteurs et vidéo'; } }, 150); }
+{ const lb = $('#liveBtn'); lb.onclick = () => window.STAGE && window.STAGE.goLive(); setInterval(() => { if (lb.classList.contains('on') !== !!APP.live){ lb.classList.toggle('on', !!APP.live); lb.querySelector('span').textContent = APP.live ? 'SPECTACLE' : 'Mode spectacle'; lb.title = APP.live ? 'Mode spectacle actif : cliquer pour revenir à la lumière de service' : 'Passer en mode spectacle : éteint la lumière de service, allume projecteurs et vidéo'; } }, 150); }
 setMode('orbit');
 setAmb('service');
 // version installée : la fenêtre prend toute la zone utile de l'écran (elle s'ouvrait à une taille fixe, parfois plus grande que l'écran)
