@@ -32,8 +32,8 @@
 
   <!-- nouvelle fenêtre : on propose la reprise -->
   <section id="vIn" hidden>
-    <h2>Première ouverture dans sa propre fenêtre</h2>
-    <p>StageFactory ne passe plus par Chrome ou Edge : il a maintenant sa fenêtre à lui. Ce que l'ancienne fenêtre gardait en mémoire n'est pas encore ici :</p>
+    <h2 id="hIn">Première ouverture dans sa propre fenêtre</h2>
+    <p id="pIn">StageFactory ne passe plus par Chrome ou Edge : il a maintenant sa fenêtre à lui. Ce que l'ancienne fenêtre gardait en mémoire n'est pas encore ici :</p>
     <ul>
       <li>ton dernier projet (sauvegarde automatique) et les projets mis de côté ;</li>
       <li>tes dispositions de panneaux, favoris, modèles et réglages d'affichage ;</li>
@@ -130,13 +130,14 @@ async function takeIn(){
   if (!s || !s.recu){ lock(false); $('#bSuite').hidden = false; return say('L\'ancienne fenêtre n\'a pas répondu en une minute. Si elle affiche une question, réponds-y puis réessaie.', 'err'); }
   try {
     const head = await get('/api/migr/get?i=-1'), keys = Object.keys(head.ls || {});
-    if (!keys.length && !head.n){ await post('/api/migr/mark', { migr: 'faite' }); say('Il n\'y avait rien à reprendre dans l\'ancienne fenêtre. Ouverture…', 'ok'); return void setTimeout(enter, 1400); }
+    if (!keys.length && !head.n){ if (!Q.has('encore')) await post('/api/migr/mark', { migr: 'faite' }); say('Il n\'y avait rien à reprendre dans l\'ancienne fenêtre. Ouverture…', 'ok'); return void setTimeout(enter, 1400); }
     say('Écriture… ' + keys.length + ' réglage(s), ' + head.n + ' fichier(s)');
     for (const k of Object.keys(lsOnex())) localStorage.removeItem(k);
     let raté = 0; for (const k of keys){ try { localStorage.setItem(k, head.ls[k]); } catch (_){ raté++; } }
     const dbs = {}; let nf = 0;
     for (let i = 0; i < head.n; i++){ const { rec } = await get('/api/migr/get?i=' + i); if (!rec || !DBS[rec.db]) continue; const db = dbs[rec.db] || (dbs[rec.db] = await openDb(rec.db, DBS[rec.db])); await putOne(db, rec.store, dec(rec.key), dec(rec.val)); nf++; }
     for (const d of Object.values(dbs)) d.close();
+    try { localStorage.setItem('sf.disque.attente', '["*"]'); } catch (_){ }          // dossier de données (app/disque.js) : ce qui vient d'être repris REMPLACE ce que le dossier contenait
     await post('/api/migr/mark', { migr: 'faite' });
     say('Repris : ' + (keys.length - raté) + ' réglage(s) et ' + nf + ' fichier(s)' + (raté ? ' (' + raté + ' réglage(s) trop gros, laissés)' : '') + '. Ouverture…', 'ok');
     setTimeout(enter, 1400);
@@ -146,8 +147,13 @@ if (Q.has('out')){ $('#vOut').hidden = false; sendOut(); }
 else {
   $('#vIn').hidden = false;
   if (/Win/i.test(navigator.platform)) $('#winOnly').hidden = false;
+  if (Q.has('encore')){          // relancée depuis Fichier → « Reprendre les réglages de l'ancienne fenêtre… »
+    $('#hIn').textContent = 'Reprendre les réglages de l\'ancienne fenêtre';
+    $('#pIn').innerHTML = '<b>Cela remplace</b> le projet en cours et les réglages de cette fenêtre par ce que l\'ancienne fenêtre (Chrome ou Edge) gardait en mémoire :';
+    $('#bNo').textContent = 'Annuler, revenir au logiciel'; $('#bSkip').textContent = 'Revenir au logiciel sans rien changer';
+  }
   $('#bGo').onclick = takeIn; $('#bRetry').onclick = takeIn;
-  $('#bNo').onclick = async () => { lock(true); try { await post('/api/migr/mark', { migr: 'refusee' }); } catch (_){ } enter(); };
+  $('#bNo').onclick = async () => { lock(true); if (!Q.has('encore')) try { await post('/api/migr/mark', { migr: 'refusee' }); } catch (_){ } enter(); };
   $('#bSkip').onclick = enter;
 }
 </script>

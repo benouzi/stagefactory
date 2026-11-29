@@ -12,6 +12,7 @@ def route(r):
         except Exception as e: return r.abort()
     if u.startswith(BASE):
         f=os.path.join(APP,u[len(BASE):].split('?')[0] or 'index.html')
+        if not os.path.isfile(f): return r.fulfill(status=404,body='',content_type='text/plain')          # (4.72) une route de la passerelle appelée sans passerelle : 404, comme en vrai, au lieu de faire tomber l'essai
         return r.fulfill(path=f,content_type=CT.get(os.path.splitext(f)[1],'text/plain'))
     return r.abort()
 def open_app(p, w=900, h=560, quality='basse'):

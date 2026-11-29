@@ -131,15 +131,70 @@ function ndiRoute(p, req, res){ const q = new URL(req.url, 'http://x').searchPar
 // Le projet en cours, les dispositions, les favoris, les fiches GDTF et les plans sont gardés PAR LE NAVIGATEUR (localStorage « onex.* », IndexedDB « stagefactory », « stagefactory-gdtf »).
 // La fenêtre StageFactory a son propre stockage, vide au départ : la page migr.html, ouverte une fois dans l'ancien navigateur, envoie tout ici ; la même page, dans la nouvelle fenêtre, le reprend.
 const MIG = { ls: null, recs: [], done: false, browser: '', t: 0 };
+const diskHas = () => { try { return DISK_ON && fs.readdirSync(path.join(dataDir(), 'reglages')).some(n => n.endsWith('.txt')); } catch (_){ return false; } };          /* le dossier de données a déjà des réglages : rien à reprendre du navigateur au premier lancement */
 function migrRoute(p, req, res){
   const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
   const c = cfgRead(), base = 'http://localhost:' + server.address().port;
   if (p === '/api/migr/page') return void fs.readFile(path.join(__dirname, 'migr.html'), (e, d) => { if (e){ res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' }); res.end(d); });
-  if (p === '/api/migr/status') return jsonOut(res, 200, { need: COQUE && !(c.coque && c.coque.migr), etat: (c.coque && c.coque.migr) || '', recu: MIG.done, cles: MIG.ls ? Object.keys(MIG.ls).length : 0, fichiers: MIG.recs.length, navigateur: MIG.browser, coque: COQUE });
+  if (p === '/api/migr/status') return jsonOut(res, 200, { need: COQUE && !(c.coque && c.coque.migr) && !diskHas(), etat: (c.coque && c.coque.migr) || '', recu: MIG.done, cles: MIG.ls ? Object.keys(MIG.ls).length : 0, fichiers: MIG.recs.length, navigateur: MIG.browser, coque: COQUE });
   if (p === '/api/migr/open' && req.method === 'POST'){ MIG.ls = null; MIG.recs = []; MIG.done = false; MIG.t = Date.now(); MIG.browser = openUI(base + '/api/migr/page?out=1', 'chrome') || ''; return jsonOut(res, 200, { ok: !!MIG.browser, navigateur: MIG.browser }); }
   if (p === '/api/migr/put' && req.method === 'POST') return void bodyOf(req).then(b => { if (b.ls && typeof b.ls === 'object') MIG.ls = b.ls; if (b.rec && typeof b.rec === 'object') MIG.recs.push(b.rec); if (b.done) MIG.done = true; jsonOut(res, 200, { ok: true }); });
   if (p === '/api/migr/get'){ const i = +new URL(req.url, 'http://x').searchParams.get('i'); return jsonOut(res, 200, i < 0 ? { ls: MIG.ls || {}, n: MIG.recs.length } : { rec: MIG.recs[i] || null }); }
   if (p === '/api/migr/mark' && req.method === 'POST') return void bodyOf(req).then(b => { c.coque = { migr: b.migr === 'faite' ? 'faite' : 'refusee', le: new Date().toISOString().slice(0, 10) }; try { cfgWrite(c); } catch (e){ return jsonOut(res, 200, { ok: false, error: e.message }); } MIG.ls = null; MIG.recs = []; jsonOut(res, 200, { ok: true }); });
+  jsonOut(res, 404, { error: 'inconnu' });
+}
+// ---------------------------------------------------------------- dossier de données : projet en cours, réglages, fiches GDTF, plans et sauvegardes datées dans un DOSSIER de l'ordinateur
+// Avant la 4.72 tout cela n'était gardé que par le navigateur (localStorage « onex.* », IndexedDB) : lié à un profil et à un port, invisible, sans sauvegarde.
+// La page garde son fonctionnement (lecture immédiate dans le navigateur) ; app/disque.js recopie ici chaque écriture et relit tout d'ici au démarrage.
+// Actif pour le logiciel installé (--app ou --coque), ou avec SF_DATA=<dossier>. SF_DATA=off : jamais (essais).
+const DISK_ON = process.env.SF_DATA !== 'off' && (APPMODE || COQUE || !!process.env.SF_DATA);
+let DATA = '';
+function dataDir(){ if (DATA) return DATA; const c = cfgRead(); DATA = (process.env.SF_DATA && process.env.SF_DATA !== 'off' ? process.env.SF_DATA : '') || c.dossier || process.env.SF_DOCS && path.join(process.env.SF_DOCS, 'StageFactory') || path.join(os.homedir(), 'Documents', 'StageFactory');
+  for (const d of ['', 'reglages', 'projets', 'sauvegardes', 'fiches-gdtf', 'plans']) fs.mkdirSync(path.join(DATA, d), { recursive: true });
+  if (!process.env.SF_DATA && c.dossier !== DATA){ c.dossier = DATA; try { cfgWrite(c); } catch (_){ } }          /* noté une fois : la fenêtre StageFactory et l'ancienne fenêtre (Chrome) lisent le même dossier */
+  const lm = path.join(DATA, 'LISEZMOI.txt'); if (!fs.existsSync(lm)) try { fs.writeFileSync(lm, 'STAGEFACTORY - DOSSIER DE DONNEES\r\n\r\nprojets\\       les projets enregistres par Ctrl+S (un fichier .json par projet, ouvrable par Fichier > Ouvrir)\r\nsauvegardes\\   copies datees du projet en cours, faites toutes seules (au plus une toutes les 10 minutes)\r\nreglages\\      le projet en cours et les reglages du logiciel (dispositions, favoris, modeles...)\r\nfiches-gdtf\\   les fiches GDTF importees ou attachees\r\nplans\\         les plans de salle importes\r\n\r\nPour changer d\'ordinateur : copier tout ce dossier au meme endroit sur l\'autre poste.\r\nNe pas modifier le contenu de reglages\\ pendant que StageFactory est ouvert.\r\n'); } catch (_){ }
+  return DATA; }
+const fenc = k => encodeURIComponent(k).replace(/\*/g, '%2A').slice(0, 180), fdec = n => { try { return decodeURIComponent(n); } catch (_){ return null; } };
+const fname = n => { let t = String(n || '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80) || 'Sans titre'; if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(t)) t = '_' + t; return t; };
+const wAtomic = (f, data) => { const tmp = f + '.tmp' + process.pid; fs.writeFileSync(tmp, data); try { fs.renameSync(tmp, f); } catch (_){ /* Windows : le fichier d'arrivée peut être tenu un instant par un antivirus ou par la synchronisation de OneDrive ; on écrit alors dedans directement */ try { fs.writeFileSync(f, data); } finally { try { fs.unlinkSync(tmp); } catch (__){ } } } };
+const rawBody = req => new Promise(ok => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n < 2e8) ch.push(c); }); req.on('end', () => ok(n < 2e8 ? Buffer.concat(ch) : null)); });
+const BK = { last: 0, hash: '' }, stampOf = d => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}`; };
+// sauvegarde datée du projet en cours : au plus une toutes les 10 min, seulement s'il a changé et s'il n'est pas vide ; force = tout de suite (avant une reprise, avant d'écraser un projet enregistré)
+function backup(txt, force, why){ try { const now = Date.now(); if (!txt || (!force && now - BK.last < 600000)) return ''; let d; try { d = JSON.parse(txt); if (typeof d === 'string'){ txt = d; d = JSON.parse(txt); } } catch (_){ return ''; } /* le réglage « onex.show » est le projet sérialisé puis re-sérialisé par le magasin de réglages : on écrit le projet lui-même, lisible par Fichier > Ouvrir */ if (!d || !Array.isArray(d.objs)) return ''; if (!d.objs.length && !(d.cues || []).length && !(d.shapes || []).length && !(d.sups || []).length) return ''; const h = crypto.createHash('sha1').update(txt).digest('hex'); if (h === BK.hash) return '';
+    const dir = path.join(dataDir(), 'sauvegardes'); if (!BK.hash){ const l = fs.readdirSync(dir).filter(n => n.endsWith('.json')).sort(); if (l.length){ try { if (crypto.createHash('sha1').update(fs.readFileSync(path.join(dir, l[l.length - 1]), 'utf8')).digest('hex') === h){ BK.hash = h; BK.last = now; return ''; } } catch (_){ } } }
+    let f = stampOf(new Date()) + ' - ' + fname(d.name) + (why ? ' (' + why + ')' : '') + '.json', i = 2; while (fs.existsSync(path.join(dir, f))) f = f.replace(/( #\d+)?\.json$/, ' #' + (i++) + '.json'); wAtomic(path.join(dir, f), txt); BK.hash = h; BK.last = now; prune(dir); return f; } catch (e){ log('Sauvegarde datée impossible :', e.message); return ''; } }
+// on garde les 40 plus récentes, puis la dernière de chaque jour pendant 60 jours
+function prune(dir){ try { const l = fs.readdirSync(dir).filter(n => /^\d{4}-\d\d-\d\d_\d\dh\d\d .*\.json$/.test(n)).sort().reverse(), seen = new Set(), lim = stampOf(new Date(Date.now() - 60 * 864e5)).slice(0, 10);
+    l.forEach((n, i) => { if (i < 40) return; const day = n.slice(0, 10); if (day >= lim && !seen.has(day)){ seen.add(day); return; } try { fs.unlinkSync(path.join(dir, n)); } catch (_){ } }); } catch (_){ } }
+const BLOB = { gdtf: ['fiches-gdtf', '.gdtf'], plans: ['plans', '.json'] };
+function storeRoute(p, req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  if (!DISK_ON) return jsonOut(res, 200, { on: false });
+  let D; try { D = dataDir(); } catch (e){ return jsonOut(res, 200, { on: false, error: 'Dossier de données inutilisable : ' + e.message }); }
+  const q = new URL(req.url, 'http://x').searchParams, R = path.join(D, 'reglages');
+  try {
+    if (p === '/api/store/all'){ const keys = {}; for (const n of fs.readdirSync(R)){ if (!n.endsWith('.txt')) continue; const k = fdec(n.slice(0, -4)); if (k && k.startsWith('onex.')) try { keys[k] = fs.readFileSync(path.join(R, n), 'utf8'); } catch (_){ } } return jsonOut(res, 200, { on: true, dossier: D, vide: !Object.keys(keys).length, keys }); }
+    if (p === '/api/store/set' && req.method === 'POST') return void bodyOf(req).then(b => { try { const set = b.set && typeof b.set === 'object' ? b.set : {}; let n = 0;
+        for (const k in set){ if (!k.startsWith('onex.') || typeof set[k] !== 'string') continue; wAtomic(path.join(R, fenc(k) + '.txt'), set[k]); n++; if (k === 'onex.show') backup(set[k]); }
+        for (const k of Array.isArray(b.del) ? b.del : []) if (typeof k === 'string' && k.startsWith('onex.')) try { fs.unlinkSync(path.join(R, fenc(k) + '.txt')); } catch (_){ }
+        if (b.all) for (const f of fs.readdirSync(R)){ const k = f.endsWith('.txt') && fdec(f.slice(0, -4)); if (k && !(k in set)) try { fs.unlinkSync(path.join(R, f)); } catch (_){ } }          /* all : le contenu envoyé REMPLACE tout (après une reprise des réglages de l'ancienne fenêtre) */
+        jsonOut(res, 200, { ok: true, n }); } catch (e){ jsonOut(res, 200, { ok: false, error: e.message }); } });
+    if (p === '/api/store/blobs'){ const B = BLOB[q.get('b')]; if (!B) return jsonOut(res, 400, { error: 'inconnu' }); return jsonOut(res, 200, { ids: fs.readdirSync(path.join(D, B[0])).filter(n => n.endsWith(B[1])).map(n => fdec(n.slice(0, -B[1].length))).filter(Boolean) }); }
+    if (p === '/api/store/blob'){ const B = BLOB[q.get('b')], id = q.get('id') || ''; if (!B || !id) return jsonOut(res, 400, { error: 'inconnu' }); const f = path.join(D, B[0], fenc(id) + B[1]);
+      if (req.method === 'GET') return void fs.readFile(f, (e, d) => { if (e){ res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': d.length, 'Cache-Control': 'no-store' }); res.end(d); });
+      if (req.method === 'DELETE'){ try { fs.unlinkSync(f); } catch (_){ } return jsonOut(res, 200, { ok: true }); }
+      if (req.method === 'POST') return void rawBody(req).then(buf => { if (!buf) return jsonOut(res, 200, { ok: false, error: 'trop gros' }); try { wAtomic(f, buf); jsonOut(res, 200, { ok: true }); } catch (e){ jsonOut(res, 200, { ok: false, error: e.message }); } }); }
+    // projets enregistrés (Ctrl+S) et sauvegardes datées
+    if (p === '/api/store/liste'){ const ls = d => fs.readdirSync(path.join(D, d)).filter(n => n.endsWith('.json')).map(n => { const st = fs.statSync(path.join(D, d, n)); return { f: n, t: st.mtimeMs, o: st.size }; }).sort((a, b) => b.t - a.t); return jsonOut(res, 200, { dossier: D, projets: ls('projets'), sauvegardes: ls('sauvegardes').slice(0, 120) }); }
+    if (p === '/api/store/projet' && req.method === 'POST') return void bodyOf(req).then(b => { try { if (typeof b.json !== 'string' || b.json.length < 2) return jsonOut(res, 200, { ok: false, error: 'projet vide' }); const f = path.join(D, 'projets', fname(b.nom) + '.json');
+        let old = ''; if (fs.existsSync(f)){ try { const prev = JSON.parse(fs.readFileSync(f, 'utf8')); delete prev.gdtfFiles; delete prev.planData; old = backup(JSON.stringify(prev), true, 'avant enregistrement'); } catch (_){ } }          /* la version précédente du fichier part dans les sauvegardes datées (sans ses pièces lourdes) */
+        wAtomic(f, b.json); jsonOut(res, 200, { ok: true, fichier: f, ancien: old }); } catch (e){ jsonOut(res, 200, { ok: false, error: e.message }); } });
+    if (p === '/api/store/projet' && req.method === 'GET'){ const d = q.get('d') === 's' ? 'sauvegardes' : 'projets', n = q.get('f') ? path.basename(q.get('f')) : fname(q.get('nom')) + '.json', f = path.join(D, d, n); if (!n.endsWith('.json') || !fs.existsSync(f)) return jsonOut(res, 200, { ok: false, absent: true });
+      return jsonOut(res, 200, { ok: true, fichier: f, t: fs.statSync(f).mtimeMs, json: fs.readFileSync(f, 'utf8') }); }
+    if (p === '/api/store/sauver' && req.method === 'POST'){ let t = ''; try { t = fs.readFileSync(path.join(R, fenc('onex.show') + '.txt'), 'utf8'); } catch (_){ } return void bodyOf(req).then(b => jsonOut(res, 200, { ok: true, fichier: backup(typeof b.json === 'string' ? b.json : t, true, fname(b.motif || '').slice(0, 30)) })); }
+    if (p === '/api/store/ouvrir' && req.method === 'POST') return void bodyOf(req).then(b => { const d = path.join(D, ['projets', 'sauvegardes'].includes(b.quoi) ? b.quoi : ''), W = process.platform === 'win32', M = process.platform === 'darwin';
+      if (!process.env.SF_NO_OPEN) exec(W ? `explorer "${d}"` : M ? `open "${d}"` : `xdg-open "${d}"`, () => { }); jsonOut(res, 200, { ok: true, dossier: d }); });
+  } catch (e){ return jsonOut(res, 200, { ok: false, error: e.message }); }
   jsonOut(res, 404, { error: 'inconnu' });
 }
 const server = http.createServer((req, res) => {
@@ -152,6 +207,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/mcp/')) return mcpRoute(p, req, res);
   if (p.startsWith('/api/ndi/')) return ndiRoute(p, req, res);
   if (p.startsWith('/api/migr/')) return migrRoute(p, req, res);
+  if (p.startsWith('/api/store/')) return storeRoute(p, req, res);
   const f = path.normalize(path.join(ROOT, p)); if (!f.startsWith(ROOT)){ res.writeHead(403); return res.end(); }
   fs.readFile(f, (e, data) => { if (e){ res.writeHead(404); return res.end('Introuvable'); } res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(data); });
 });

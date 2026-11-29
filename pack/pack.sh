@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 /home/claude/local/build.sh >/dev/null
-SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.71.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
+SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.72.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
 # ---------------- récepteur NDI : koffi (appel de la bibliothèque NDI installée sur l'ordinateur) et son binaire par plateforme. pack/* n'est pas dans git : on les reprend de npm s'ils manquent.
 # (les quatre paquets en UNE commande : installés en deux fois, la seconde retirait koffi)
 KS=$P/koffi-src; KV=3.3.8
@@ -44,8 +44,10 @@ DMX : menu Outils > DMX / réseau.
 - sACN : port UDP 5568, univers 1 à 4 par défaut (réglable).
 - Console sur le même PC (grandMA3 onPC, Titan, MadMapper) : préférer le sACN, ou l'Art-Net vers 127.0.0.1.
 
-Le projet est sauvegardé automatiquement. Pour le transporter : Fichier > Exporter le projet (.json).
-Désinstaller : Paramètres > Applications > StageFactory.
+Le projet, les réglages, les fiches GDTF et les plans sont gardés dans Documents > StageFactory
+(Fichier > Ouvrir le dossier de données), avec des sauvegardes datées du projet. Ctrl+S enregistre le projet
+dans le sous-dossier « projets ». Pour changer d'ordinateur : copier ce dossier, ou Fichier > Exporter le projet (.json).
+Désinstaller : Paramètres > Applications > StageFactory (le dossier Documents > StageFactory n'est pas effacé).
 TXT
 sed -i 's/$/\r/' $P/win/LISEZMOI.txt
 cat > $P/onex.nsi <<NSI
@@ -160,12 +162,42 @@ PL
 # Lance le serveur local et la passerelle DMX ; il s'arrête quand la fenêtre de l'application est fermée.
 R="$(cd "$(dirname "$0")/../Resources" && pwd)"
 mkdir -p "$HOME/Library/Logs"
-L="$HOME/Library/Logs/OnexPreviz.log"; E="$R/Electron.app/Contents/MacOS/Electron"
+L="$HOME/Library/Logs/OnexPreviz.log"; SRC="$R/Electron.app"; WANT="@VER@-@EV@"
+DST="$HOME/Library/Application Support/StageFactory/Fenetre/StageFactory.app"
 cd "$R" || exit 1
-# la fenêtre StageFactory (moteur embarqué) ; SF_CHROME=1 ou un arrêt en moins de 8 s (elle n'a pas démarré) : ancienne façon, dans Chrome ou Edge
-if [ -x "$E" ] && [ -z "$SF_CHROME" ]; then T0=$(date +%s); SF_ROOT="$R" "$E" "$R/coque" >> "$L" 2>&1; RC=$?; [ $RC -eq 0 ] && exit 0; [ $(( $(date +%s) - T0 )) -ge 8 ] && exit $RC; echo "fenêtre StageFactory non démarrée (code $RC) : ouverture dans le navigateur" >> "$L"; fi
+# La fenêtre du logiciel est l'Electron officiel, livré tel quel dans ce paquet (signature d'origine intacte).
+# Pour qu'elle s'appelle « StageFactory » dans le Dock et la barre des menus, avec notre icône, il faut changer son Info.plist,
+# ce qui casse sa signature : on travaille donc sur une COPIE, dans le dossier de l'utilisateur, re-signée sur ce Mac par l'outil
+# du système (codesign, signature locale « ad hoc », sans certificat). Refait à chaque nouvelle version. Au moindre échec : l'Electron d'origine.
+pset(){ /usr/libexec/PlistBuddy -c "Set :$1 $2" "$3" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$3"; }
+prep(){
+  [ -x /usr/bin/codesign ] && [ -x /usr/libexec/PlistBuddy ] || return 1
+  rm -rf "$DST"; mkdir -p "$(dirname "$DST")" || return 1
+  cp -cR "$SRC" "$DST" 2>/dev/null || { rm -rf "$DST"; cp -R "$SRC" "$DST" || return 1; }
+  local P="$DST/Contents/Info.plist"
+  pset CFBundleName StageFactory "$P" && pset CFBundleDisplayName StageFactory "$P" && pset CFBundleIdentifier ch.benjaminducrot.stagefactory "$P" || return 1
+  cp "$R/icon.icns" "$DST/Contents/Resources/electron.icns" || return 1
+  echo "$WANT" > "$DST/Contents/Resources/sf-version"
+  /usr/bin/codesign --force --deep --sign - "$DST" >> "$L" 2>&1 || return 1
+  /usr/bin/codesign --verify --deep "$DST" >> "$L" 2>&1 || return 1
+}
+run(){ # $1 = application Electron à lancer ; rend 0 si elle a tourné (fermée normalement, ou arrêtée après plus de 8 s), 1 si elle n'a pas démarré
+  [ -x "$1/Contents/MacOS/Electron" ] || return 1
+  local T0=$(date +%s); SF_ROOT="$R" "$1/Contents/MacOS/Electron" "$R/coque" >> "$L" 2>&1; local RC=$?
+  [ $RC -eq 0 ] && return 0; [ $(( $(date +%s) - T0 )) -ge 8 ] && return 0
+  echo "$(date) : $1 n'a pas démarré (code $RC)" >> "$L"; return 1
+}
+if [ -z "$SF_CHROME" ]; then          # SF_CHROME=1 : forcer l'ancienne façon (fenêtre Chrome ou Edge)
+  KO="$(dirname "$DST")/echec"          # une préparation ratée pour cette version n'est pas retentée à chaque lancement (elle copie 250 Mo)
+  if [ "$(cat "$DST/Contents/Resources/sf-version" 2>/dev/null)" != "$WANT" ] && [ "$(cat "$KO" 2>/dev/null)" != "$WANT" ]; then echo "$(date) : préparation de la fenêtre StageFactory ($WANT)" >> "$L"; prep || { echo "$(date) : préparation impossible, fenêtre d'origine (nommée Electron)" >> "$L"; rm -rf "$DST"; mkdir -p "$(dirname "$DST")" && echo "$WANT" > "$KO"; }; fi
+  [ "$(cat "$DST/Contents/Resources/sf-version" 2>/dev/null)" = "$WANT" ] && run "$DST" && exit 0
+  [ -d "$DST" ] && { echo "$(date) : copie signée retirée" >> "$L"; rm -rf "$DST"; echo "$WANT" > "$KO"; }
+  run "$SRC" && exit 0
+  echo "$(date) : ouverture dans le navigateur" >> "$L"
+fi
 exec ./node serveur.js --app >> "$L" 2>&1
 SH
+  sed -i "s/@VER@/$VER/; s/@EV@/$EV/" "$A/Contents/MacOS/onex"
   chmod +x "$A/Contents/MacOS/onex"
   cat > "$P/mac/$1/LISEZMOI.txt" <<'TXT'
 ONEX — PRÉVISUALISATION 3D (Mac)
@@ -176,7 +208,9 @@ ONEX — PRÉVISUALISATION 3D (Mac)
    Si macOS dit que l'application est endommagée, ouvrir le Terminal et coller :
    xattr -dr com.apple.quarantine "/Applications/StageFactory.app"
 3. L'application s'ouvre dans sa propre fenêtre : ni Chrome ni Edge ne sont nécessaires.
-   Dans le Dock et la barre des menus elle porte encore le nom « Electron » (son moteur d'affichage).
+   Au premier lancement de chaque version, StageFactory prépare sa fenêtre (quelques secondes) : il copie son moteur
+   d'affichage dans ~/Library/Application Support/StageFactory/Fenetre, lui donne son nom et son icône, et le signe
+   sur ce Mac avec l'outil du système (codesign). Si cela échoue, la fenêtre s'ouvre quand même, sous le nom « Electron ».
    La passerelle DMX tourne en arrière-plan et s'arrête quand la fenêtre est fermée.
    Au premier lancement, StageFactory propose de reprendre ce que l'ancienne fenêtre Chrome gardait en mémoire.
    Si la fenêtre ne s'ouvre pas, le logiciel s'ouvre comme avant, dans Chrome ou Edge.
@@ -187,7 +221,8 @@ DMX : menu Outils > DMX / réseau.
 - sACN : port UDP 5568, univers 1 à 4 par défaut (réglable).
 - Console sur le même Mac (grandMA3 onPC, MadMapper) : préférer le sACN, ou l'Art-Net vers 127.0.0.1.
 
-Le projet est sauvegardé automatiquement. Pour le transporter : Fichier > Exporter le projet (.json).
+Le projet, les réglages, les fiches GDTF et les plans sont gardés dans Documents > StageFactory
+(Fichier > Ouvrir le dossier de données), avec des sauvegardes datées. Cmd+S enregistre le projet dans « projets ».
 Journal en cas de souci : ~/Library/Logs/OnexPreviz.log
 TXT
   (cd "$P/mac/$1" && zip -qry "$OUT/StageFactory-$1.zip" "StageFactory.app" LISEZMOI.txt)

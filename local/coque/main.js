@@ -19,6 +19,7 @@ const ROOT = findRoot();
 const NODE = process.env.SF_NODE || [path.join(ROOT, 'node.exe'), path.join(ROOT, 'node')].find(f => fs.existsSync(f)) || 'node';
 const ICON = (WIN ? ['icon.ico', 'icon.png'] : ['icon.png']).map(n => path.join(ROOT, n)).find(f => fs.existsSync(f));
 const UD = () => app.getPath('userData'), LOGF = () => path.join(UD(), 'passerelle.log');
+let DOCS = ''; try { DOCS = app.getPath('documents'); } catch (_){ }          /* le vrai dossier Documents (même déplacé dans OneDrive) : la passerelle y range « StageFactory » (dossier de données) */
 let win = null, gw = null, base = '', quitting = false, lastDir = '';
 
 const probe = port => new Promise(ok => { const r = http.get({ host: '127.0.0.1', port, path: '/__onex', timeout: 700 }, q => { let d = ''; q.on('data', c => d += c); q.on('end', () => ok(d === 'onex')); }); r.on('error', () => ok(false)); r.on('timeout', () => { r.destroy(); ok(false); }); });
@@ -30,7 +31,7 @@ async function gateway(){
   return new Promise((ok, ko) => {
     let log; try { fs.mkdirSync(UD(), { recursive: true }); log = fs.createWriteStream(LOGF(), { flags: 'w' }); } catch (_){ }
     let out = '', done = false; const fin = (f, v) => { if (!done){ done = true; clearTimeout(t); f(v); } };
-    try { gw = spawn(NODE, ['serveur.js', '--no-open', '--coque'], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); } catch (e){ return ko(new Error('Node introuvable (' + NODE + ') : ' + e.message)); }
+    try { gw = spawn(NODE, ['serveur.js', '--no-open', '--coque'], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: Object.assign({}, process.env, DOCS ? { SF_DOCS: DOCS } : {}) }); } catch (e){ return ko(new Error('Node introuvable (' + NODE + ') : ' + e.message)); }
     const t = setTimeout(() => fin(ko, new Error('La passerelle n\'a pas démarré en 20 secondes.\n\n' + out.slice(-600))), 20000);
     const on = d => { const s = d.toString(); out += s; if (log) log.write(s); const m = /Adresse : (http:\/\/localhost:\d+)/.exec(out); if (m) fin(ok, m[1]); };
     gw.stdout.on('data', on); gw.stderr.on('data', on);

@@ -22,7 +22,7 @@ def wait(f, t=30, step=.25):
         except Exception: pass
         time.sleep(step)
     return None
-ENV=dict(os.environ, APPDATA=T+'/appdata', SF_ROOT=ROOT, SF_NODE=shutil.which('node'), SF_USERDATA=T+'/coque', SF_TEST_DL=T+'/dl', SF_OLD_BROWSER=T+'/vieux.sh', SF_ARGS=' '.join(GL), ARTNET_PORT='16454', SACN_PORT='15568')
+ENV=dict(os.environ, APPDATA=T+'/appdata', SF_ROOT=ROOT, SF_NODE=shutil.which('node'), SF_USERDATA=T+'/coque', SF_DATA=T+'/donnees', SF_NO_OPEN='1', SF_TEST_DL=T+'/dl', SF_OLD_BROWSER=T+'/vieux.sh', SF_ARGS=' '.join(GL), ARTNET_PORT='16454', SACN_PORT='15568')
 open(T+'/vieux.sh','w').write('#!/bin/sh\nexec %s --no-sandbox --no-first-run --user-data-dir=%s/ancien %s "$@"\n'%(CHROME,T,' '.join(GL))); os.chmod(T+'/vieux.sh',0o755)
 assert not port_open(), 'le port 8765 est déjà pris'
 
@@ -69,6 +69,23 @@ with sync_playwright() as p:
     ck('l\'ancienne fenêtre s\'est refermée', wait(lambda: subprocess.run(['pgrep','-f',T+'/ancien'],capture_output=True).returncode!=0,10) is not None)
     subprocess.run(['pkill','-f',T+'/ancien'])
     time.sleep(2); pg.screenshot(path=OUT+'/t158-logiciel.png')
+    # ---- 2 bis. (4.72) ce qui vient d'être repris part dans le dossier de données ; puis la reprise relancée depuis le menu
+    DD=T+'/donnees'
+    ck('repris → dossier de données : réglage', wait(lambda: json.loads(open(DD+'/reglages/onex.essai.txt',encoding='utf8').read())=={'a':1,'t':'élève'},20) is not None)
+    ck('repris → dossier de données : fiche GDTF', wait(lambda: os.path.getsize(DD+'/fiches-gdtf/AAAA-1111.gdtf')==70000,25) is not None)
+    ck('repris → dossier de données : plan', wait(lambda: 'Salle' in open(DD+'/plans/p1.json',encoding='utf8').read(),10) is not None)
+    pg.evaluate("APP.store.set('essai',{a:9,t:'remplacé ici'})"); time.sleep(1.5)
+    pg.locator('#menus .mn',has_text='Fichier').click(); time.sleep(.3)
+    ck('menu Fichier : « Reprendre les réglages de l\'ancienne fenêtre… »', pg.locator('#menuPop .mi',has_text='ancienne fenêtre').count()==1)
+    pg.locator('#menuPop .mi',has_text='ancienne fenêtre').click(); time.sleep(.5); pg.screenshot(path=OUT+'/t158-reprise-demande.png')
+    pg.locator('#modal button',has_text='Continuer').click()
+    ck('la page de reprise s\'ouvre, en mode « à la demande »', wait(lambda: '/api/migr/page' in pg.evaluate("location.href") and 'Cela remplace' in pg.locator('#pIn').inner_text(),20) is not None)
+    time.sleep(.4); pg.screenshot(path=OUT+'/t158-reprise-encore.png'); pg.locator('#bGo').click()
+    ck('reprise refaite, retour au logiciel', wait(lambda: pg.evaluate("location.pathname") in ('/','/index.html'),90) is not None)
+    pg.wait_for_function("window.STAGE && document.querySelector('#loader') && document.querySelector('#loader').style.display==='none'",timeout=240000)
+    ck('les réglages de l\'ancienne fenêtre ont remplacé ceux d\'ici', pg.evaluate("APP.store.get('essai',null)")=={'a':1,'t':'élève'})
+    ck('… dans le dossier de données aussi', wait(lambda: json.loads(open(DD+'/reglages/onex.essai.txt',encoding='utf8').read())=={'a':1,'t':'élève'},20) is not None)
+    subprocess.run(['pkill','-f',T+'/ancien'])
     # ---- 3. dans la fenêtre : À propos, export (Enregistrer), seconde fenêtre
     about=pg.evaluate("(()=>{ const m=document.querySelector('#menubar,[data-menu]'); return !!window.SF_COQUE })()")
     n0=len(b.contexts[0].pages)
