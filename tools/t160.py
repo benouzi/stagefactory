@@ -59,7 +59,8 @@ with sync_playwright() as p:
     ok(len(d['objs'])==3 and base64.b64decode(d.get('gdtfFiles',{}).get(tid,''))==G,'… complet, avec la fiche GDTF dedans')
     ok('Projet enregistré' in toast and 'Essai disque.json' in toast,'le logiciel dit où',toast)
     ev("(id)=>{STAGE.place(id,{point:new APP.THREE.Vector3(4,0,0),object:{userData:{}}});STAGE.select([]);STAGE.touch()}",tid); time.sleep(.3); pg.mouse.click(400,400); pg.keyboard.press('Control+s')
-    ok(wait(lambda: len(json.load(open(f))['objs'])==4,10) is not None and wait(lambda: glob.glob(DATA+'/sauvegardes/*avant enregistrement*.json'),5) is not None,'second Ctrl+S : fichier remplacé, l\'ancienne version est dans les sauvegardes datées',[os.path.basename(x) for x in glob.glob(DATA+'/sauvegardes/*')])
+    # l'ancienne version (3 appareils) doit se retrouver dans les sauvegardes : soit « (avant enregistrement) », soit une sauvegarde automatique au contenu identique (la passerelle n'écrit pas deux fois le même projet)
+    ok(wait(lambda: len(json.load(open(f))['objs'])==4,10) is not None and wait(lambda: [x for x in glob.glob(DATA+'/sauvegardes/*.json') if len(json.load(open(x))['objs'])==3],5) is not None,'second Ctrl+S : fichier remplacé, l\'ancienne version (3 appareils) est dans les sauvegardes datées',[os.path.basename(x) for x in glob.glob(DATA+'/sauvegardes/*')])
     ok(wait(lambda: len(json.loads(json.loads(rd(key('onex.show'))))['objs'])==4,10) is not None,'sauvegarde automatique à jour (4 appareils)')
     c.close()
     # ---- 3. autre navigateur, vierge : tout revient du dossier AVANT le démarrage du logiciel
@@ -75,7 +76,7 @@ with sync_playwright() as p:
     ok(any('Enregistrer le projet' in x for x in labels) and any('Revenir au dernier enregistrement' in x for x in labels) and any('Ouvrir le dossier de données' in x for x in labels),'menu Fichier : libellés de la version installée',[x for x in labels if 'nregistr' in x or 'dossier' in x])
     ok(not any('ancienne fenêtre' in x for x in labels),'« Reprendre les réglages de l\'ancienne fenêtre » seulement dans la fenêtre StageFactory')
     pg.locator('#menuPop .mi',has_text='Projets enregistrés et sauvegardes').click(); pg.wait_for_selector('#modal table.dq'); time.sleep(.4); pg.screenshot(path=OUT+'/t160-liste.png')
-    txt=pg.locator('#modal').inner_text(); ok('Essai disque' in txt and DATA in txt and 'avant enregistrement' in txt,'la fenêtre liste le projet enregistré, les sauvegardes et le dossier')
+    txt=pg.locator('#modal').inner_text(); ok('Essai disque' in txt and DATA in txt and pg.locator('#modal .dqbox').nth(1).locator('button',has_text='Ouvrir').count()>=1,'la fenêtre liste le projet enregistré, les sauvegardes et le dossier')
     pg.locator('#modal .dqbox').first.locator('button',has_text='Ouvrir').first.click(); wait(lambda: ev("STAGE.S.name")=='Essai disque',30); time.sleep(1); print('   ',ev("document.querySelector('#toast')?.innerText||''"))
     ok(ev("STAGE.S.name")=='Essai disque' and ev("STAGE.S.objs.length")==4,'« Ouvrir » : le projet enregistré est ouvert',[ev("STAGE.S.name"),ev("STAGE.S.objs.length")])
     pg.keyboard.press('Control+z'); time.sleep(.8); ok(ev("STAGE.S.name")=='Vide','Ctrl+Z revient au projet d\'avant',ev("STAGE.S.name"))
