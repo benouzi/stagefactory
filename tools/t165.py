@@ -12,11 +12,14 @@ with sync_playwright() as p:
     s=ev(SHF,'c-panasonic-pt-rq35k'); ok(s and s['v']==[-55,55] and s['h']==[-20,20],'Panasonic PT-RQ35K : ±55 % / ±20 %',s)
     s=ev(SHF,'c-panasonic-pt-frq60'); ok(s and s['v']==[-48,71] and s['h']==[-27,34],'Panasonic PT-FRQ60 : plage dissymétrique de la fiche',s)
     s=ev("(id)=>{const t=STAGE.LIBALL().find(t=>t.id===id);return STAGE.vpShift({hang:'fixe'},t)}",'c-panasonic-pt-frq60'); ok(s['v']==[-71,48] and s.get('hung'),'… retournée quand il est suspendu',s)
+    for i,v,h in (('c-barco-g62-w11',[-50,50],[-15,15]),('c-barco-g100-w22',[-60,60],[-25,25]),('c-epson-eb-pu2220b',[-60,60],[-18,18]),('c-epson-eb-pq2220b',[-58,58],[-16,16]),('c-epson-eb-l30000u',[-65,65],[-30,30]),('c-panasonic-pt-mz882',[-67,67],[-35,35]),('c-panasonic-pt-vmz71',[0,44],[-20,20]),('c-panasonic-pt-rz120',[-16,50],[-10,30]),('c-christie-4k22-hs',[-70,70],[-25,25])):
+        s=ev(SHF,i); ok(bool(s) and s['v']==v and s['h']==h and not s.get('typ'),i+' : plage du fabricant',s)
+    r=ev("([sh,h,v,m])=>STAGE.shiftFit(sh,h,v,m||undefined)",[{'v':[0,44],'h':[-20,20]},0,-10,'v']); ok(r[1]==0,'optique qui ne se décale que vers le haut : rien vers le bas',r)
     s=ev(SHF,'vp12'); ok(s and s.get('typ') and s['v']==[-50,50] and s['h']==[-20,20],'générique : plage type, annoncée comme telle (plus de curseur sans limite)',s)
     s=ev(SHF,'vpust'); ok(s and s.get('none') and s.get('typ'),'générique ultra-courte focale : pas de décalage',s); s=ev("(id)=>{const t=STAGE.LIBALL().find(t=>t.id===id);return STAGE.vpShift({lens:'ET-D3LEU100'},t)}",'c-panasonic-pt-rz21k'); ok(s.get('typ') and not s.get('none'),'optique ultra-courte interchangeable non relevée : plage type, pas « aucun décalage »',s)
     s=ev(SHF,'c-christie-crimson-wu31'); ok(s and s.get('typ'),'référence dont la plage n\'est pas relevée : plage type, marquée',s)
     n=ev("()=>STAGE.LIBALL().filter(t=>t.cat==='vid'&&t.res&&t.throw).map(t=>STAGE.vpShift({},t)).filter(s=>!s||(!s.none&&(s.v[1]-s.v[0]>200||s.h[1]-s.h[0]>120))).length"); ok(n==0,'aucun vidéoprojecteur sans limite de décalage',n)
-    n=ev("()=>STAGE.LIBALL().filter(t=>t.cat==='vid'&&t.res&&t.throw&&!STAGE.vpShift({},t).typ).length"); print('    références avec plage relevée :',n)
+    n=ev("()=>STAGE.LIBALL().filter(t=>t.cat==='vid'&&t.res&&t.throw&&!STAGE.vpShift({},t).typ).length"); print('    références avec plage relevée :',n); ok(n>=70,'au moins 70 vidéoprojecteurs sur 95 ont une plage relevée',n)
     # zone combinée
     F="([sh,h,v,m])=>STAGE.shiftFit(sh,h,v,m||undefined)"; I={'v':[-55,55],'h':[-15,15]}
     ok(ev(F,[I,0,55,''])==[0,55,False] and ev(F,[I,15,0,''])==[15,0,False],'zone : chaque axe atteint son maximum quand l\'autre est au repos')

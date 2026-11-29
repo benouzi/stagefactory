@@ -1115,3 +1115,16 @@ Retour de Benjamin (Barco I600) : « le projecteur ne bougeait pas mais le déca
 - La FORME exacte de la zone (schéma de chaque notice) n'est relevée nulle part : losange prudent partout. Il peut refuser une combinaison que le vrai appareil accepte, jamais l'inverse.
 - Barco : deux documents se contredisent sur l'horizontal de l'I600 (30 % dans le manuel en ligne, 50 % dans une ancienne fiche produit) ; le manuel a été retenu.
 - Pas essayé sur la machine de Benjamin ni comparé à un vrai I600.
+
+## 123. 4.72.7 — suite du relevé des plages de décalage (29.11.2026, 22 h 20)
+
+Feu vert de Benjamin pour relever les références restantes. (La page de présentation : il la fait ailleurs, ne plus y revenir ici.)
+
+**Ajouté à `SER` (`app/catalog.js`)**, toujours en % de l'image entière, texte et source recopiés dans la fiche :
+- Panasonic (docs.connect.panasonic.com, pages « spec » lues) : MZ882/782/682 ±67 / ±35 ; MZ880/780/680 ±67 / ±35 (optique fournie) ; MZ16KL/13KL/10KL ±60 / ±20 ; VMZ71/61/51 V +44 seulement, H ±20 ; RZ120 +50 −16 / +30 −10.
+- Epson (spécifications officielles) : PU2220B/2216B/2213B et PU2120W/2116W/2113W ±60 / ±18 ; PU2010B ±60 / ±18 ; PU1008B/1007B/1006W V ±67 (H ±30 d'après la page des optiques, pas d'après la fiche de la série : à confirmer) ; PQ2220B/2216B/2213B ±58 / ±16 ; L1505UH ±60 / ±18 ; L30000U ±65 / ±30.
+- Barco : G62 (manuel R5914653 : 100 % / 30 % de la demi-image → ±50 / ±15) ; G100 (120 % / 50 % → ±60 / ±25).
+- Christie 4K22-HS / 4K13-HS : ±140 % / ±50 % de la demi-image avec les zooms ILS → ±70 / ±25 (bien moins avec trois optiques, dit dans le texte).
+70 références sur 95 ont maintenant une plage relevée (`t165` le vérifie).
+
+**Restent en plage TYPE (25)** — rien de fiable trouvé ce soir : Barco HDX-4K20 FLEX, UDX-4K40 FLEX, UDX-W40 FLEX ; Christie Griffyn (3), Crimson WU31, DWU23/19/15-HS, 4K860-iS, 4K10-HS, 4K7-HS ; Digital Projection (10 : la plage est donnée par optique, en « frame », dans chaque fiche) ; Epson PQ2010B, L20000U. Méthode : `WebFetch` sur la page de spécifications du fabricant avec une question ciblée (très peu coûteux) ; `WebSearch` coûte dix fois plus de contexte. Les pages Barco / Christie / DP demandent l'accord de Benjamin pour être ouvertes (adresse non vue dans la conversation) : lui demander quand il est là.

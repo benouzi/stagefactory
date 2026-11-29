@@ -18,7 +18,7 @@ with sync_playwright() as p:
     G="(id)=>{STAGE.tick(0);const o=STAGE.byId(id),t=STAGE.typeOf(o);return {lens:o.lens,th:o.throw,TR:STAGE.vpThrow(o,t),SH:STAGE.vpShift(o,t),gth:STAGE.RT.get(id).geom.th,lcA:o.lcA,lcB:o.lcB}}"
     # Barco G62 : liste nominale
     a=ev(P,'c-barco-g62-w11'); pg.wait_for_timeout(400); f=ev(F); g=ev(G,a)
-    ok(f['lens'] and len(f['lens'])==9 and f['lens'][-1].startswith('Saisir') and '1,22–1,53:1' in f['lens'] and g['TR']==[1.22,1.53] and g['SH'].get('typ') and 'rapport nominal' in f['txt'],'Barco G62-W11 : 8 optiques de sa fiche à choisir (rapports nominaux, décalage annoncé non relevé), plus « Saisir une optique… »',[f['lens'],g['TR']])
+    ok(f['lens'] and len(f['lens'])==9 and f['lens'][-1].startswith('Saisir') and '1,22–1,53:1' in f['lens'] and g['TR']==[1.22,1.53] and g['SH']['v']==[-50,50] and g['SH']['h']==[-15,15] and not g['SH'].get('typ') and 'rapport nominal' in f['txt'],'Barco G62-W11 : 8 optiques de sa fiche à choisir (rapports nominaux ; décalage de la série relevé en 4.72.7), plus « Saisir une optique… »',[f['lens'],g['TR']])
     pg.select_option('#console [data-k=lens]','n-2.9-5.5'); pg.wait_for_timeout(500); g=ev(G,a); f=ev(F); ok(g['TR']==[2.9,5.5] and g['gth']==2.9 and f['th']==[2.9,5.5],'choisir la 2,90–5,50 : le zoom du projecteur passe dans cette plage',[g['TR'],g['gth']])
     # UDM-4K22 : tableau TLD+, décalage du manuel UDM
     u=ev(P,'c-barco-udm-4k22'); pg.wait_for_timeout(400); g=ev(G,u); f=ev(F); ok(len(f['lens'])==10 and g['TR']==[1.25,1.6] and g['SH']['v']==[-50,65],'Barco UDM-4K22 : les 9 TLD+ avec leurs rapports en 4K, décalage du manuel UDM',[len(f['lens']),g['TR'],g['SH']])
