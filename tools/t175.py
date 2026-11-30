@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pw=ev("(()=>{const o=%s,X=STAGE.LEDX;const w=X.wire(o.led,X.spec(o.led),'power');return [w.cap,w.chains.length,Math.max(...w.chains.map(c=>c.t.length)),w.over]})()"%L); ok(pw[0]==2944 and pw[2]==15 and pw[1]==10 and pw[3]==0,'16 A à 80 % = 2 944 W : 15 dalles de 190 W par ligne, 10 lignes',pw)
     pg.screenshot(path='/home/claude/shots/t175-alim.png')
     # documents
-    pg.click('#ledCfg [data-tab=doc]'); pg.wait_for_timeout(300); d=ev("(()=>{const o=%s,X=STAGE.LEDX.config;const b=X.bom(o).rows,u=X.sheet(o,'wire');return [b.length,b[0],u.slice(0,22),u.length]})()"%L); ok(d[0]==10 and d[1][1]==143 and d[2]=='data:image/png;base64,' and d[3]>20000,'documents : liste de matériel (10 lignes) et plan du signal en image',[d[0],d[1],d[3]])
+    pg.click('#ledCfg [data-tab=doc]'); pg.wait_for_timeout(300); d=ev("(()=>{const o=%s,X=STAGE.LEDX.config;const b=X.bom(o).rows,u=X.sheet(o,'wire');return [b.length,b[0],u.slice(0,22),u.length]})()"%L); ok(d[0]==14 and d[1][1]==143 and d[2]=='data:image/png;base64,' and d[3]>20000,'documents : liste de matériel (14 lignes, longueurs comprises) et plan du signal en image',[d[0],d[1],d[3]])
     with pg.expect_download() as dl: pg.click('#ledCfg [data-a=csv]')
     ok(dl.value.suggested_filename.endswith('-materiel.csv'),'export CSV',dl.value.suggested_filename)
     # dalle saisie
@@ -55,5 +55,10 @@ with sync_playwright() as p:
     ok(px[0] and px[1]==10 and px[3] and px[3][0]>200 and px[3][1]<40,'barre pilotée en vidéo : 10 pixels, rouges comme l\'image (sa propre couleur verte est ignorée)',px)
     ev("()=>{const w=STAGE.S.objs.find(o=>o.id===window.__w);w.led.content='degrade';w.led.color='#ff0000';w.led.color2='#0000ff';w.led.speed=0;STAGE.touch()}"); pg.wait_for_timeout(1500)
     ev("()=>{const o=STAGE.S.objs.find(o=>o.id===window.__b[0]);delete o.pix;STAGE.touch()}"); pg.wait_for_timeout(800); ok(not ev("!!STAGE.RT.get(window.__b[0]).pixTex"),'pilotage retiré : la barre reprend sa couleur')
+    # 4.74.1 : barres garageCube, zone à la main, sortie Art-Net, longueurs
+    g=ev("""()=>{const V=APP.THREE.Vector3,w=STAGE.S.objs.find(o=>o.id===window.__w);w.led.content='couleur';w.led.color='#0000ff';STAGE.place('gc-led-50',{point:new V(0,0,2),object:{userData:{}}});const o=STAGE.S.objs[STAGE.S.objs.length-1];o.pix={src:w.id};o.uni=2;o.addr=11;o.dim=1;window.__g=o.id;w.led.out={on:true,ip:'127.0.0.1'};STAGE.touch();return STAGE.typeOf(o).modes[0][1]}"""); pg.wait_for_timeout(2000)
+    gx=ev("(()=>{const r=STAGE.RT.get(window.__g);const b=new APP.THREE.Box3().setFromObject(r.root).getSize(new APP.THREE.Vector3());return [r.pixCv&&r.pixCv.width,[...(r.pixRGB||[])].slice(0,6),+b.x.toFixed(2),+b.y.toFixed(2)]})()"); print('   ',g,gx)
+    ok(g==30 and gx[0]==10 and gx[1]==[0,0,255,0,0,255] and .45<gx[2]<.6,'LED by garageCube 50 cm : 10 pixels, 30 canaux, 50 cm de long, bleue comme l\'image',[g,gx])
+    L2=ev("(()=>{const X=STAGE.LEDX,o=%s,S=X.spec(o.led),w=X.wire(o.led,S,'data');return X.config.bom(o).rows.filter(r=>/longueur/.test(r[0])).map(r=>r[1])})()"%L); ok(len(L2)==4 and all(' m' in x for x in L2),'longueurs de câbles dans la liste de matériel',L2)
     pg.screenshot(path='/home/claude/shots/t175-pix.png'); ok(not errs,'aucune erreur',errs[:3]); b.close()
 print('ECHECS' if bad else 't175 : tout passe',bad if bad else '')

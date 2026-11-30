@@ -202,6 +202,12 @@ function storeRoute(p, req, res){
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
   if (p === '/__onex'){ res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('onex'); }
+  /* 4.74.1 — sortie Art-Net (pixel mapping des barres LED) : { ip, u: [[univers, base64 de 512 octets], …] }. Réseaux privés et diffusion seulement. */
+  if (p === '/api/artnet/out' && req.method === 'POST') return void rawBody(req).then(buf => { try { const j = JSON.parse(buf.toString('utf8')), ip = String(j.ip || '255.255.255.255');
+      if (!/^(10\.|127\.|2\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|255\.255\.255\.255$)/.test(ip) || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return jsonOut(res, 200, { ok: false, error: 'adresse hors réseau local' });
+      if (!artOutS){ artOutS = dgram.createSocket({ type: 'udp4', reuseAddr: true }); artOutS.on('error', () => { }); artOutS.bind(() => { try { artOutS.setBroadcast(true); } catch (_){ } }); }
+      let n = 0; for (const [u, b64] of (j.u || []).slice(0, 64)){ const d = Buffer.from(String(b64), 'base64').subarray(0, 512), len = d.length + (d.length & 1), pk = Buffer.alloc(18 + len); pk.write('Art-Net\0', 0, 'latin1'); pk.writeUInt16LE(0x5000, 8); pk.writeUInt16BE(14, 10); pk[12] = artSeq = (artSeq % 255) + 1; pk[13] = 0; pk[14] = u & 0xff; pk[15] = (u >> 8) & 0x7f; pk.writeUInt16BE(len, 16); d.copy(pk, 18); artSent.set(u, pk.subarray(18).toString('latin1')); artSentT = Date.now(); artOutS.send(pk, ART_PORT, ip); n++; }
+      jsonOut(res, 200, { ok: true, n }); } catch (e){ jsonOut(res, 200, { ok: false, error: 'demande illisible' }); } });
   if (p.startsWith('/api/lib/')) return libRoute(p, req, res);
   if (p === '/api/venues') return venueRoute(p, req, res);
   if (p.startsWith('/api/ai/')) return aiRoute(p, req, res);
@@ -242,11 +248,12 @@ function push(universe, proto, data, rinfo, name){
   const prev = last.get(universe), now = Date.now(); if (prev && now - prev.t < 400 && prev.b.equals(out)) return; last.set(universe, { b: out, t: now }); sendAll(out, true);
 }
 const ifaces = () => Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
+let artOutS = null, artSeq = 0, artSentT = 0; const artSent = new Map(), ownIp = a => a === '127.0.0.1' || Object.values(os.networkInterfaces()).some(l => (l || []).some(i => i.address === a));          // ce que la passerelle vient d'émettre : pour ne pas le reprendre en entrée (diffusion reçue par soi-même)
 const art = dgram.createSocket({ type: 'udp4', reuseAddr: true });
 art.on('error', e => { state.artnet.ok = false; state.artnet.err = e.code === 'EADDRINUSE' ? 'port déjà utilisé par un autre logiciel sur ce poste' : e.message; log('Art-Net :', state.artnet.err); status(); });
 art.on('message', (m, r) => {
   if (m.length < 12 || m.toString('latin1', 0, 8) !== 'Art-Net\0') return; const op = m.readUInt16LE(8);
-  if (op === 0x5000 && m.length >= 18){ const uni = (m[15] & 0x7f) << 8 | m[14], len = Math.min(512, m.readUInt16BE(16)); push(uni + cfg.artOff, 'Art-Net', m.subarray(18, 18 + len), r); }
+  if (op === 0x5000 && m.length >= 18){ const uni = (m[15] & 0x7f) << 8 | m[14], len = Math.min(512, m.readUInt16BE(16)); if (Date.now() - artSentT < 2000 && artSent.get(uni) === m.subarray(18, 18 + len).toString('latin1') && ownIp(r.address)) return; push(uni + cfg.artOff, 'Art-Net', m.subarray(18, 18 + len), r); }
   else if (op === 0x2000) pollReply(r);
 });
 function pollReply(r){                                                // la console nous voit comme un nœud Art-Net
