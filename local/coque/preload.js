@@ -4,7 +4,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 let info = {}; try { info = ipcRenderer.sendSync('sf-coque-info') || {}; } catch (_){ }
-contextBridge.exposeInMainWorld('SF_COQUE', Object.freeze({ fenetre: 'StageFactory', version: info.version || '', chromium: process.versions.chrome || '', electron: process.versions.electron || '', plateforme: process.platform }));
+contextBridge.exposeInMainWorld('SF_COQUE', Object.freeze({ fenetre: 'StageFactory', version: info.version || '', chromium: process.versions.chrome || '', electron: process.versions.electron || '', plateforme: process.platform, moteur: info.moteur || '', setMoteur: v => { ipcRenderer.send('sf-moteur', String(v || '')); } }));
 if (process.platform === 'darwin'){
   const CMD = { c: 'copy', v: 'paste', x: 'cut', a: 'selectAll', z: 'undo' };
   const editable = t => !!t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(button|checkbox|radio|range|color|file|submit|reset|image)$/i.test(t.type || 'text')));

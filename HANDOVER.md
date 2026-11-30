@@ -1172,3 +1172,17 @@ Retour de Benjamin sur la 4.72.10 : compteur bloqué à « 87 programmes sur 101
 **Vu en passant (lot C)** : en mode spectacle, des programmes continuent d'être créés longtemps après la première image (59 en 90 s dans le bac à sable, 18 de plus au deuxième passage) : chaque changement du nombre de projecteurs qui portent une ombre refait les programmes de toutes les matières éclairées. C'est la vraie source des à-coups ; à traiter en fixant ce nombre.
 
 Benjamin est d'accord pour refaire le projet de démonstration (« fait avec une version bien antérieure ») : pas nécessaire pour ce problème-ci, mais à faire quand le rendu sera stabilisé.
+
+## 128. 4.72.12 — la lenteur du mode spectacle vient de la FENÊTRE, pas du logiciel : moteur graphique au choix (30.11.2026, 12 h 30)
+
+Retour de Benjamin sur la 4.72.11 (préparation à l'image, comme avant la 4.72.3) : bloqué plus de 4 minutes quand même, « avant ça durait à peine 10 s ».
+
+**Mesuré ici** (`/tmp/lv.py`, démo, qualité moyenne, passage direct `setLive(true)`) : 4.71.0, 4.72.2 et la version du jour donnent le même nombre de programmes (74) et la même durée (≈ 26 s en rendu logiciel). Les programmes d'éclairage n'ont donc PAS changé. Ce qui a changé chez lui depuis la 4.71 : la fenêtre Electron (Chromium 156, `force_high_performance_gpu`) à la place de Chrome. Hypothèse : la préparation des programmes par Direct3D dans cette fenêtre (autre carte, autre version d'ANGLE, cache de programmes vide).
+
+**Fait**
+- `local/coque/main.js` : moteur graphique au choix, gardé dans `moteur.json` du profil et lu avant le démarrage de l'affichage (`use-angle` : automatique, `gl`, `d3d11on12`, `vulkan`) ; canal `sf-moteur` (valeur vérifiée, écriture, relance) ; garde-fou : si le processus graphique tombe dans la première minute avec un moteur choisi, retour à l'automatique et relance. `preload.js` : `SF_COQUE.moteur`, `SF_COQUE.setMoteur`.
+- Aide → À propos : ligne « Carte graphique » (ce que la fenêtre utilise vraiment) et, sous Windows dans la fenêtre StageFactory, liste « Moteur graphique de la fenêtre » + « Appliquer et relancer ».
+- Essai `tools/t168.py` (vraie fenêtre Electron sous xvfb) : valeur inconnue refusée, choix écrit, relu à la réouverture, la 3D démarre.
+
+**Demandé à Benjamin** : (1) le même essai dans « StageFactory (dans Chrome) » ; (2) la ligne « Carte graphique » ; (3) essayer OpenGL puis Direct3D 12.
+**Pas vérifié** : aucun de ces moteurs sur une vraie carte sous Windows ; le garde-fou (pas de vraie panne graphique à provoquer ici) ; l'effet sur DMX / NDI (aucun attendu).

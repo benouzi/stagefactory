@@ -10,6 +10,13 @@ const WIN = process.platform === 'win32', MAC = process.platform === 'darwin', P
 app.setName('StageFactory');
 if (process.env.SF_USERDATA) app.setPath('userData', process.env.SF_USERDATA);          // essais : profil à part
 if (WIN) app.setAppUserModelId('ch.benjaminducrot.stagefactory');
+/* 4.72.12 — moteur graphique de la fenêtre, au choix de l'utilisateur (Aide → À propos). Sur le PC de Benjamin (30.11.2026) le passage en mode spectacle bloquait plus de 4 minutes dans cette fenêtre :
+   la préparation des programmes d'éclairage par Direct3D. Le choix est gardé dans « moteur.json » du profil et lu AVANT le démarrage de l'affichage ; '' = choix de Chromium (Direct3D 11 sous Windows). */
+const MOTEURS = ['', 'gl', 'd3d11', 'd3d11on12', 'vulkan'], MOTF = () => path.join(app.getPath('userData'), 'moteur.json');
+let MOTEUR = ''; try { const m = JSON.parse(fs.readFileSync(MOTF(), 'utf8')).angle; if (MOTEURS.includes(m)) MOTEUR = m; } catch (_){ }
+if (MOTEUR) app.commandLine.appendSwitch('use-angle', MOTEUR);
+/* garde-fou : si l'affichage tombe dans la première minute avec un moteur choisi à la main, on revient au moteur automatique et on relance (sinon la fenêtre pourrait ne plus s'ouvrir du tout) */
+{ const T0 = Date.now(); app.on('child-process-gone', (e, d) => { if (!MOTEUR || !d || d.type !== 'GPU' || Date.now() - T0 > 60000 || process.env.SF_NORELANCE) return; try { fs.unlinkSync(MOTF()); } catch (_){ } app.relaunch(); app.exit(0); }); }
 app.commandLine.appendSwitch('force_high_performance_gpu');                             // portable à deux cartes graphiques : la carte dédiée
 if (process.env.SF_ARGS) for (const a of process.env.SF_ARGS.split(' ').filter(Boolean)){ const [k, v] = a.replace(/^--/, '').split('='); app.commandLine.appendSwitch(k, v); }
 
@@ -100,7 +107,8 @@ function setupSession(){
     item.once('done', (ev, state) => { if (state === 'completed'){ const f = item.getSavePath(); lastDir = path.dirname(f); toast('Enregistré : ' + f); } else if (state === 'interrupted') toast('L\'enregistrement a échoué.', true); });
   });
 }
-ipcMain.on('sf-coque-info', e => { e.returnValue = { version: app.getVersion() }; });
+ipcMain.on('sf-coque-info', e => { e.returnValue = { version: app.getVersion(), moteur: MOTEUR }; });
+ipcMain.on('sf-moteur', (e, v) => { if (!MOTEURS.includes(v)) return; try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(MOTF(), JSON.stringify({ angle: v })); } catch (err){ console.error(err); return; } if (process.env.SF_NORELANCE) return; quitting = true; app.relaunch(); app.exit(0); });
 ipcMain.on('sf-edit', (e, c) => { if (['copy', 'paste', 'cut', 'selectAll', 'undo', 'redo'].includes(c)) try { e.sender[c](); } catch (_){ } });
 
 // ---------------------------------------------------------------- démarrage
