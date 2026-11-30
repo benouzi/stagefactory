@@ -381,21 +381,29 @@ function ledTex(bar){ const key = bar ? 'bar' : 'round'; if (LEDT[key]) return L
 const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 48, 1, false);          /* volume d'appui : le cône réel (rayon de lentille au départ) est calculé dans le shader */ beamGeo.translate(0, -0.5, 0);
 const OLDLIB = new Set(['truss', 'la6', 'la8', 'la-bump']);          // anciens types remplacés par les ponts et l'outil Line array : gardés pour relire les vieux projets, masqués de la bibliothèque
 const BEAMT = { value: 0 }, BEAMK = .26;       // BEAMK : réglage d'affichage de la fumée, pas une donnée
+// 4.73.2 — fumée : le brouillard des faisceaux est lu dans une petite texture 3D de bruit (32³, répétable, fabriquée une fois) au lieu d'être calculé par pixel.
+// Deux lectures par point : de grandes nappes (≈ 2 m) qui dérivent très lentement du lointain vers la salle en montant un peu, et des volutes fines (≈ 50 cm) qui glissent de travers.
+// Lu le long du trajet dans le faisceau (un pas sur deux), donc de vraies volutes en volume, avec parallaxe, et non plus une modulation plate du faisceau entier.
+const FOGT = { value: null };
+function fogTex(){ if (FOGT.value) return FOGT.value; const N = 32, d = new Uint8Array(N * N * N); let sd = 20261130; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const lat = n => { const g = new Float32Array(n * n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (x, y, z) => { x *= n; y *= n; z *= n; const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), sm = t => t * t * (3 - 2 * t), fx = sm(x - xi), fy = sm(y - yi), fz = sm(z - zi), at = (a, b, c) => g[((a % n + n) % n) + n * (((b % n + n) % n) + n * ((c % n + n) % n))], L = (a, b, t) => a + (b - a) * t;
+    return L(L(L(at(xi, yi, zi), at(xi + 1, yi, zi), fx), L(at(xi, yi + 1, zi), at(xi + 1, yi + 1, zi), fx), fy), L(L(at(xi, yi, zi + 1), at(xi + 1, yi, zi + 1), fx), L(at(xi, yi + 1, zi + 1), at(xi + 1, yi + 1, zi + 1), fx), fy), fz); }; }, A = lat(4), B = lat(8), C = lat(16);
+  let mn = 1, mx = 0; const f = new Float32Array(d.length); for (let z = 0, k = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, k++){ const v = A(x / N, y / N, z / N) * .5 + B(x / N, y / N, z / N) * .32 + C(x / N, y / N, z / N) * .18; f[k] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
+  for (let k = 0; k < f.length; k++) d[k] = Math.round(255 * (f[k] - mn) / (mx - mn));
+  const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return (FOGT.value = t); }
 // Faisceau dans la fumée : un vrai volume. Pour chaque pixel on calcule où le regard entre et sort du cône, puis on additionne la lumière diffusée
 // le long de ce trajet : éclairement en 1/surface de la section (donc en 1/d²), bord adouci, diffusion vers l'avant (Henyey-Greenstein), volutes de brouillard.
 // Le cône est un volume fermé : la face avant porte la première moitié du trajet, la face arrière la seconde ; un objet dans le faisceau cache donc ce qui est derrière lui.
 const beamVS = `varying vec3 vP; varying vec3 vO; varying vec3 vW;
 uniform float a0;
 void main(){ vec3 pos = position; pos.xz *= mix(a0, 1.0, clamp(-position.y, 0.0, 1.0)); vP = pos; vO = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vec4 w = modelMatrix * vec4(pos, 1.0);          /* le volume d'appui épouse le tronc de cône : sinon, caméra dans le cylindre mais hors du faisceau, seule la moitié arrière était dessinée (coin sombre dans le faisceau, 4.60.0) */ vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const beamFS = `uniform vec3 color; uniform float amount; uniform float time; uniform float soft; uniform float fade; uniform vec2 scl; uniform float a0; uniform float lnH; uniform sampler2D shMap; uniform mat4 shMat; uniform float shOn; uniform vec4 shR;
+const beamFS = `uniform vec3 color; uniform float amount; uniform float time; uniform float soft; uniform float fade; uniform vec2 scl; uniform float a0; uniform float lnH; uniform sampler2D shMap; uniform highp sampler3D fogT; uniform mat4 shMat; uniform float shOn; uniform vec4 shR;
 uniform float fxOn; uniform vec3 fxO; uniform vec3 fxDir; uniform vec3 fxRt; uniform float fxTan; uniform vec3 fxB1; uniform vec3 fxB2; uniform vec3 fxB3; uniform vec3 fxB4; uniform vec3 fxG; uniform vec3 fxP; uniform sampler2D fxGob;
 #include <packing>
 ${SFMASK}
  varying vec3 vP; varying vec3 vO; varying vec3 vW;
-float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float fog(vec3 w){ return n3(w * 0.55 + vec3(time * 0.11, -time * 0.05, time * 0.07)) * 0.65 + n3(w * 1.7 + vec3(-time * 0.2, time * 0.06, 0.0)) * 0.35; }
+float fog(vec3 w){ float a = texture(fogT, w * vec3(0.125, 0.16, 0.125) + vec3(time * 0.0012, -time * 0.0016, -time * 0.0045)).r, b = texture(fogT, w * 0.5 + vec3(-time * 0.011, time * 0.004, -time * 0.006)).r;          /* nappes : période 8 m, ≈ 3,5 cm/s vers la salle ; volutes : période 2 m, ≈ 2,5 cm/s de travers */
+  return 0.38 + 1.24 * smoothstep(0.22, 0.78, a * 0.68 + b * 0.32); }
 void main(){ float A0 = a0, B0 = 1.0 - a0; vec3 o = vO, d = vP - vO;                       // repère du cône : sommet en y = 0, base de rayon 1 en y = -1 ; t = 1 au pixel
   float ya = abs(d.y) < 1e-6 ? (o.y > -1.0 && o.y < 0.0 ? -1e9 : 1e9) : (-1.0 - o.y) / d.y, yb = abs(d.y) < 1e-6 ? (o.y > -1.0 && o.y < 0.0 ? 1e9 : -1e9) : -o.y / d.y;
   float t0 = min(ya, yb), t1 = max(ya, yb);
@@ -407,17 +415,17 @@ void main(){ float A0 = a0, B0 = 1.0 - a0; vec3 o = vO, d = vP - vO;            
     else { float a1 = min(t1, r0), b0 = max(t0, r1); if (a1 - t0 > t1 - b0) t1 = a1; else t0 = b0; } }
   bool inside = t0 <= 0.0; t0 = max(t0, 0.0); if (t1 <= t0) discard;
   float tm = 0.5 * (t0 + t1), ta = inside ? t0 : gl_FrontFacing ? t0 : tm, tb = inside ? t1 : gl_FrontFacing ? tm : t1; if (inside && gl_FrontFacing) discard;
-  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0; const int N = 14;
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0, dn = 1.0; const int N = 14;
   for (int i = 0; i < N; i++){ float t = mix(ta, tb, (float(i) + jit) / float(N)); vec3 p = o + d * t; float s = clamp(-p.y, 0.0, 1.0), rl = A0 + B0 * s, rc = rl - lnH, rho = length(vec2(max(abs(p.x) - lnH, 0.0), p.z)) / rc, rw = max(sqrt(rc * rc + 1.2732 * lnH * rc) * scl.x, 0.1);          /* source en ligne (barre) : section en stade, de demi-longueur lnH ; rw = rayon du disque de même aire */
    
+    if (i - 2 * (i / 2) == 0) dn = fog(mix(cameraPosition, vW, t));          /* densité de la fumée en ce point du trajet, relue un pas sur deux */
     float lit = 1.0; if (shOn > 0.5){ vec4 sc = shMat * vec4(mix(cameraPosition, vW, t), 1.0); vec3 q = sc.xyz / sc.w; if (sc.w > 0.0 && q.x > shR.x && q.x < shR.z && q.y > shR.y && q.y < shR.w && q.z > 0.0 && q.z < 1.0) lit = step(q.z - 0.0015, unpackRGBAToDepth(texture2D(shMap, q.xy))); }      // ombre réelle : ce point de fumée voit-il la source ?
     if (fxOn > 0.5 && lit > 0.0){ vec3 fl = mix(cameraPosition, vW, t) - fxO; float al = max(dot(fl, fxDir), 1e-4); vec3 pr = fl - al * fxDir; lit *= sfMask(vec2(dot(pr, fxRt), dot(pr, cross(fxDir, fxRt))) / (al * fxTan), fxB1, fxB2, fxB3, fxB4, fxG.x, fxG.y, fxG.z, fxGob, fxP); }      // iris, couteaux, gobo : la fumée est découpée comme les surfaces
-    sum += lit * (1.0 - smoothstep(1.0 - soft, 1.0, rho)) * (1.0 - fade * smoothstep(0.82, 1.0, s)) / (rw * rw); }
+    sum += dn * lit * (1.0 - smoothstep(1.0 - soft, 1.0, rho)) * (1.0 - fade * smoothstep(0.82, 1.0, s)) / (rw * rw); }
   float wl = length(d * vec3(scl.x, scl.y, scl.x)) * (tb - ta) / float(N);                     // longueur réelle d'un pas, en mètres
   vec3 pm = o + d * (0.5 * (ta + tb)); vec3 lw = normalize(vec3(pm.x * scl.x, pm.y * scl.y - 0.03 * scl.y, pm.z * scl.x)), vw = -normalize(d * vec3(scl.x, scl.y, scl.x));
   float c = dot(lw, vw), g = 0.3, ph = pow(1.0 + g * g, 1.5) / pow(1.0 + g * g - 2.0 * g * c, 1.5);   // plus lumineux quand on regarde vers la source ; 1 de profil
-  float hz = 0.55 + 0.9 * 0.5 * (fog(mix(cameraPosition, vW, mix(ta, tb, 0.3))) + fog(mix(cameraPosition, vW, mix(ta, tb, 0.7))));
-  gl_FragColor = vec4(color * (amount * sum * wl * ph * hz * 0.3183), 1.0); }`;
+  gl_FragColor = vec4(color * (amount * sum * wl * ph * 0.3183), 1.0); }`;
 let _flareTex = null;
 function flareTex(){ if (_flareTex) return _flareTex; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   let gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.06, 'rgba(255,255,255,.85)'); gr.addColorStop(.2, 'rgba(255,255,255,.22)'); gr.addColorStop(.5, 'rgba(255,255,255,.05)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
@@ -507,7 +515,7 @@ function build(o){
     r.light = new THREE.SpotLight('#fff', 0, 0, .3, k === 'beam' ? .15 : k === 'prof' || k === 'spot' ? .25 : k === 'fresnel' ? .75 : .5, 2);
     { const sh = r.light.shadow; sh.autoUpdate = false; sh.mapSize.set(512, 512); sh.camera.near = .15; sh.camera.far = 40; sh.bias = -.0008; sh.normalBias = .02; sh.radius = 2; }
     occInit();          // le morceau de shader des ombres et des masques doit être en place avant la première compilation d'un matériau éclairé
-    r.bm = new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, amount: { value: 0 }, time: BEAMT, soft: { value: k === 'prof' ? .08 : k === 'beam' || k === 'spot' ? .16 : k === 'fresnel' ? .75 : .5 }, lnH: { value: 0 }, fade: { value: 1 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, shR: { value: new THREE.Vector4(0, 0, 1, 1) }, scl: { value: new THREE.Vector2(1, 1) }, a0: { value: .03 }, fxOn: { value: 0 }, fxO: { value: new THREE.Vector3() }, fxDir: { value: new THREE.Vector3(0, -1, 0) }, fxRt: { value: new THREE.Vector3(1, 0, 0) }, fxTan: { value: 1 }, fxB1: { value: new THREE.Vector3(1, 0, 9) }, fxB2: { value: new THREE.Vector3(1, 0, 9) }, fxB3: { value: new THREE.Vector3(1, 0, 9) }, fxB4: { value: new THREE.Vector3(1, 0, 9) }, fxG: { value: new THREE.Vector3() }, fxP: { value: new THREE.Vector3() }, fxGob: { value: goboAtlas() } }, vertexShader: beamVS, fragmentShader: beamFS,
+    r.bm = new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, amount: { value: 0 }, time: BEAMT, fogT: { value: fogTex() }, soft: { value: k === 'prof' ? .08 : k === 'beam' || k === 'spot' ? .16 : k === 'fresnel' ? .75 : .5 }, lnH: { value: 0 }, fade: { value: 1 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, shR: { value: new THREE.Vector4(0, 0, 1, 1) }, scl: { value: new THREE.Vector2(1, 1) }, a0: { value: .03 }, fxOn: { value: 0 }, fxO: { value: new THREE.Vector3() }, fxDir: { value: new THREE.Vector3(0, -1, 0) }, fxRt: { value: new THREE.Vector3(1, 0, 0) }, fxTan: { value: 1 }, fxB1: { value: new THREE.Vector3(1, 0, 9) }, fxB2: { value: new THREE.Vector3(1, 0, 9) }, fxB3: { value: new THREE.Vector3(1, 0, 9) }, fxB4: { value: new THREE.Vector3(1, 0, 9) }, fxG: { value: new THREE.Vector3() }, fxP: { value: new THREE.Vector3() }, fxGob: { value: goboAtlas() } }, vertexShader: beamVS, fragmentShader: beamFS,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     r.beam = new THREE.Mesh(beamGeo, r.bm); r.beam.userData.noAO = true; r.beam.frustumCulled = false;
     r.flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex(), color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); r.flare.userData.noAO = true; r.flare.visible = false; r.flare.renderOrder = 5;

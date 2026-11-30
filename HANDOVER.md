@@ -1277,3 +1277,12 @@ Demande de Benjamin : « lance-toi sur le projet de démo, tu peux tout amélior
 - Essais : t162, t166, t167 attendent 45 objets (37 avant).
 - **Méthode de capture** gardée dans `/tmp/cap.py` (non versé) : `APP.userConfig(k)`, mode spectacle, `STAGE.goCue(i,{instant:true})`, 3 s + 8 images, `APP.hold=true`, capture du canvas. Un seul processus à la fois : à plusieurs, SwiftShader rend des images incomplètes (surfaces noires) qui trompent.
 - **Non vérifié** : rien sur la machine de Benjamin (temps d'ouverture avec les nouveaux modèles — 24 personnages de plus dans le concert debout et l'électro —, rendu en qualité haute, mouvements et effets en temps réel : je n'ai regardé que des images fixes). Mémoires non regardées une à une : concert « Intro, Pré-refrain, Couplet 2, Pont, Noir », concert debout « Plein feu, Solo ».
+
+## 135. 4.73.2 — fumée : volutes en volume, texture de bruit 3D (30.11.2026, 20 h 30)
+
+Demande de Benjamin : « améliorer la fumée sans que ce soit trop gourmand, avec une texture de bruit qui bouge très lentement ? » puis « fais ce que tu penses être le mieux ».
+
+- `app/stage.js` : `fogTex()` fabrique une fois une texture 3D de bruit (32³, un octet, répétable, trois octaves) ; `beamFS` la lit deux fois par point (`fog()`) : nappes de période 8 m qui dérivent à ≈ 3,5 cm/s du lointain vers la salle en montant un peu, volutes de période 2 m à ≈ 2,5 cm/s de travers. Contraste 0,38 à 1,62 (0,55 à 1,45 avant, et moyenné sur deux points seulement).
+- La densité est lue **le long du trajet** dans le faisceau, un pas sur deux (7 points × 2 lectures = 14 lectures de texture par pixel de faisceau) et pondère chaque pas ; avant, deux points seulement modulaient le faisceau entier (4 bruits calculés = 32 sinus). Coût du même ordre ; les volutes ont maintenant de la profondeur.
+- Pas de réglage ajouté. Pas de voile de fumée hors faisceaux (proposition 4, la seule coûteuse) ni d'arrivée progressive de la fumée (proposition 5) : à proposer de nouveau après son retour.
+- **Non vérifié** : le mouvement (captures fixes seulement, la vitesse est calculée, pas regardée) ; le coût réel sur sa carte ; Direct3D (le programme des faisceaux utilise maintenant un `sampler3D`).
