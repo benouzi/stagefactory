@@ -306,9 +306,29 @@ ${T.map(({ q, base, tp }) => `<div class="g"><h2>${ST.esc(q.nom)} <small>${tp.W}
     const o = D.o; if (o.warp && !ST.vpOptics(o, ST.typeOf(o)).warp) delete o.warp; if (!D.moved || JSON.stringify([o.pan, o.tilt, o.throw, o.warp || null]) === D.key){ ST.hist().undo.pop(); ST.histChanged?.(); dirty(o); return; } after(o); }, true);
 
   // ---------------------------------------------------------------- plan, coupe et face : le vrai faisceau (de l'objectif aux 4 coins de l'image)
+  /* 4.73.4 : la géométrie d'image d'un projecteur n'était recalculée que lorsque LUI bougeait. Un support déplacé, tourné ou redimensionné laissait donc l'ancien gabarit sur le plan. Dès que le reste de la scène change, les projecteurs allumés sont recalculés (un instant plus tard : le temps que la vue 3D ait replacé les objets). */
+  let sceneSig = '', sigT = 0; const sigOf = () => S.objs.filter(q => !isVp(q)).map(q => q.id + '|' + q.pos + '|' + (q.yaw || 0) + '|' + (q.size || '') + '|' + (q.hidden ? 1 : 0) + '|' + (q.pan || 0) + '|' + (q.tilt || 0)).join(';');
+  (window.PLANX || (window.PLANX = [])).push(() => { const sg = sigOf(); if (sg === sceneSig) return; sceneSig = sg; clearTimeout(sigT); sigT = setTimeout(() => { let n = 0; for (const o of S.objs) if (isVp(o) && o.on !== false){ const r = ST.RT.get(o.id); if (r){ r.dirty = true; n++; } } if (n){ ST.render(); setTimeout(() => { EDGE.clear(); if (window.PLAN){ PLAN.P.dirty = true; PLAN.draw && PLAN.draw(); } }, 80); } }, 80); });
   (window.PLANX || (window.PLANX = [])).push(({ c, X, Z, V, K, cp, P: PP }) => { for (const o of S.objs){ if (!isVp(o) || o.on === false) continue; const g = ST.RT.get(o.id)?.geom; if (!g) continue;
-    const q = p => cp ? [X(PP.face ? p.x : p.z), V(p.y)] : [X(p.x), Z(p.z)], s = q(g.src), Q = g.pl.map(q); c.save(); c.strokeStyle = '#7b4fd6'; c.lineWidth = .7 * K; c.setLineDash([5 * K, 3 * K]); c.beginPath(); for (const p of Q){ c.moveTo(s[0], s[1]); c.lineTo(p[0], p[1]); } c.stroke();
-    c.setLineDash([]); c.lineWidth = 1.6 * K; c.beginPath(); Q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke(); c.restore(); } });
+    const q = p => cp ? [X(PP.face ? p.x : p.z), V(p.y)] : [X(p.x), Z(p.z)], s = q(g.src); c.save(); c.strokeStyle = '#7b4fd6';
+    /* 4.73.4 (Benjamin, 30.11) : quand l'image déborde de son support (un cube visé de biais, par exemple), le gabarit était tracé sur le plan INFINI de la face touchée par le centre de l'image : un trait de 6 m le long d'un cube de 1 m.
+       Le cône va maintenant jusqu'aux points réellement éclairés (g.cn) et le trait plein ne couvre que la partie de l'image qui tombe sur le support. Sans débord, rien ne change. */
+    const E = g.spill && g.hit ? edgeOn(o, g) : null, C = (E ? g.cn : g.pl).map(q);
+    c.lineWidth = .7 * K; c.setLineDash([5 * K, 3 * K]); c.beginPath(); for (const p of C){ c.moveTo(s[0], s[1]); c.lineTo(p[0], p[1]); } c.stroke(); c.setLineDash([]); c.lineWidth = (E ? 1.1 : 1.6) * K; c.beginPath();
+    if (E) for (const [a, b] of E){ const A2 = q(a), B2 = q(b); c.moveTo(A2[0], A2[1]); c.lineTo(B2[0], B2[1]); } else { C.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); }
+    c.stroke(); c.restore(); } });
+  // partie de l'image réellement posée sur le support : l'image est quadrillée (17 × 11 points), chaque point est lancé dans la scène, et l'on relie les voisins qui touchent tous deux le même objet que le centre de l'image.
+  // Sur le plan, une face verticale donne ainsi un trait le long de la face ; une surface couchée, un quadrillage de la zone éclairée. Gardé en mémoire tant que le projecteur, son optique et les points touchés ne bougent pas (le plan se redessine souvent).
+  const EDGE = new Map(), topOf = m => { while (m && m.parent && m.parent !== A.scene) m = m.parent; return m; };
+  function edgeOn(o, g){ const key = [g.src, g.ctr, ...g.cn].map(p => p.toArray().map(v => v.toFixed(3)).join(',')).join('|') + '|' + g.op.quad.join(','), old = EDGE.get(o.id); if (old && old.key === key) return old.seg;
+    const sup = topOf(g.hit.object), NU = 16, NV = 10, Q4 = g.op.quad, L2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const grid = (u0, u1, v0, v1) => { const pts = []; for (let v = 0; v <= NV; v++){ const fv = v0 + (v1 - v0) * v / NV, a = L2(Q4[0], Q4[3], fv), b = L2(Q4[1], Q4[2], fv), row = []; for (let u = 0; u <= NU; u++){ const [tx, ty] = L2(a, b, u0 + (u1 - u0) * u / NU), h = ST.hitAlong(g.src, g.d.clone().addScaledVector(g.rt, tx).addScaledVector(g.up, ty).normalize()); row.push(h && topOf(h.object) === sup ? h.point.clone() : null); } pts.push(row); } return pts; };
+    let pts = grid(0, 1, 0, 1), a = [NU, 0, NV, 0]; for (let v = 0; v <= NV; v++) for (let u = 0; u <= NU; u++) if (pts[v][u]){ a[0] = Math.min(a[0], u); a[1] = Math.max(a[1], u); a[2] = Math.min(a[2], v); a[3] = Math.max(a[3], v); }
+    /* support plus petit que l'image (un cube dans une image de 5 m) : second quadrillage, resserré sur la zone touchée, pour que le trait aille jusqu'aux bords du support */
+    if (a[1] >= a[0] && (a[1] - a[0] < NU * .6 || a[3] - a[2] < NV * .6)) pts = grid(Math.max(0, a[0] - 1) / NU, Math.min(NU, a[1] + 1) / NU, Math.max(0, a[2] - 1) / NV, Math.min(NV, a[3] + 1) / NV);
+    const seg = []; for (let v = 0; v <= NV; v++) for (let u = 0; u <= NU; u++){ const p = pts[v][u]; if (!p) continue; if (u < NU && pts[v][u + 1]) seg.push([p, pts[v][u + 1]]); if (v < NV && pts[v + 1][u]) seg.push([p, pts[v + 1][u]]); }
+    EDGE.set(o.id, { key, seg }); return seg; }
+
 
   window.VIDEO = { live: liveSrc, ndiOpen, attach, cams, mapDraw, mapSet, mapMode, mapDrop, unmap, obb, planes, refs, get picking(){ return !!VD.pick; }, fiche, info, aim, pin, unpin, stack, edge, reedge, unedge, report, template, reportRows, grid, regrid, ungrid, setPortrait, mates, cover, scrOf, scrGeo, screens, get on(){ return G3.visible; }, get cur(){ return VD.o; }, handles: () => picks.map(m => [m.userData.h, ...m.position.toArray()]) };
 }
