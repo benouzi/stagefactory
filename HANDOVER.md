@@ -1160,3 +1160,15 @@ Retour de Benjamin sur la 4.72.9 (PC Windows, capture) : compteur « 87 programm
 **Fait** (`app/stage.js`) : le bouton devient « Annuler » (`opt.annuler` de `busy`, donné par `goLive`) : retour immédiat à la vue de travail (`setLive(false)`), aucune compilation à l'image, donc pas de gel ; proposé dès 4 s. La barre montre l'avancement réel (n / N). Après 8 s, le texte dit que la première fois peut prendre plusieurs minutes. Au bout de 5 min sans fin : retour automatique à la vue de travail avec un message (essayer « Rendu… » en qualité basse). `t166` mis à jour (annuler ne fait rien compiler).
 
 **Le vrai problème reste entier** : le temps de compilation de ces programmes sur Windows (ANGLE / Direct3D). Pistes, par ordre : (1) mesurer chez lui le temps total (ligne Éclairage de À propos) en haute, moyenne, basse ; (2) alléger ces programmes (nombre de projecteurs à ombre par matière, masques gobos / couteaux seulement sur les matières qui en reçoivent) — c'est le lot C « rendu » ; (3) essayer un autre moteur graphique dans la fenêtre (`use-angle`), à ne faire qu'avec lui devant la machine.
+
+## 127. 4.72.11 — retour à la préparation de l'éclairage à l'image (30.11.2026, 11 h 40)
+
+Retour de Benjamin sur la 4.72.10 : compteur bloqué à « 87 programmes sur 101 » encore à 131 s ; « avant ça durait à peine 10 s, il y a un problème ». Donc sur son PC (Windows) la préparation en arrière-plan du point 119 (`compileAsync`) ne FINIT PAS pour les 14 programmes du mode spectacle, alors que la préparation à l'image d'avant la 4.72.3 prenait une dizaine de secondes. Et la 4.72.9 a montré que les utiliser ensuite gèle la fenêtre plusieurs minutes.
+
+**Fait** : `warm()` ne fait plus rien par défaut (retour immédiat) ; `goLive` affiche le panneau TOUT DE SUITE (« l'image se fige quelques secondes la première fois »), puis la première image prépare l'éclairage, comme en 4.72.2. La voie en arrière-plan reste dans le code, derrière `localStorage onex.warm = '1'` (essais `t162` et `t166`, qui la vérifient toujours). Nouvel essai `t167` : comportement d'origine (panneau avant, programmes après, pas de bouton, panneau retiré).
+
+**Cause non trouvée** — hypothèses à vérifier avec lui devant la machine : (a) `h.py` ouvre le logiciel en qualité BASSE : l'égalité « programmes préparés = programmes de l'image » (t162) n'a jamais été vérifiée en qualité moyenne / haute (ombres) ; la préparation y fabrique peut-être des programmes bien plus lourds que ceux de l'image ; (b) l'état « prêt » ne remonte jamais sans image affichée sur sa carte.
+
+**Vu en passant (lot C)** : en mode spectacle, des programmes continuent d'être créés longtemps après la première image (59 en 90 s dans le bac à sable, 18 de plus au deuxième passage) : chaque changement du nombre de projecteurs qui portent une ombre refait les programmes de toutes les matières éclairées. C'est la vraie source des à-coups ; à traiter en fixant ce nombre.
+
+Benjamin est d'accord pour refaire le projet de démonstration (« fait avec une version bien antérieure ») : pas nécessaire pour ce problème-ci, mais à faire quand le rendu sera stabilisé.

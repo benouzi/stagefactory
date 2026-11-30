@@ -1,5 +1,6 @@
 # 4.72.2 — panneau de chargement : annoncé avant le travail, retiré seulement une fois les premières images affichées.
 import sys,os; sys.path.insert(0,'/home/claude/tools'); os.environ['SF_BLANK']='1'; os.environ['SF_DV']='1'; os.environ['SF_NOLIVE']='1'
+os.environ['SF_INIT']="try{localStorage.setItem('onex.warm','1')}catch(e){}"          # 4.72.11 : la préparation en arrière-plan n'est plus le comportement d'origine ; cet essai la vérifie toujours
 from h import *
 bad=[]
 def ok(c,m,x=''):

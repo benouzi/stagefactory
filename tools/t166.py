@@ -1,6 +1,6 @@
 # 4.72.9 — passage en mode spectacle sur une carte graphique lente (compilation en parallèle simulée) : l'attente est dite, comptée, et on peut passer outre.
 import sys,os; sys.path.insert(0,'/home/claude/tools'); os.environ['SF_DV']='1'; os.environ['SF_NOLIVE']='1'
-os.environ['SF_INIT']="""(()=>{const P=WebGL2RenderingContext.prototype,GE=P.getExtension,GP=P.getProgramParameter,LP=P.linkProgram,T=new WeakMap();window.__delai=0;
+os.environ['SF_INIT']="""try{localStorage.setItem('onex.warm','1')}catch(e){};(()=>{const P=WebGL2RenderingContext.prototype,GE=P.getExtension,GP=P.getProgramParameter,LP=P.linkProgram,T=new WeakMap();window.__delai=0;
 P.getExtension=function(n){return n==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:0x91B1}:GE.call(this,n)};
 P.linkProgram=function(p){T.set(p,performance.now());return LP.call(this,p)};
 P.getProgramParameter=function(p,n){if(n===0x91B1)return performance.now()-(T.get(p)||0)>=window.__delai;return GP.call(this,p,n)}})()"""
