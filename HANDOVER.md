@@ -1138,3 +1138,17 @@ Feu vert de Benjamin pour relever les références restantes. (La page de prése
 **Restent en plage TYPE (18)**
 - Christie Griffyn 4K32/4K35/4K50-RGB : le tableau « Griffyn Series lens throw ratios » (020-103422-08) a été lu (ex. 1,45–2,17:1 : ±55 % V, ±20 % H ; 1,13–1,66 : ±45 / ±20 ; 4,98–7,69 : ±90 / ±40), mais il ne dit pas si 100 % = l'image ou la demi-image, et ces références n'ont pas de liste d'optiques dans le catalogue : non appliqué, pour ne pas inventer. À trancher avec le manuel du Griffyn.
 - Christie Crimson WU31, 4K860-iS, 4K10-HS, 4K7-HS ; Barco HDX-4K20 FLEX (le site barco.com refuse la lecture automatique) ; Epson PQ2010B, L20000U ; Digital Projection M-Vision 23000 et 30000, E-Vision 13500i, TITAN 47000 et 41000, Satellite MLS (3) : fiches non lues.
+
+## 125. 4.72.9 — mode spectacle : l'attente de la carte graphique est dite, comptée, et on peut passer outre (30.11.2026, 1 h 30)
+
+Retour de Benjamin (PC Windows, 4.72.x, capture) : « j'ouvre la démo, je mets en mode spectacle et ça plante ». Sur la capture, le panneau « Passage en mode spectacle… » est affiché, le bouton est déjà sur SPECTACLE, la vue 3D est figée hors éclairage. C'est la préparation de l'éclairage (point 119) qui dure sur sa machine : rien ne disait où elle en était, elle était abandonnée au bout de 40 s et l'image gelait alors (compilation faite à la première image).
+
+**Fait** (`app/stage.js`, `warm()` et `busy()`)
+- les commandes sont poussées à la carte (`gl.flush()`) dès la demande puis toutes les 150 ms : sans image affichée, rien ne garantissait qu'elles partent ;
+- l'attente n'est plus coupée à 40 s (5 min au plus) ; le panneau affiche « Éclairage prêt : n programmes sur N · x s » (`warmProg`) dès 1,5 s ;
+- après 6 s, bouton « Afficher sans attendre » (`warmSkip`) : l'image repart tout de suite, quitte à geler le temps que la carte finisse ;
+- Aide → À propos, ligne Éclairage : durée, programmes prêts, et si l'attente a été interrompue.
+
+**Vérifié** : `tools/t166.py` — carte lente SIMULÉE (extension `KHR_parallel_shader_compile` factice injectée par `SF_INIT`, programmes « prêts » après un délai) : compteur, bouton, passage outre, préparation menée au bout. Dans la démonstration, le mode spectacle ajoute 32 programmes (75 → 107).
+
+**Pas vérifié / à demander à Benjamin** : la vraie cause sur son PC n'est pas reproduite ici (pas de vraie carte graphique). Lui demander : combien de temps il a attendu, ce que dit le compteur (avance-t-il ?), la ligne Éclairage de À propos, sa carte graphique. Si le compteur reste bloqué à 75 sur 107 : les programmes des projecteurs ne se compilent pas en arrière-plan sur sa carte → revenir à une compilation à l'image, par petits lots, avec la barre.
