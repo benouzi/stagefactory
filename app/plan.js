@@ -336,10 +336,10 @@ export function initPlan(A, ST){
   }
   // une feuille hors écran pour la publication : la vue demandée, à l'échelle donnée (denom, 0 = ajustée), sans cartouche
   function sheet(view, W, H, dpi, denom){
-    LBOX.length = 0; const st = A.planState(), keep = { s: P.s, ox: P.ox, oy: P.oy, w: P.w, h: P.h, view: P.view, fitted: P.fitted }, off = document.createElement('canvas'); off.width = W; off.height = H;
-    try { c = off.getContext('2d'); K = dpi / 96 * 1.15; P.view = view; P.w = W; P.h = H; fit();
+    LBOX.length = 0; const st = A.planState(), keep = { s: P.s, ox: P.ox, oy: P.oy, w: P.w, h: P.h, view: P.view, fitted: P.fitted, face: P.face }, off = document.createElement('canvas'); off.width = W; off.height = H;
+    try { c = off.getContext('2d'); K = dpi / 96 * 1.15; P.view = view; P.face = view === 'face'; /* 4.73 : la vue de face se rend aussi hors écran (capture par le connecteur) */ P.w = W; P.h = H; fit();
       if (denom > 0){ const cx = (W / 2 - P.ox) / P.s, cy = (H / 2 - P.oy) / P.s; P.s = dpi / 25.4 * 1000 / denom; P.ox = W / 2 - cx * P.s; P.oy = H / 2 - cy * P.s; }
-      c.fillStyle = PAPER; c.fillRect(0, 0, W, H); const cp = view === 'coupe'; if (cp){ section(st); objectsC(); } else { room(st); layered(); } extras(cp); scaleBar(40 * K, H - 40 * K);
+      c.fillStyle = PAPER; c.fillRect(0, 0, W, H); const cp = view !== 'plan'; if (cp){ (P.face ? sectionF : section)(st); objectsC(); } else { room(st); layered(); } extras(cp); scaleBar(40 * K, H - 40 * K);
       return { canvas: off, denom: Math.round(dpi / 25.4 * 1000 / P.s) }; }
     finally { Object.assign(P, keep); c = ctx; K = 1; P.dirty = true; }
   }

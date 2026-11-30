@@ -78,7 +78,7 @@ Ce n'est pas un outil de bureau d'études : il aide à préparer et à vérifier
 
 ### L'assistant et le connecteur Claude
 - Un assistant intégré qui agit dans le projet (poser, patcher, régler).
-- Un **connecteur pour Claude** (36 outils) : Claude peut lire le projet, poser du matériel, créer une salle depuis des documents, vérifier le DMX, calculer une couverture sonore.
+- Un **connecteur pour Claude** (38 outils) : Claude peut lire le projet, poser du matériel, créer une salle depuis des documents, vérifier le DMX, calculer une couverture sonore, régler la caméra et rendre une image de la vue (3D, plan, coupe, face).
 - Rendu d'image par IA à partir de la vue (service externe).
 
 ### Le logiciel lui-même

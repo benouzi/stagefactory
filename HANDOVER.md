@@ -1,4 +1,4 @@
-# StageFactory — passation (version 3.12.0, 19.11.2026)
+# StageFactory — passation (version 4.73.0, 30.11.2026 ; le fil des versions est en bas, point 133)
 
 > **RÈGLE DE LIVRAISON (Benjamin, rappelée le 20.11.2026)** : il travaille sur l'ARTEFACT. Chaque lot = publier l'artefact, rien d'autre. Ne construire et n'envoyer les installeurs QUE si le changement touche ce qui est propre au PC local (passerelle `local/serveur.js`, connecteur `local/mcp.js`, `pack/`, DMX/réseau local) ou s'il le demande.
 > **RÈGLE DE LIVRAISON EN VIGUEUR (Benjamin, 26 et 27.11.2026) — remplace la ligne ci-dessus** : il teste en LOCAL. À chaque lot : l'installeur Windows (`SF_ONLY=win bash pack/pack.sh` → `pack/out/StageFactory-Installation-Windows.exe`), envoyé dans la conversation. Avant de coder : proposer les idées en points à cocher. Pour toute interface : regarder une capture du résultat et rejouer ses gestes un par un à la vraie souris avant de livrer ; dire ce qui n'a pas été vérifié.
@@ -1232,3 +1232,32 @@ Demande de Benjamin : « fais le maximum maintenant pour qu'il n'y ait pas de fr
 
 - **Retour sur la 4.72.15** (PC Windows, RTX 4060 Ti) : « ça va beaucoup mieux en OpenGL et également en automatique, bravo ». Direct3D 11 (automatique) est donc de nouveau utilisable : PAS d'OpenGL imposé aux NVIDIA (point 3 de la demande du 30.11 abandonné). Durées non chiffrées.
 - **Trait rouge dans la vue 3D** (capture en mode spectacle) : c'était l'axe « nez de scène » de la grille de repère. Il ne retrouvait plus l'option (« Fond et grille… » → Axes) et a demandé de l'enlever : `app/view.js`, `uAxes` toujours à 0, case retirée. Le nez de scène reste tracé sur le plan 2D. Non vérifié sur sa machine que c'était bien ce trait-là (l'autre trait rouge possible est celui de l'outil « Mesurer », qui s'efface en décochant l'outil).
+
+## 133. 4.73.0 — connecteur : régler la caméra et rendre une image de la vue (30.11.2026, 17 h)
+
+Demande de Benjamin, faite depuis la conversation de la PAGE DE PRÉSENTATION (pas celle de développement : `git pull` avant tout travail ailleurs) : que Claude puisse faire lui-même les captures du logiciel pour la page de l'alpha. Deux idées proposées, « ok pour 1 et 2 ». Le connecteur n'avait aucun outil qui rende une image de la vue ni qui place la caméra.
+
+**1. `regler_camera`** (`app/ai.js`, `setCamera` ; dans `TOOLS`, donc aussi pour l'assistant local)
+- `vue` : un point de vue tout fait de `VIEW3D.VIEWS` ; `cadrer` (même sélecteur que les autres outils) ou `tout` (objets non masqués + ponts `S.sups` + formes `S.shapes`) avec `azimut` (0 = depuis le public, 90 = depuis cour, −90 jardin, 180 lointain), `elevation`, `marge` ; `position` + `cible` ; `champ` ; `enregistrer` / `reprendre` / `oublier` un point de vue nommé. Sans paramètre : rend la caméra et les points de vue enregistrés.
+- Cadrage : sphère englobante des objets (`boxOf`, boîte des `r.root`), distance = rayon × marge / sin du plus petit demi-champ. **Salle fermée** : une caméra qui tomberait derrière un mur est ramenée à l'intérieur le long du même regard, le champ est élargi jusqu'à 100° au besoin, et la réponse le dit (`note`) ; `dehors: true` l'accepte hors des murs.
+- **Points de vue nommés** : `S.views = { nom: { p, t, f } | { id } }` (les vues à plat `top` / `side` sont gardées par leur identifiant), 40 au plus, dans `serialize` / `loadShow` (donc projet, sauvegarde, annulation). Ils apparaissent en bas de la liste des points de vue de la barre de la vue 3D (`view.js` : `UV`, `goUser`, groupe « Points de vue du projet », `CAM.id = 'u:<nom>'`).
+- `view.js` : `VIEW3D.look(pos, cible, champ)` (mêmes égards que `goView` : plan lointain et brouillard), `VIEW3D.goUser(nom)`.
+
+**2. `capture_vue`** (`app/ai.js`, `capture` ; liste `MCPX` = outils du CONNECTEUR SEULEMENT, l'assistant local ne saurait pas lire une image ; `AI.mcpRun(nom, args)` pour les essais)
+- `vue` : `3d` (caméra actuelle), `plan`, `coupe`, `face`. Rend `{ __mcp, images: [JPEG base64, 1600 px au plus], text }` — même forme que les pages de plans de `venue.js`, que `mcp.js` renvoie en contenu image.
+- 3D : même méthode que `render.js grab` (définition montée le temps de l'image par `setPixelRatio`, `A.snapshot()`), sélection, gizmos, cadres, grille et étiquettes de charge masqués puis remis (`etiquettes`, `grille` pour les garder), `qualite_max`. `spectacle: true | false` force le mode le temps de l'image (`setLive`, attente d'au moins 20 images et 2,5 s, 90 s au plus) puis REMET l'état d'avant : la règle du point 117 tient (la description dit de ne le faire que si l'utilisateur demande une image éclairée).
+- Plan / coupe / face : `PLAN.sheet(vue, L, H, …)` hors écran, sélection retirée le temps du tracé. `sheet()` sait maintenant la vue de face (`P.face`, `sectionF`) — avant, seulement plan et coupe.
+- `enregistrer: nom` : le PNG en pleine définition (`largeur` 480 à 3840) part à la passerelle, route `/api/store/capture?nom=` (`serveur.js` : refuse ce qui n'est pas un PNG, nom assaini par `fname`, écrit `captures\<nom>.png` du dossier de données, même nom = remplacé). Hors version installée : l'image revient quand même, avec `fichier_erreur`.
+- `mcp.js` 1.4.0 : consigne complétée. `local/mcp-tools.json` (liste de secours) refait : 38 outils.
+
+**Essais** : `tools/t171.py` (29 contrôles, page seule : caméra, cadrage, salle fermée, points de vue gardés / repris / annulés, liste de la barre 3D à la vraie liste déroulante, images 3D / éclairée / plan / coupe / face regardées, état remis) ; `tools/t172.py` (8 contrôles, de bout en bout : `mcp.js` → passerelle avec dossier de données → page ; image dans la réponse, PNG 1920 px écrit, nom assaini, passerelle qui refuse un faux PNG). Repassent : t48, t57, t67 (PDF, donc `sheet`), t105 (vue de face), a1 (0 erreur). Installeur Windows 4.73.0 construit ; `pack/win` contient bien les nouveaux outils.
+
+**Pas vérifié / limites**
+- Rien sur le PC ni le Mac de Benjamin : ni l'image rendue par sa carte, ni la durée d'une image éclairée, ni l'écriture dans son vrai `Documents\StageFactory\captures`, ni la réception de l'image par l'application Claude (taille d'une réponse avec image).
+- Fenêtre StageFactory réduite ou vue 3D sans taille : message d'erreur prévu, non éprouvé sous Windows.
+- Dans la démonstration (salle fermée, lumières à 20 % sans mémoire lancée), une image éclairée vue de dehors est presque noire : c'est l'état réel, pas un défaut — lancer une mémoire (`go_cue`) et cadrer de l'intérieur.
+- Le cadrage vise le centre de la boîte des objets : dans une salle fermée, depuis certaines directions, tout ne tient pas (dit dans `note`).
+- `camNow().vue` rend le dernier point de vue CHOISI : comme avant ce lot, la liste de la barre ne repasse pas à « Vue libre » quand on tourne la caméra à la souris.
+- Pas d'outil pour ouvrir un panneau, changer de métier ou choisir un objet avant une image de l'INTERFACE : `capture_vue` rend la vue (3D ou plan), pas la fenêtre du logiciel avec ses panneaux. Pour une capture d'écran complète il faut encore la prise en main de l'écran ou Benjamin.
+- Pas de vidéo ni de suite d'images (GIF).
+- `t49` (connecteur de bout en bout) échoue par moments ici sur son premier appel (« pas ouvert ») : vu AVANT ce lot aussi (version 4.72.16 remise : même échec), question de temps dans le bac à sable ; il passe relancé seul.
