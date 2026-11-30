@@ -1204,3 +1204,10 @@ Retour de Benjamin sur la 4.72.11 (préparation à l'image, comme avant la 4.72.
 **4. Panneau** : le texte dit « quelques secondes en général, jusqu'à une minute la première fois sur certaines machines ».
 
 **Pas vérifié** : aucun chiffre sur une vraie carte (ni OpenGL ni Direct3D) ; qualité haute ; une vraie boucle peut se comporter autrement qu'une boucle déroulée sur certains pilotes (aucune différence d'image vue ici).
+
+## 130. 4.72.14 — le panneau d'attente reste jusqu'à ce que l'image tourne (30.11.2026, 14 h 40)
+
+Retour de Benjamin sur la 4.72.13 : « la fenêtre d'attente disparaît mais le logiciel freeze après ; apparemment moins longtemps en OpenGL qu'en DirectX 12 ». Durées non données. Le panneau se retirait après 4 images ; sur une vraie carte, une partie de la préparation se fait à la première utilisation de chaque programme, pendant les images suivantes.
+**Fait** (`busy`, `end`) : le panneau reste jusqu'à 6 images de suite sans à-coup (moins de 200 ms, ou pas plus de 1,6 fois la plus rapide vue), au moins 1,2 s, 3 min au plus. `t162`, `t166`, `t167` passent.
+**À lui demander** : la durée du gel restant dans chaque moteur (OpenGL, Direct3D 11 automatique, Direct3D 12). Question posée aussi : « pourquoi plusieurs processus ? » — c'est Chromium : fenêtre, page, carte graphique, service réseau ; plus la passerelle (Node) à part.
+**Reste** : le gel lui-même. Pistes : (a) ce qui est encore fabriqué après la première image (programmes de profondeur des ombres portées, matières pas encore à l'écran) ; (b) le code d'origine déroulé gardé en `#else` n'est pas en cause (la carte ne le reçoit pas actif), mais ANGLE le traduit quand même : le retirer complètement quand aucun projecteur n'utilise les ombres de three.

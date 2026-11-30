@@ -1514,7 +1514,12 @@ function busy(label, fn, opt){ if (typeof opt === 'string') opt = { detail: opt 
   warmProg = (n, t, ms) => { if (ms < 1500) return; if (!shown){ shown = true; show(); } el.querySelector('em').textContent = `Éclairage prêt : ${n} programme${n > 1 ? 's' : ''} sur ${t} · ${Math.round(ms / 1000)} s`; const bar = el.querySelector('.bb i'); if (t > 0){ bar.style.animation = 'none'; bar.style.width = Math.max(4, Math.round(n / t * 100)) + '%'; bar.style.transform = 'none'; } if (ms > 8000) el.querySelector('small').textContent = 'La carte graphique prépare l’éclairage des projecteurs. La première fois, cela peut prendre plusieurs minutes sur certaines cartes ; le logiciel ne s’est pas arrêté et le reste de la fenêtre répond.'; if (ms > 4000 && opt.annuler) el.querySelector('button').style.display = ''; };
   let shown = false, lateT = 0; if (opt.tard) lateT = setTimeout(() => { shown = true; show(); }, opt.tard); else { shown = true; show(); } busyN++;
   const raf = f => document.hidden ? setTimeout(f, 30) : requestAnimationFrame(f);
-  return new Promise(res => { const end = v => { A.hold = false; let k = 0; const step = () => { if (++k < 4) return raf(step); clearTimeout(lateT); warmProg = null; if (--busyN <= 0){ busyN = 0; el.style.display = 'none'; } res(v); }; raf(step); };
+  return new Promise(res => { const end = v => { A.hold = false;
+      /* 4.72.14 (Benjamin, 30.11 : « la fenêtre d'attente disparaît mais le logiciel freeze après ») : quatre images ne suffisaient pas. Sur une vraie carte, une partie de la préparation se fait à la
+         PREMIÈRE UTILISATION de chaque programme, donc pendant les images suivantes. Le panneau reste jusqu'à ce que l'image tourne vraiment : 6 images de suite sans à-coup (chacune sous 200 ms, ou pas
+         plus lente que 1,6 fois la plus rapide vue — pour les machines lentes), et au moins 1,2 s ; 3 minutes au plus. */
+      let k = 0, bon = 0, last = performance.now(), mini = Infinity; const t0 = last; const step = () => { const now = performance.now(), dt = now - last; last = now; k++; if (k > 1){ mini = Math.min(mini, dt); bon = dt < 200 || (k > 6 && dt <= mini * 1.6) ? bon + 1 : 0; }
+        if (!(bon >= 6 && now - t0 > 1200) && now - t0 < 180000 && !document.hidden) return raf(step); clearTimeout(lateT); warmProg = null; if (--busyN <= 0){ busyN = 0; el.style.display = 'none'; } res(v); }; raf(step); };
     const go = () => { let v; A.hold = true;          /* plus aucune image tant que l'éclairage n'est pas prêt : c'est elle qui figerait tout */
       try { v = fn(); } catch (e){ console.error(e); toast('Ouverture impossible : ' + (e.message || e), true); }
       const guard = setTimeout(() => { A.hold = false; }, 320000);          /* quoi qu'il arrive, l'image repart */
