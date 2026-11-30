@@ -1186,3 +1186,21 @@ Retour de Benjamin sur la 4.72.11 (préparation à l'image, comme avant la 4.72.
 
 **Demandé à Benjamin** : (1) le même essai dans « StageFactory (dans Chrome) » ; (2) la ligne « Carte graphique » ; (3) essayer OpenGL puis Direct3D 12.
 **Pas vérifié** : aucun de ces moteurs sur une vraie carte sous Windows ; le garde-fou (pas de vraie panne graphique à provoquer ici) ; l'effet sur DMX / NDI (aucun attendu).
+
+## 129. 4.72.13 — programmes d'éclairage allégés : la vraie cause de la lenteur du mode spectacle (30.11.2026, 13 h 30)
+
+**Mesures de Benjamin** (PC Windows, NVIDIA RTX 4060 Ti) : dans Chrome, l'ouverture de la démo bloque aussi (« Page ne répondant pas ») → ni la fenêtre Electron ni la 4.72.3 n'étaient en cause. Avec le moteur OpenGL (4.72.12) : démo ≈ 15 s, passage en mode spectacle ≈ 1 min, sans blocage. Avec Direct3D : plusieurs minutes. Il a demandé les points 1 à 4 (mesurer, alléger, OpenGL automatique pour NVIDIA, panneau honnête).
+
+**1. Mesure** (`/tmp/mes.py`, démo, qualité moyenne) : le mode spectacle fabrique 26 programmes de matières éclairées, de 200 000 caractères chacun (5,3 Mo en tout). Dans chacun, le bloc StageFactory (atténuation, image et ombre des vidéoprojecteurs, masque iris / couteaux / gobo, ombre portée — ≈ 4 000 caractères) était recopié UNE FOIS PAR PROJECTEUR, parce qu'il était inséré dans la boucle que three.js « déroule » : 30 projecteurs → 125 000 caractères. Les mémoires suivantes ne refabriquent rien (ma crainte du point 127 était fausse en qualité moyenne).
+
+**2. Allègement** (`app/stage.js`, là où le code est ajouté aux morceaux de three) :
+- le bloc est devenu une fonction, `sfSpot( spotLight, geometryPosition, geometryNormal, directLight )`, écrite une fois dans `lights_pars_begin` (sous `#if NUM_SPOT_LIGHTS > 0`) ;
+- la boucle des projecteurs est une VRAIE boucle (`SF_BOUCLE`) quand le programme n'utilise ni les ombres ni les images de projecteur de three (`NUM_SPOT_LIGHT_SHADOWS == 0` et `NUM_SPOT_LIGHT_MAPS == 0`, toujours le cas ici puisque les nôtres passent par `sfSpot`) ; sinon le code déroulé d'origine, gardé en `#else`.
+- Résultat dans le bac à sable (rendu logiciel) : passage en mode spectacle de la démo 26 à 50 s → 3 à 7 s ; scène de 12 projecteurs avec couleurs, gobos, iris, fumée : 47,9 s → 2,9 s, image IDENTIQUE au pixel près (0 pixel différent sur 451 352, `/tmp/img2.py`, captures `shots/lit-compare.png`). Le texte des programmes reste à 116 000 caractères car le code d'origine est encore écrit en secours ; la carte ne le lit pas.
+- Essai `tools/t169.py`.
+
+**3. OpenGL automatique pour NVIDIA : PAS FAIT, volontairement.** Avec l'allègement, Direct3D redevient peut-être rapide ; Direct3D est le moteur le mieux éprouvé de Chromium sous Windows, et il n'y a qu'un seul essai (le sien). À décider après son essai de la 4.72.13 dans les deux moteurs.
+
+**4. Panneau** : le texte dit « quelques secondes en général, jusqu'à une minute la première fois sur certaines machines ».
+
+**Pas vérifié** : aucun chiffre sur une vraie carte (ni OpenGL ni Direct3D) ; qualité haute ; une vraie boucle peut se comporter autrement qu'une boucle déroulée sur certains pilotes (aucune différence d'image vue ici).
