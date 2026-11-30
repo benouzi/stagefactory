@@ -146,6 +146,7 @@
   body.ven-param #side [data-sec=cfg],body.ven-param #side [data-sec=goto],body.ven-param #side [data-sec=layers]{display:none} body:not(.ven-param) #side [data-sec=venue]{display:none} #venueUI h3{margin:8px 0 4px} #venueUI .row label{flex:1}
   #top button.nav{color:var(--ink);font-weight:600;padding:7px 14px;border:1px solid var(--line);margin-left:6px} #top button.nav.on{background:var(--grad);color:#15171c;border-color:transparent;box-shadow:0 2px 14px rgba(0,0,0,.45)}
   #top #liveBtn{all:unset;cursor:pointer;margin-left:14px;display:flex;align-items:center;gap:8px;padding:7px 18px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.04em;color:#ffd9a8;border:1.5px solid #ff9a1f;background:rgba(255,154,31,.12);white-space:nowrap;transition:background .2s,box-shadow .2s}
+  #top #ambLive{align-items:center;gap:6px;margin-left:8px;color:#ffd9a8;font-size:11px;flex:none} #top #ambLive input{width:84px;accent-color:#ff9a1f} #top #ambLive span{min-width:30px;color:var(--mute)} #top #ambLive{position:relative;cursor:pointer} @media(max-width:1640px){#top #ambLive{padding:6px 1px;margin-left:2px} #top #ambLive span,#top #ambLive input{display:none}} #ambPop{position:fixed;z-index:9000;background:#1c1f26;border:1px solid #333842;border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;align-items:center;gap:8px;color:#ffd9a8;font-size:12px} #ambPop input{width:150px;accent-color:#ff9a1f}          /* écran étroit : le soleil seul ; un clic déplie le curseur dessous (hors de la barre, qui rogne ce qui dépasse) */          /* 4.73.5 : lumière d'ambiance du mode spectacle, à côté du bouton */
   #top #liveBtn i{width:10px;height:10px;border-radius:50%;background:#ff9a1f;flex:none} #top #liveBtn:hover{background:rgba(255,154,31,.25)}
   #top #liveBtn.on{color:#15171c;border-color:transparent;background:linear-gradient(90deg,#ff3d6e,#ff9a1f);box-shadow:0 0 18px rgba(255,90,80,.65)} #top #liveBtn.on i{background:#fff;animation:livePulse 1.2s infinite} @keyframes livePulse{50%{opacity:.25}}
   @media (max-width:980px){#top #liveBtn span{display:none} #top #liveBtn{padding:7px 10px;margin-left:6px}}
@@ -324,7 +325,7 @@
   <button class="nav" id="planBtn" title="Vue 3D et plan technique côte à côte (P)">3D + Plan</button>
   <button class="nav" id="planOnly" title="Plan technique seul, sur tout l'écran (Maj + P)">Plan</button>
   <button class="nav" id="deskBtn" title="Pupitre lumière : programmeur, cues, exécuteurs (U)">Pupitre</button>
-  <button id="liveBtn" title="Passer en mode spectacle : éteint la lumière de service, allume projecteurs et vidéo"><i></i><span>Mode spectacle</span></button>
+  <button id="liveBtn" title="Passer en mode spectacle : éteint la lumière de service, allume projecteurs et vidéo"><i></i><span>Mode spectacle</span></button><label id="ambLive" title="Lumière d'ambiance en mode spectacle : un peu de lumière partout pour voir la salle et le matériel sans toucher aux projecteurs. À zéro : noir complet hors faisceaux." style="display:none"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input type="range" min="0" max="1" step="0.01" value="0.04"><span class="mono">4 %</span></label>
   <span class="grow"></span>
   <button class="tool ic" id="undoBtn" title="Annuler (Ctrl+Z)">↶</button><button class="tool ic" id="redoBtn" title="Rétablir (Ctrl+Y)">↷</button>
   <span class="sep"></span>
@@ -425,7 +426,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const $ = s => document.querySelector(s);
 const fmt = (v, d=2) => v.toFixed(d).replace('.', ',');
 const CUTY_MAX = 11.5, CUTX_MAX = 10;
-const APP = window.APP = { live: false, houseLevel: .04, hooks: { update: [], mode: [], amb: [], perche: [] } };
+const APP = window.APP = { live: false, houseLevel: (() => { try { const v = parseFloat(localStorage.getItem('onex.ambLive')); return isFinite(v) ? Math.max(0, Math.min(1, v)) : .04; } catch (e){ return .04; } })(), hooks: { update: [], mode: [], amb: [], perche: [] } };
 
 // ---------- renderer / scene ----------
 const canvas = $('#c');
@@ -482,7 +483,13 @@ function applyAmb(){
   const hl = Math.max(APP.houseLevel, APP.liveGuard ? .1 : 0);          // veilleuse : en mode spectacle sans aucun projecteur allumé, on garde de quoi voir la salle
   hemi.intensity = live ? hl : a.hemi * (open ? 2.2 : 1); scene.environmentIntensity = live ? hl * .6 : a.env;
   document.querySelectorAll('#amb button').forEach(b => b.classList.toggle('on', !live && b.dataset.id === ambId));
+  { const el = document.querySelector('#ambLive'); if (el){ el.style.display = live ? 'flex' : 'none'; const i = el.querySelector('input'); if (document.activeElement !== i) i.value = APP.houseLevel; el.querySelector('span').textContent = Math.round(APP.houseLevel * 100) + ' %'; if (!el.dataset.on){ el.dataset.on = 1; i.addEventListener('input', () => APP.setHouse(+i.value));
+      el.addEventListener('click', ev => { if (getComputedStyle(i).display !== 'none') return; ev.preventDefault(); let p = document.querySelector('#ambPop'); if (p){ p.remove(); return; } const r = el.getBoundingClientRect(); p = document.createElement('div'); p.id = 'ambPop'; p.innerHTML = `Lumière d'ambiance <input type="range" min="0" max="1" step="0.01" value="${APP.houseLevel}"><span class="mono">${Math.round(APP.houseLevel * 100)} %</span>`; document.body.appendChild(p); p.style.top = (r.bottom + 6) + 'px'; p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left - p.offsetWidth / 2)) + 'px';
+        p.querySelector('input').addEventListener('input', e2 => { APP.setHouse(+e2.target.value); p.querySelector('span').textContent = Math.round(APP.houseLevel * 100) + ' %'; }); const off = e3 => { if (!p.contains(e3.target) && !el.contains(e3.target)){ p.remove(); removeEventListener('pointerdown', off, true); } }; addEventListener('pointerdown', off, true); }); }
+    if (!live) document.querySelector('#ambPop')?.remove(); } }
 }
+/* 4.73.5 : niveau de la lumière d'ambiance du mode spectacle (0 à 1), gardé d'une séance à l'autre */
+APP.setHouse = v => { APP.houseLevel = Math.max(0, Math.min(1, +v || 0)); try { localStorage.setItem('onex.ambLive', APP.houseLevel); } catch (e){ } applyAmb(); try { window.STAGE && window.STAGE.render(); } catch (e){ } };
 function setAmb(id, user){
   ambId = id;
   if (user) for (const f of APP.hooks.amb) f(id);

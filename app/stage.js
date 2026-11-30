@@ -1685,7 +1685,7 @@ function conHtml(){
   ${UI.cue >= 0 && S.cues[UI.cue] ? `<div class="pf" style="grid-template-columns:1fr 1fr"><label>Fondu d'entrée (s)</label><input type="number" class="inp" data-cq="fade" min="0" max="60" step="0.1" value="${S.cues[UI.cue].fade ?? 1.5}"><label>Tenue en enchaînement (s)</label><input type="number" class="inp" data-cq="hold" min="0.5" max="600" step="0.5" value="${S.cues[UI.cue].hold ?? 6}"></div>` : ''}
   <div class="btns"><button class="b${UI.auto ? ' on' : ''}" data-a="auto">${UI.auto ? '■ Arrêter l\'enchaînement' : '▶ Enchaîner les mémoires'}</button><button class="b" data-a="cnext">Suivante ▸</button></div>
   ${UI.cue >= 0 && S.cues[UI.cue] ? `<div class="pf"><label>Fondu</label>${rng('cuefade', 0, 8, .1, S.cues[UI.cue].fade ?? 1.5, ' s')}</div>` : ''}
-  <h2>Général</h2><div class="pf"><label>Master</label>${rng('master', 0, 1, .01, S.master)}<label>Fumée</label>${rng('haze', 0, 1, .01, S.haze)}<label>Lumière public</label>${rng('house', 0, .4, .01, A.houseLevel)}</div>
+  <h2>Général</h2><div class="pf"><label>Master</label>${rng('master', 0, 1, .01, S.master)}<label>Fumée</label>${rng('haze', 0, 1, .01, S.haze)}<label title="Un peu de lumière partout en mode spectacle, pour voir la salle et le matériel. Aussi à côté du bouton Spectacle.">Lumière d'ambiance</label>${rng('house', 0, 1, .01, A.houseLevel)}</div>
   <button class="bo ${S.black ? 'on' : ''}" data-a="black">BLACKOUT</button>
   <h2>Groupes</h2>${groups().map(g => { const os = S.objs.filter(o => o.grp === g), d = os.reduce((s, o) => s + (o.dim || 0), 0) / os.length;
     return `<div class="card"><div class="hd"><span class="dot" style="background:${os[0].fx === 'arc' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : os[0].color}"></span><span class="nm" data-a="selgrp" data-id="${esc(g)}">${esc(g)}<br><span class="ad mono">${os.length} proj. · cliquer pour régler</span></span><input type="range" min="0" max="1" step="0.01" value="${d}" data-g="${esc(g)}"></div></div>`; }).join('') || '<div class="info">Donne un nom de groupe à tes projecteurs (onglet Réglages) pour les piloter ensemble ici.</div>'}`;
@@ -1728,7 +1728,7 @@ function onInput(e){
   if (el.dataset.g){ pushUndo('g' + el.dataset.g); UI.fade = null; for (const o of S.objs) if (o.grp === el.dataset.g) o.dim = +val; touch(); return; }
   if (el.dataset.pos !== undefined){ pushUndo('pos'); const i = +el.dataset.pos, sel = selObjs(), p = sel[sel.length - 1], dlt = (+val || 0) - p.pos[i]; for (const o of sel) o.pos[i] = Math.round((o.pos[i] + dlt) * 1000) / 1000; touch(); photo(); return; }
   if (!k) return;
-  if (k === 'master'){ S.master = +val; return; } if (k === 'haze'){ S.haze = +val; UI.fade = null; return touch(); } if (k === 'house'){ A.houseLevel = +val; A.applyAmb(); return; }
+  if (k === 'master'){ S.master = +val; return; } if (k === 'haze'){ S.haze = +val; UI.fade = null; return touch(); } if (k === 'house'){ A.setHouse(+val); return; }
   if (k === 'cuefade'){ if (S.cues[UI.cue]) S.cues[UI.cue].fade = +val; return touch(); }
   if (k === 'showname'){ S.name = val; return touch(); }
   if (k === 'labels'){ UI.labels = val; return; } if (k === 'cov'){ UI.cov = val; return touch(true); } if (k === 'spl'){ UI.spl = val; splMap(); return render(); }

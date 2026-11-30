@@ -23,6 +23,10 @@ export function initRender(A, ST){
   #rdWin .sd .b{padding:6px 10px} #rdWin a.lk{color:#9db4ff;cursor:pointer;text-decoration:underline;font-size:11px}
   #rdWin .mn{flex:1;min-width:0;display:flex;flex-direction:column;background:#07060d} #rdWin .im{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px} #rdWin .im img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px} #rdWin .im p{color:var(--mute)}
   #rdWin .st{flex:none;display:flex;align-items:center;gap:6px;padding:7px 9px;border-top:1px solid var(--line);overflow-x:auto;background:var(--panel)} #rdWin .st button.t{flex:none;background:none;border:1px solid var(--line);border-radius:6px;padding:2px;cursor:pointer;color:var(--mute);font:10.5px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px} #rdWin .st button.t.on{border-color:#f2a93b;color:var(--ink)} #rdWin .st button.t img{height:44px;border-radius:3px;display:block} #rdWin .st .sp{flex:1}
+  /* 4.73.5 (Benjamin, 30.11) : fenêtre déplaçable par son bandeau, agrandissable par son coin, image zoomable */
+  #rdWin{resize:both;min-width:520px;min-height:320px;max-width:100vw;max-height:100vh} #rdWin .th{cursor:move;user-select:none} #rdWin .th .pv a,#rdWin .th .x,#rdWin .th .mx{cursor:pointer} #rdWin .th .mx{color:var(--mute);font-size:13px;padding:0 4px}
+  #rdWin .im{position:relative;overflow:hidden;cursor:grab;touch-action:none} #rdWin .im.pan{cursor:grabbing} #rdWin .im img{transform-origin:50% 50%;will-change:transform;user-select:none;-webkit-user-drag:none}
+  #rdWin .zm{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:2px;background:rgba(20,22,28,.82);border:1px solid var(--line);border-radius:8px;padding:3px;color:var(--ink);font-size:11px} #rdWin .zm button{all:unset;cursor:pointer;min-width:22px;height:22px;text-align:center;border-radius:5px;padding:0 4px} #rdWin .zm button:hover{background:rgba(255,255,255,.1)} #rdWin .zm span{min-width:44px;text-align:center;color:var(--mute)}
   body.cine #rdWin{display:none!important}`; document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'rdWin'; document.body.appendChild(el);
 
@@ -81,20 +85,44 @@ export function initRender(A, ST){
       ${noKey ? '' : `<a class="lk" data-a="forget">Oublier la clé Google (…${esc(R.st.tail || '')})</a>`}`;
   }
   function render(){
-    if (!R.open){ el.style.display = 'none'; return; } el.style.display = 'flex';
+    if (!R.open){ el.style.display = 'none'; return; } el.style.display = 'flex'; if (el.style.transform !== 'none') place(geo());          /* première ouverture : la fenêtre centrée prend une place fixe, sinon l'agrandir par le coin l'étirait des deux côtés */
     const o = R.outs[R.cur], act = document.activeElement, fk = act && el.contains(act) && act.dataset.k, pos = fk && act.selectionStart;
-    el.innerHTML = `<div class="th"><b>Rendu de la vue</b><span class="pv"><a class="${R.tab === 'img' ? 'on' : ''}" data-tab="img">Image de la vue</a><a class="${R.tab === 'ia' ? 'on' : ''}" data-tab="ia">Rendu IA</a></span><span class="sp"></span><span class="x" data-a="close" title="Fermer">✕</span></div>
-      <div class="bd"><div class="sd">${side()}</div><div class="mn"><div class="im">${o ? `<img src="${o.url}" alt="Rendu : ${esc(o.label)}">` : R.src ? `<img src="${R.src}" alt="Vue 3D">` : '<p>Ouvre la vue 3D, cadre-la, puis reviens ici.</p>'}</div>
+    el.innerHTML = `<div class="th"><b>Rendu de la vue</b><span class="pv"><a class="${R.tab === 'img' ? 'on' : ''}" data-tab="img">Image de la vue</a><a class="${R.tab === 'ia' ? 'on' : ''}" data-tab="ia">Rendu IA</a></span><span class="sp"></span><span class="mx" data-a="max" title="Agrandir ou rétablir la fenêtre (double-clic sur le bandeau)">⤢</span><span class="x" data-a="close" title="Fermer">✕</span></div>
+      <div class="bd"><div class="sd">${side()}</div><div class="mn"><div class="im">${o ? `<img src="${o.url}" alt="Rendu : ${esc(o.label)}">` : R.src ? `<img src="${R.src}" alt="Vue 3D">` : '<p>Ouvre la vue 3D, cadre-la, puis reviens ici.</p>'}${o || R.src ? '<div class="zm" title="Molette : zoomer sur le pointeur · glisser : déplacer l\'image · double-clic : ajuster"><button data-z="-">−</button><span></span><button data-z="+">+</button><button data-z="1" title="Taille réelle : un point de l\'image pour un point de l\'écran">1:1</button><button data-z="0" title="Image entière">Ajuster</button></div>' : ''}</div>
       <div class="st">${R.src ? `<button class="t${R.cur < 0 ? ' on' : ''}" data-cur="-1"><img src="${R.src}" alt=""><span>Vue 3D</span></button>` : ''}${R.outs.map((x, i) => `<button class="t${R.cur === i ? ' on' : ''}" data-cur="${i}"><img src="${x.url}" alt=""><span>${i + 1} · ${esc(x.label)}</span></button>`).join('')}<span class="sp"></span>${o ? '<button class="b on" data-a="save">Enregistrer l\'image…</button>' : ''}</div></div></div>`;
+    zApply();
     if (fk){ const n = el.querySelector(`[data-k="${fk}"]`); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch (_){ } } }
   }
+  // ---- zoom dans l'image : Z.k = 1 quand l'image tient entière dans son cadre ; Z.x, Z.y = décalage du centre, en points d'écran
+  const Z = { k: 1, x: 0, y: 0, of: null }, zImg = () => el.querySelector('.im > img');
+  function zApply(){ const i = zImg(); if (!i) return; const key = i.src.length + ':' + R.cur; if (Z.of !== key){ Z.of = key; Z.k = 1; Z.x = Z.y = 0; }          /* autre image : on repart de l'image entière */
+    if (Z.k <= 1.001){ Z.k = 1; Z.x = Z.y = 0; } else { const b = i.parentElement, mx = Math.max(0, (i.offsetWidth * Z.k - b.clientWidth) / 2 + 40), my = Math.max(0, (i.offsetHeight * Z.k - b.clientHeight) / 2 + 40); Z.x = Math.max(-mx, Math.min(mx, Z.x)); Z.y = Math.max(-my, Math.min(my, Z.y)); }
+    i.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.k})`; i.style.imageRendering = i.naturalWidth && i.offsetWidth * Z.k > i.naturalWidth * 2 ? 'pixelated' : ''; const s = el.querySelector('.zm span'); if (s) s.textContent = i.naturalWidth ? Math.round(i.offsetWidth * Z.k / i.naturalWidth * 100) + ' %' : ''; }
+  function zTo(k, cx = 0, cy = 0){ const i = zImg(); if (!i) return; k = Math.max(1, Math.min(40, k)); Z.x = cx - (cx - Z.x) * k / Z.k; Z.y = cy - (cy - Z.y) * k / Z.k; Z.k = k; zApply(); }
+  const zAt = e => { const b = el.querySelector('.im').getBoundingClientRect(); return [e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2]; };
+  el.addEventListener('wheel', e => { if (!e.target.closest('.im') || !zImg()) return; e.preventDefault(); zTo(Z.k * Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016)), ...zAt(e)); }, { passive: false });
+  el.addEventListener('dblclick', e => { if (e.target.closest('.zm')) return; if (e.target.closest('.im') && zImg()){ if (Z.k > 1.001) zTo(1); else zTo(3, ...zAt(e)); } else if (e.target.closest('.th') && !e.target.closest('[data-tab],[data-a]')) maxi(); });
+  el.addEventListener('load', e => { if (e.target === zImg()) zApply(); }, true);
+  // ---- fenêtre : glisser le bandeau pour la déplacer, tirer le coin pour l'agrandir ; place et taille gardées d'une séance à l'autre
+  const GEO = A.store.get('renduWin', null); let geoBack = null;
+  const place = g => { el.style.transform = 'none'; el.style.left = Math.max(-g.w + 120, Math.min(innerWidth - 120, g.x)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 40, g.y)) + 'px'; el.style.width = Math.min(innerWidth, g.w) + 'px'; el.style.height = Math.min(innerHeight, g.h) + 'px'; };
+  const geo = () => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }, geoKeep = () => { if (R.open && !geoBack && el.offsetWidth) A.store.set('renduWin', geo()); };
+  if (GEO && GEO.w > 300) place(GEO);
+  function maxi(){ if (geoBack){ place(geoBack); geoBack = null; } else { geoBack = geo(); place({ x: 6, y: 6, w: innerWidth - 12, h: innerHeight - 12 }); } setTimeout(() => { zApply(); geoKeep(); }, 0); }
+  el.addEventListener('pointerdown', e => {
+    if (e.button === 0 && e.target.closest('.im') && zImg() && !e.target.closest('.zm')){ const x0 = e.clientX - Z.x, y0 = e.clientY - Z.y, im = el.querySelector('.im'); if (Z.k <= 1.001) return; im.classList.add('pan'); e.preventDefault(); const mv = q => { Z.x = q.clientX - x0; Z.y = q.clientY - y0; zApply(); }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); el.querySelector('.im')?.classList.remove('pan'); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); return; }
+    if (e.button !== 0 || !e.target.closest('.th') || e.target.closest('[data-tab],[data-a]')) return; const g = geo(), dx = e.clientX - g.x, dy = e.clientY - g.y; geoBack = null; place(g); e.preventDefault();
+    const mv = q => { el.style.left = Math.max(-g.w + 120, Math.min(innerWidth - 120, q.clientX - dx)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 40, q.clientY - dy)) + 'px'; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); geoKeep(); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); });
+  try { new ResizeObserver(() => { if (R.open){ zApply(); clearTimeout(geo.t); geo.t = setTimeout(geoKeep, 300); } }).observe(el); } catch (_){ }
   el.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; R[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'def' ? +e.target.value : e.target.value; keep(); if (k === 'grid' || k === 'sel' || k === 'best'){ if (R.cur < 0) preview(); render(); } });
   el.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });
   addEventListener('keydown', e => { if (R.open && e.key === 'Escape'){ e.stopPropagation(); open(false); } }, true);
   el.addEventListener('click', e => {
     const t = e.target.closest('[data-tab]'); if (t){ R.tab = t.dataset.tab; R.err = ''; keep(); if (R.tab === 'ia' && !R.st) status(); return render(); }
+    const zb = e.target.closest('[data-z]'); if (zb){ const i = zImg(), z = zb.dataset.z; if (i) zTo(z === '0' ? 1 : z === '1' ? Math.max(1, i.naturalWidth / Math.max(1, i.offsetWidth)) : Z.k * (z === '+' ? 1.5 : 1 / 1.5)); return; }
     const c = e.target.closest('[data-cur]'); if (c){ R.cur = +c.dataset.cur; return render(); }
     const a = e.target.closest('[data-a]'); if (!a || a.disabled) return; const k = a.dataset.a;
+    if (k === 'max') return maxi();
     if (k === 'close') open(false); else if (k === 'plain') plain(); else if (k === 'gen') generate(); else if (k === 'refine') refine(); else if (k === 'key') saveKey();
     else if (k === 'save'){ const o = R.outs[R.cur]; if (o) save(o.url, o.plain ? 'vue' : 'ia'); }
     else if (k === 'forget') api('/api/img/key', { clear: true }).then(status).catch(() => { });
