@@ -1,5 +1,6 @@
 # hiérarchie d'une structure : Structure › pièces. Ce qui est boulonné bouge ensemble ; retirer une pièce laisse un trou ; deux structures seulement si plus rien ne les relie.
 import sys,os,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+os.environ['SF_BLANK']='1'   # 4.74.2 : projet vide — dans la démo, le clic tombait sur une forme dessinée du décor (prioritaire sur la pièce de pont), d'où l'échec depuis que la démo a des formes
 from h import *
 from playwright.sync_api import sync_playwright
 OUT=os.environ.get('OUT','/home/claude/shots'); bad=[]
@@ -13,7 +14,7 @@ with sync_playwright() as p:
     ev("[...document.querySelectorAll('[data-pa=stype]')].find(b=>b.dataset.id==='gril').click()"); pg.wait_for_timeout(300); pg.click('[data-pa=sok]'); pg.wait_for_timeout(1200)
     ST="PONTS.structs().map(q=>[q.name,q.m.length])"; SU="STAGE.S.sups.filter(s=>s.kind==='truss').map(s=>[s.name,s.a.x,s.a.y,s.b.x,s.b.y,PONTS.piecesOf(s)])"
     r=ev(ST); ok(r==[['Gril',4]],'le gril posé est UNE structure de quatre travées',r)
-    ev("PONTS.select(null);document.querySelector('#planBtn').click()"); pg.wait_for_timeout(600); ev("PLAN.fit();PLAN.draw()"); pg.wait_for_timeout(300)
+    ev("PONTS.select(null);if(!PLAN.P.on)document.querySelector('#planBtn').click()"); pg.wait_for_timeout(600); ev("PLAN.fit();PLAN.draw()"); pg.wait_for_timeout(300)
     def P(x,z): return ev("([x,z])=>{const cv=document.querySelector('#plan2d'),r=cv.getBoundingClientRect(),P=PLAN.P;return [r.left+P.ox+x*P.s,r.top+P.oy+z*P.s]}",[x,z])
     # clic sur une pièce (travée de face, premier élément côté jardin) : son nom d'abord, puis sa place dans la hiérarchie
     pg.mouse.click(*P(-3,0)); pg.wait_for_timeout(500); txt=ev("document.querySelector('#pontBar').innerText").replace('\n',' '); p0=ev("PONTS.piecesOf(STAGE.S.sups.find(s=>s.a.y===0&&s.b.y===0))")

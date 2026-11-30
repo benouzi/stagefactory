@@ -19,6 +19,7 @@ try:
     pg.keyboard.press('p'); pg.wait_for_timeout(500)
     arm=lambda extra='': ev("STAGE.UI.tab='lib';STAGE.UI.libCat='str';STAGE.UI.placing='prat';STAGE.UI.blkRot=false;STAGE.UI.blkH=.4;"+extra+"APP.toggleConsole(true);STAGE.render()")
     arm(); ok(pg.locator('#blkBox').count()==1 and pg.locator('#serieBox').count()==0,'bandeau des praticables à la place du bandeau de série')
+    pg.wait_for_timeout(900)   # 4.74.2 : la console qui s'ouvre fait recadrer le plan un instant plus tard ; mesurer avant donnait des clics décalés de 30 px
     sc=ev("(()=>{const r=document.querySelector('#plan2d').getBoundingClientRect(),P=PLAN.P;return {l:r.left,t:r.top,ox:P.ox,oy:P.oy,s:P.s}})()")
     X=lambda x: sc['l']+sc['ox']+x*sc['s']; Z=lambda z: sc['t']+sc['oy']+z*sc['s']
     # ---- rectangle tracé : 6 m × 3 m

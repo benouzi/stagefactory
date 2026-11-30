@@ -1338,3 +1338,12 @@ Benjamin : « Fais tout. Et si tu peux inclure les fameuses barres de garageCube
 - **Longueurs de câbles** (`ledLen`) : départs (distance régie ou distribution → mur, côté jardin ou cour, + pied du mur + montée + 1 m) et ponts (entre centres de dalles + 30 cm), total et plus long, dans la liste de matériel ; **total du projet** quand il y a plusieurs murs.
 - **Toujours pas fait** : formats de dalles mélangés dans un même mur (contournement : deux murs superposés, la liste donne le total du projet) ; fichier de configuration à charger dans LedStudio (format non documenté, je ne l'invente pas) ; sACN en sortie ; barres blanc pur.
 - **Non vérifié** : la sortie Art-Net vers de vraies barres ou un vrai contrôleur garageCube (ordre des couleurs, nombre de pixels, adressage automatique) ; la diffusion 255.255.255.255 sur son réseau ; l'aspect des barres pilotées en mode spectacle.
+
+## 141. Ménage dans les essais, commencé (30.11.2026, 23 h) — pas de nouvelle version
+
+- **Vrai défaut trouvé et corrigé** (`app/index.html`, case des coordonnées du plan `#planXY`) : sa largeur n'était que minimale ; au premier survol du plan, le texte l'élargissait de 2 px, la barre du plan passait sur une ligne de plus dans une fenêtre étroite et **le plan sautait de 34 px sous le pointeur** (premier point d'une série ou d'un bloc de praticables posé 3,8 m à côté). Largeur fixe. C'est ce qui faisait échouer t63 et t64. Sera dans la prochaine version.
+- t89 : tourne dans un projet vide (dans la démo, le clic tombait sur une forme dessinée du décor). À noter pour plus tard : sur le plan, une forme dessinée passe avant une pièce de pont située au même endroit.
+- t75 : passait déjà ; il lui faut plus de 5 minutes (catalogue complet), mon délai de 300 s le coupait.
+- t44 et t62 retirés (`tools/anciens/`).
+- **Restent** : t110 (fichiers `/tmp/m3/decor.obj` et `.mtl` à refabriquer), t112 (fausse bibliothèque NDI `/tmp/fakendi` à refabriquer), t45-t47, t52-t54, t60 (fichiers d'exemple absents), t158 et t168 (fenêtre installée).
+- **Suite demandée par Benjamin** : mur LED, fumée et démos lui conviennent. Les LED by garageCube ne vont pas comme simples projecteurs : il veut **un outil à part**, à la manière de l'outil de structures (poser et dessiner les barres en 2D et en 3D, option diffuseur), présentable à garageCube (amis, implantés à Genève). Il demande de relire toute leur documentation et de lui faire un questionnaire avant de coder.

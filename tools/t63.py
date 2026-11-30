@@ -25,6 +25,7 @@ try:
     pg.keyboard.press('p'); pg.wait_for_timeout(500)
     ev("STAGE.UI.tab='lib';STAGE.UI.libCat='lum';STAGE.UI.placing='par-led';STAGE.UI.serie=5;STAGE.UI.serieStep=0;STAGE.UI.serieSym=false;APP.toggleConsole(true);STAGE.render()")
     ok(pg.locator('#serieBox').count()==1 and pg.input_value('[data-ser="serie"]')=='5','bandeau : quantité affichée')
+    pg.wait_for_timeout(900)   # 4.74.2 : la console qui s'ouvre fait recadrer le plan un instant plus tard ; mesurer avant donnait des clics décalés de 30 px
     sc=ev("(()=>{const r=document.querySelector('#plan2d').getBoundingClientRect(),P=PLAN.P||PLAN;return {l:r.left,t:r.top,ox:P.ox,oy:P.oy,s:P.s}})()")
     print('plan',sc,ev('PLAN.P.on'),ev('PLAN.P.view'),ev('STAGE.UI.placing'))
     X=lambda x: sc['l']+sc['ox']+x*sc['s']; Z=lambda z: sc['t']+sc['oy']+z*sc['s']
