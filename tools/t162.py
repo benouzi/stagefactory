@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.locator('#menus .mn',has_text='Fichier').click(); pg.locator('#menuPop .mi',has_text='Ouvrir la démonstration').click()
     pg.wait_for_function("window.__j.length>=3",timeout=120000); j=ev("window.__j")
     ok(j[1]['v'] and j[1]['objs']==0,'clic sur « Ouvrir la démonstration » : le panneau apparaît AVANT que le chargement commence (0 objet)',j)
-    ok((not j[2]['v']) and j[2]['objs']==37 and j[2]['t']>j[1]['t'],'il disparaît une fois la démonstration chargée et affichée (37 objets)',j)
+    ok((not j[2]['v']) and j[2]['objs']==45 and j[2]['t']>j[1]['t'],'il disparaît une fois la démonstration chargée et affichée (45 objets)',j)
     ok(ev("!!APP.live") is False,'et la démonstration ne s\'ouvre pas en mode spectacle')
     # ---- 4.72.3 : l'éclairage est préparé AVANT la première image ; plus aucun gros programme n'est compilé à l'image
     w=ev("STAGE.warmInfo()"); ok(bool(w) and w['ok'] and w['apres']>w['avant'],'démonstration : les programmes d\'éclairage ont été préparés d\'avance',w)

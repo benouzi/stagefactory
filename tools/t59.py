@@ -15,7 +15,7 @@ with sync_playwright() as p:
     # ---- défaut 4 : pas de projet remplacé sans accord
     r=T('regler_salle',{'plateauLargeurM':14}); ok('erreur' in r and 'creer_salle' in r['erreur'] and ev("APP.venue.type")=='onex','regler_salle ne remplace plus le projet ouvert',r.get('erreur','')[:90])
     r=T('creer_salle',{'nom':'Salle communale d\'Onex'}); ok('erreur' in r and ev("APP.venue.type")=='onex','creer_salle demande confirmation',r.get('erreur','')[:60])
-    r=T('creer_salle',{'nom':'Salle communale d\'Onex','confirme':True}); ok(r.get('ok') and ev("APP.store.get('backups',[]).length")==1 and ev("APP.store.get('backups')[0].objs")==37,'salle créée, projet précédent mis de côté',r)
+    r=T('creer_salle',{'nom':'Salle communale d\'Onex','confirme':True}); ok(r.get('ok') and ev("APP.store.get('backups',[]).length")==1 and ev("APP.store.get('backups')[0].objs")==45,'salle créée, projet précédent mis de côté',r)
     vid=ev("APP.venue.vid")
     # ---- défaut 1 : aucune perche d'office
     r=T('regler_salle',{'plateauLargeurM':14,'plateauProfondeurM':9,'cadreOuvertureM':10,'cadreHauteurM':5.5,'hauteurSceneM':1.2,'hauteurSalleM':8,'salleLargeurM':18,'salleProfondeurM':22}); ev(tick)
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     ok(ev("(STAGE.S.rig.per[0]||{}).wllTotal")==None,'les charges restent à valider dans chaque projet')
     # ---- projets mis de côté ; aide
     ev("PARC.restoreDialog()"); pg.wait_for_selector('#modal [data-bk]'); nb=pg.locator('#modal [data-bk]').count(); pg.locator('#modal [data-bk]').last.click(); pg.wait_for_timeout(300)
-    ok(nb>=2 and ev("STAGE.S.objs.length")==37 and ev("APP.venue.type")=='onex','projet mis de côté repris',nb)
+    ok(nb>=2 and ev("STAGE.S.objs.length")==45 and ev("APP.venue.type")=='onex','projet mis de côté repris',nb)
     ev("document.querySelector('#menus [data-m=Aide]').click()"); pg.click('#menuPop [data-c=helpSalle]'); ok('trois passes' in pg.inner_text('#modal') and 'Seulement sur la version PC' in pg.inner_text('#modal'),'aide intégrée à jour')
     ok(len(ev("AI.MCPDEFS()"))==36 and not errs,'36 outils publiés au connecteur, aucune erreur',errs[:3]); b.close()
 print('ÉCHECS :',bad or 'aucun')

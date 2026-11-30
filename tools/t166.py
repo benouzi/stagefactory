@@ -12,7 +12,7 @@ def ok(c,m,x=''):
 with sync_playwright() as p:
     b,pg,errs=open_app(p,1500,900); ev=pg.evaluate; pg.wait_for_function("window.STAGE && window.PLAN && window.WS"); pg.wait_for_timeout(2500)
     vis="(()=>{const e=document.querySelector('#busy');return !!e&&getComputedStyle(e).display!=='none'})()"
-    ok(ev("STAGE.S.objs.length")==37 and not ev("!!APP.live"),'la démonstration est ouverte, hors mode spectacle')
+    ok(ev("STAGE.S.objs.length")==45 and not ev("!!APP.live"),'la démonstration est ouverte, hors mode spectacle')
     # 1. carte lente (12 s par programme) : le panneau compte, propose de passer outre
     ev("window.__delai=12000"); pg.locator('#liveBtn').click(); pg.wait_for_timeout(3500)
     t=ev("document.querySelector('#busy em').textContent"); ok(ev(vis) and 'programme' in t and ' sur ' in t,'au bout de 3 s : le panneau dit où en est la préparation',t)

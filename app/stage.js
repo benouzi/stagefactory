@@ -1543,7 +1543,8 @@ function busy(label, fn, opt){ if (typeof opt === 'string') opt = { detail: opt 
 function goLive(on){ on = on === undefined ? !A.live : !!on; if (!on || A.live) return void setLive(on); let asyncOn = false; try { asyncOn = localStorage.getItem('onex.warm') === '1'; } catch (_){ } return busy('Passage en mode spectacle…', () => setLive(true), { ...(asyncOn ? { tard: 350 } : {}), detail: asyncOn ? 'La carte graphique prépare l’éclairage des projecteurs. Le logiciel ne s’est pas arrêté.' : 'La carte graphique prépare l’éclairage des projecteurs, programme par programme : la barre avance au fur et à mesure. Le logiciel ne s’est pas arrêté.', annuler: w => { setLive(false); toast(w.saute ? 'Mode spectacle annulé : retour à la vue de travail.' : 'La carte graphique n’a pas fini de préparer l’éclairage en 5 minutes : retour à la vue de travail. Essaie « Rendu… » en qualité basse, puis relance.', !w.saute); } }); }
 /* le mode spectacle ne s'enclenche jamais tout seul : quand on lance une mémoire, l'enchaînement ou la musique alors qu'il est éteint, on le dit UNE fois par séance */
 let liveSaid = false; function liveHint(){ if (A.live || liveSaid) return; liveSaid = true; toast('Mode spectacle éteint : la lumière de service reste allumée. Le bouton « Mode spectacle » montre le rendu dans le noir.'); }
-function setLive(on){ A.live = on; A.liveGuard = on && noLight(); if (A.liveGuard) toast(S.objs.some(o => typeOf(o).cat === 'lum') ? 'Mode spectacle : tous les projecteurs sont à zéro. Monte une intensité ou restitue une mémoire. Une veilleuse reste allumée en attendant.' : 'Mode spectacle : il n\'y a aucun projecteur dans ce projet. Pose-en depuis la bibliothèque (onglet Lumière). Une veilleuse reste allumée en attendant.', true); A.applyAmb(); for (const o of S.objs){ const r = RT.get(o.id); if (r) r.dirty = true; } render(); }
+function setLive(on){ A.live = on; try { const g = A.groups && A.groups.reperes; if (g) for (const q of g.objs) q.visible = g.visible !== false && !on; } catch (_){ }          /* 4.73 : les repères de la salle (axe, nez de scène), tracés en rouge, luisaient dans le noir en mode spectacle */
+  A.liveGuard = on && noLight(); if (A.liveGuard) toast(S.objs.some(o => typeOf(o).cat === 'lum') ? 'Mode spectacle : tous les projecteurs sont à zéro. Monte une intensité ou restitue une mémoire. Une veilleuse reste allumée en attendant.' : 'Mode spectacle : il n\'y a aucun projecteur dans ce projet. Pose-en depuis la bibliothèque (onglet Lumière). Une veilleuse reste allumée en attendant.', true); A.applyAmb(); for (const o of S.objs){ const r = RT.get(o.id); if (r) r.dirty = true; } render(); }
 const rng = (k, min, max, step, val, unit = '') => `<div class="rv"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><span data-v="${k}">${fmt(+val, step < 1 ? (step < .1 ? 2 : 1) : 0)}${unit}</span></div>`;
 let LIBV = null; const libV = () => LIBV || (LIBV = Object.assign({ view: 'big', grp: 'brand', sort: 'name', proj: false, fiche: true, fav: [], rec: [] }, A.store.get('libv', null) || {})), libVSave = () => A.store.set('libv', libV());
 function libHtml(){
@@ -1812,38 +1813,47 @@ function drawLabels(){
 }
 
 // ============================================================ projet de démonstration
+// ---- projets de démonstration (refaits en 4.73) : personnages, instruments et mobilier de la bibliothèque de décor (modèles « sf- »),
+// lyres spot à gobos, niveaux réglés à l'œil en mode spectacle depuis le public. Règle retenue : rien ne sature sur les interprètes, les couleurs vivent au lointain et en contre.
+const demoCrowd = (add, n, x0, x1, z0, z1, y, num, seed = 7) => { let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, r2 = v => Math.round(v * 100) / 100; for (let i = 0; i < n; i++) add('sf-public-' + (1 + (i * 5 + seed) % 6), 'Public ' + (i + 1), [r2(x0 + (x1 - x0) * r()), y, r2(z0 + (z1 - z0) * r())], null, { yaw: 180 + Math.round((r() - .5) * 36) }, num + i); };
 function bandShow(big){
   const objs = [], lin = (n, w) => Array.from({ length: n }, (_, i) => n === 1 ? 0 : -w + 2 * w * i / (n - 1)); let n = 1, addr = 1;
-  const L = (type, grp, name, xs, y, z, hang, p) => xs.forEach((x, i) => { const t = LIB.find(q => q.id === type), o = { ...defaults(t), ...p, pos: [Math.round(x * 100) / 100, y, z], hang, grp, name: `${name} ${i + 1}`, n: n++, uni: 1, addr }; addr += t.modes[0][1]; objs.push(o); });
-  L('par-led', 'Contres', 'Contre', lin(8, 6.3), 5.97, -3.84, 'perche', { dim: .8, color: '#2a4dff', pan: 0, tilt: 32 });
-  L('beam', 'Beams', 'Beam', lin(6, 5.6), 5.97, -3.1, 'perche', { dim: .9, color: '#ffffff', zoom: 4, pan: 0, tilt: 22, fx: 'balayage', speed: .6 });
-  L('wash', 'Wash', 'Wash', lin(6, 6), 5.97, -1.65, 'perche', { dim: .7, color: '#ff9a3c', zoom: 28, pan: 180, tilt: 14 });
-  L('decoupe', 'Face', 'Face', [-4.6, -1.6, 1.6, 4.6], 6.68, 2.05, 'fixe', { dim: .55, color: '#fff0d8', zoom: 24, pan: 180, tilt: 44 });
-  const add = (type, name, pos, hang, p, num) => { const t = LIB.find(q => q.id === type); objs.push({ ...defaults(t), ...p, name, pos, hang, n: num }); };
+  const L = (type, grp, name, xs, y, z, hang, p) => xs.forEach((x, i) => { const t = LIB.find(q => q.id === type), P = typeof p === 'function' ? p(x, i) : p, o = { ...defaults(t), ...P, pos: [Math.round(x * 100) / 100, y, z], hang, grp, name: `${name} ${i + 1}`, n: n++, uni: 1, addr }; addr += t.modes[0][1]; objs.push(o); });
+  L('par-led', 'Contres', 'Contre', lin(8, 6.3), 5.97, -3.84, 'perche', { dim: .6, color: '#2a4dff', pan: 0, tilt: 32 });
+  L('beam', 'Beams', 'Beam', lin(6, 5.6), 5.97, -3.11, 'perche', { dim: .6, color: '#ffffff', zoom: 4, pan: 0, tilt: 22, fx: 'balayage', speed: .6 });
+  L('spot', 'Spots', 'Spot', lin(4, 4.2), 5.97, -2.38, 'perche', x => ({ dim: .5, color: '#ffffff', zoom: 24, pan: -x * 3, tilt: 16, gobo: 2 }));
+  L('wash', 'Wash', 'Wash', lin(6, 6), 5.97, -1.65, 'perche', { dim: .5, color: '#ff9a3c', zoom: 28, pan: 0, tilt: 14 });
+  L('decoupe', 'Face', 'Face', [-4.6, -1.6, 1.6, 4.6], 6.68, 2.05, 'fixe', (x, i) => ({ dim: .4, color: '#fff0d8', zoom: 26, pan: 180 + Math.atan2(x - [-5.1, -2.6, .1, 2.8][i], 3.9) * 57.3, tilt: 36 }));
+  const add = (type, name, pos, hang, p, num) => { const t = LIB.find(q => q.id === type); if (t) objs.push({ ...defaults(t), ...p, name, pos, hang, n: num }); };
   add('la6', 'Line array jardin', [-7.0, 6.68, 3.15], 'fixe', { pan: 6, tilt: 78 }, 601); add('la6', 'Line array cour', [7.0, 6.68, 3.15], 'fixe', { pan: -6, tilt: 78 }, 602);
   add('sub218', 'Sub jardin', [-6.6, 0, -.6], null, {}, 603); add('sub218', 'Sub cour', [6.6, 0, -.6], null, {}, 604);
   [-3.2, -1.1, 1.1, 3.2].forEach((x, i) => add('wedge', 'Retour ' + (i + 1), [x, 0, -.9], null, { pan: 180 }, 605 + i));
   add('ecran', 'Écran fond de scène', [0, 1.3, -4.25], null, { yaw: 0 }, 901);
-  add('vp20', 'VP fond de scène', [0, 6.68, 8.75], 'fixe', { pan: 180, tilt: 75.8, throw: 2.3, content: 'mire', on: true }, 501);
+  add('vp20', 'VP fond de scène', [0, 6.68, 8.75], 'fixe', { pan: 180, tilt: 75.8, throw: 2.3, content: 'degrade', bright: .5, on: true }, 501);
   add('prat', 'Praticable batterie', [0, 0, -3.4], null, {}, 902); add('prat', 'Praticable batterie', [0, 0, -2.4], null, {}, 903);
-  [[0, -2.9, .4], [-2.6, -1.8, 0], [2.6, -1.8, 0], [0, -1.2, 0]].forEach(([x, z, y], i) => add(['assis', 'guitariste', 'guitariste', 'chanteur'][i], ['Batteur', 'Guitariste', 'Bassiste', 'Chant'][i], [x, y, z], null, {}, 910 + i));
-  add('batterie', 'Batterie', [0, .4, -2.25], null, {}, 920); add('ampli-g', 'Ampli guitare', [-3.3, 0, -2.7], null, { yaw: 15 }, 921); add('ampli-b', 'Ampli basse', [3.3, 0, -2.7], null, { yaw: -15 }, 922);
-  add('mic-perche', 'Micro chœur jardin', [-2.6, 0, -1.25], null, {}, 923); add('mic-perche', 'Micro chœur cour', [2.6, 0, -1.25], null, {}, 924); add('mic-bas', 'Micro ampli guitare', [-3.15, 0, -2.3], null, { yaw: 195 }, 925); add('clavier', 'Clavier', [-1.5, 0, -3.1], null, {}, 926); add('guitare-st', 'Guitare de rechange', [3.9, 0, -1.9], null, {}, 927);
-  const G = g => objs.filter(o => o.grp === g), cue = (name, def, haze, fade = 1.5, hold = 6) => { const s = {}; for (const [g, p] of Object.entries(def)) for (const o of G(g)) s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), ...p }; return { name, fade, hold, haze, s }; };
+  add('sf-batterie', 'Batterie', [0, .4, -2.75], null, {}, 920); add('sf-batteur', 'Batteur', [0, .4, -3.45], null, {}, 910);
+  add('sf-guitariste', 'Guitariste', [-2.7, 0, -1.7], null, { yaw: 12 }, 911); add('sf-guitariste', 'Bassiste', [2.7, 0, -1.8], null, { yaw: -14 }, 912); add('sf-chanteuse', 'Chant', [0, 0, -1.0], null, {}, 913);
+  add('sf-ampli-guitare', 'Ampli guitare', [-3.4, 0, -2.9], null, { yaw: 15 }, 921); add('sf-ampli-basse', 'Ampli basse', [3.4, 0, -2.9], null, { yaw: -15 }, 922);
+  add('sf-pied-micro', 'Micro chant', [0, 0, -.65], null, {}, 923); add('sf-pied-micro', 'Micro chœur jardin', [-2.7, 0, -1.25], null, {}, 924); add('sf-pied-micro', 'Micro chœur cour', [2.7, 0, -1.35], null, {}, 925);
+  add('sf-clavier', 'Clavier', [-4.9, 0, -2.2], null, { yaw: 40 }, 926); add('sf-personne', 'Claviériste', [-5.35, 0, -2.75], null, { yaw: 40 }, 914); add('guitare-st', 'Guitare de rechange', [4.3, 0, -2.6], null, {}, 927); add('sf-flight-case', 'Flight case', [5.6, 0, -3.3], null, { yaw: 90 }, 928);
+  const cue = (name, def, haze, fade = 1.5, hold = 6) => { const s = {}; for (const o of objs) if (o.grp) s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), dim: 0, fx: 'fixe', ...(def[o.grp] || {}) }; return { name, fade, hold, haze, s }; };
   const cues = [
-    cue('Intro', { Contres: { dim: .6, color: '#2a4dff', fx: 'vague', speed: .3 }, Beams: { dim: .45, color: '#bcd0ff', tilt: 8, fx: 'cercle', speed: .12 }, Wash: { dim: .15, color: '#1b2f9c', tilt: 20, fx: 'fixe' }, Face: { dim: 0 } }, .8, 4, 9),
-    cue('Couplet 1', { Contres: { dim: .5, color: '#ffb347', fx: 'fixe', speed: .3 }, Beams: { dim: 0, color: '#ffd9a0', tilt: 18, fx: 'fixe' }, Wash: { dim: .7, color: '#ff9a3c', tilt: 14, fx: 'fixe' }, Face: { dim: .55 } }, .45, 3, 10),
-    cue('Pré-refrain', { Contres: { dim: .75, color: '#ff3d8b', fx: 'vague', speed: .8 }, Beams: { dim: .6, color: '#ff9a3c', tilt: 22, fx: 'balayage', speed: .35 }, Wash: { dim: .6, color: '#ff4a2b', tilt: 18, fx: 'fixe' }, Face: { dim: .5 } }, .55, 2.5, 6),
-    cue('Refrain', { Contres: { dim: 1, color: '#ff1e1e', fx: 'vague', speed: 1.4 }, Beams: { dim: 1, color: '#ffffff', tilt: 34, fx: 'balayage', speed: 1 }, Wash: { dim: .8, color: '#ff2bd6', tilt: 24, fx: 'arc', speed: .4 }, Face: { dim: .6 } }, .65, .8, 10),
-    cue('Couplet 2', { Contres: { dim: .5, color: '#19d3c5', fx: 'fixe', speed: .3 }, Beams: { dim: .4, color: '#00b7ff', tilt: 46, fx: 'fixe', speed: .3 }, Wash: { dim: .6, color: '#0f8f9c', tilt: 12, fx: 'fixe' }, Face: { dim: .5 } }, .5, 3, 9),
-    cue('Pont', { Contres: { dim: .4, color: '#0a3cff', fx: 'fixe' }, Beams: { dim: .3, color: '#8a2bff', tilt: 10, fx: 'cercle', speed: .2 }, Wash: { dim: .3, color: '#2a4dff', tilt: 30, fx: 'fixe' }, Face: { dim: .3 } }, .7, 5, 10),
-    cue('Solo', { Contres: { dim: 1, color: '#ffb347', fx: 'vague', speed: 2 }, Beams: { dim: 1, color: '#ffd27a', tilt: 52, fx: 'cercle', speed: 1.1 }, Wash: { dim: .7, color: '#ff2a1a', tilt: 16, fx: 'fixe' }, Face: { dim: .7 } }, .7, 1.2, 8),
-    cue('Final', { Contres: { dim: 1, color: '#ffffff', fx: 'arc', speed: 1 }, Beams: { dim: 1, color: '#ffffff', tilt: 38, fx: 'balayage', speed: 1.6 }, Wash: { dim: 1, color: '#ff2bd6', tilt: 26, fx: 'arc', speed: .9 }, Face: { dim: .7 } }, .8, .6, 9),
-    cue('Plein feu', { Contres: { dim: 1, color: '#ffffff', fx: 'fixe' }, Beams: { dim: 1, color: '#ffffff', tilt: 28, fx: 'fixe' }, Wash: { dim: 1, color: '#ffffff', tilt: 14, fx: 'fixe' }, Face: { dim: 1 } }, .5, 2, 5),
-    cue('Noir', { Contres: { dim: 0, fx: 'fixe' }, Beams: { dim: 0, fx: 'fixe' }, Wash: { dim: 0, fx: 'fixe' }, Face: { dim: 0 } }, .5, 4, 3),
+    cue('Intro', { Contres: { dim: .45, color: '#2a4dff', fx: 'vague', speed: .3 }, Beams: { dim: .3, color: '#bcd0ff', tilt: 8, fx: 'cercle', speed: .12 }, Wash: { dim: .12, color: '#1b2f9c', tilt: 20 }, Spots: { dim: .3, color: '#6f8cff', gobo: 3, tilt: 10 } }, .7, 4, 9),
+    cue('Couplet 1', { Contres: { dim: .4, color: '#ffb347' }, Wash: { dim: .42, color: '#ff9a3c', tilt: 14 }, Spots: { dim: .32, color: '#ffd9a0', gobo: 2, tilt: 14 }, Face: { dim: .34 } }, .4, 3, 10),
+    cue('Pré-refrain', { Contres: { dim: .55, color: '#ff3d8b', fx: 'vague', speed: .8 }, Beams: { dim: .38, color: '#ff9a3c', tilt: 22, fx: 'balayage', speed: .35 }, Wash: { dim: .42, color: '#ff4a2b', tilt: 18 }, Spots: { dim: .3, color: '#ffb0d0', gobo: 2, tilt: 14 }, Face: { dim: .3 } }, .5, 2.5, 6),
+    cue('Refrain', { Contres: { dim: .8, color: '#ff1e1e', fx: 'vague', speed: 1.4 }, Beams: { dim: .6, color: '#ffffff', tilt: 34, fx: 'balayage', speed: 1 }, Wash: { dim: .55, color: '#ff2bd6', tilt: 24, fx: 'arc', speed: .4 }, Spots: { dim: .45, color: '#ffffff', gobo: 4, tilt: 30, fx: 'cercle', speed: .5 }, Face: { dim: .36 } }, .6, .8, 10),
+    cue('Couplet 2', { Contres: { dim: .4, color: '#19d3c5' }, Beams: { dim: .25, color: '#00b7ff', tilt: 46 }, Wash: { dim: .4, color: '#0f8f9c', tilt: 12 }, Spots: { dim: .3, color: '#9ff0ff', gobo: 5, tilt: 14 }, Face: { dim: .32 } }, .45, 3, 9),
+    cue('Pont', { Contres: { dim: .3, color: '#0a3cff' }, Beams: { dim: .2, color: '#8a2bff', tilt: 10, fx: 'cercle', speed: .2 }, Wash: { dim: .22, color: '#2a4dff', tilt: 30 }, Spots: { dim: .35, color: '#b78bff', gobo: 3, tilt: 8, fx: 'cercle', speed: .12 }, Face: { dim: .18 } }, .65, 5, 10),
+    cue('Solo', { Contres: { dim: .7, color: '#ffb347', fx: 'vague', speed: 2 }, Beams: { dim: .55, color: '#ffd27a', tilt: 52, fx: 'cercle', speed: 1.1 }, Wash: { dim: .4, color: '#ff2a1a', tilt: 16 }, Spots: { dim: .55, color: '#fff0d8', gobo: 0, zoom: 12, tilt: 16 }, Face: { dim: .3 } }, .6, 1.2, 8),
+    cue('Final', { Contres: { dim: .85, color: '#ffffff', fx: 'arc', speed: 1 }, Beams: { dim: .65, color: '#ffffff', tilt: 38, fx: 'balayage', speed: 1.6 }, Wash: { dim: .6, color: '#ff2bd6', tilt: 26, fx: 'arc', speed: .9 }, Spots: { dim: .5, color: '#ffffff', gobo: 4, tilt: 34, fx: 'huit', speed: 1 }, Face: { dim: .4 } }, .7, .6, 9),
+    cue('Plein feu', { Contres: { dim: .6, color: '#fff0d8' }, Wash: { dim: .5, color: '#fff0d8', tilt: 14 }, Spots: { dim: .35, color: '#ffffff', gobo: 0, tilt: 14 }, Face: { dim: .5 } }, .35, 2, 5),
+    cue('Noir', {}, .4, 4, 3),
   ];
-  if (big){ L('blinder', 'Blinders', 'Blinder', lin(4, 5.4), 5.97, -.92, 'perche', { dim: 0, color: '#ffd9a0', pan: 0, tilt: 62 }); L('beam', 'Sol', 'Beam sol', lin(4, 4.2), 0, -4.1, null, { dim: .8, color: '#ffffff', zoom: 4, pan: 0, tilt: 150, fx: 'cercle', speed: .5 });
-    const on = { Refrain: [1, .9], Solo: [.5, .9], Final: [1, 1], 'Plein feu': [.6, .6] }; for (const c of cues){ const [b, f] = on[c.name] || [0, c.name === 'Noir' ? 0 : .35]; for (const o of objs){ if (o.grp === 'Blinders') c.s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), dim: b, fx: c.name === 'Final' ? 'chenillard' : 'fixe', speed: 1.2 }; if (o.grp === 'Sol') c.s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), dim: f, color: c.s[objs.find(q => q.grp === 'Beams').id].color, fx: 'cercle', speed: c.name === 'Final' ? 1.3 : .4 }; } c.haze = Math.min(1, (c.haze || .5) + .15); } }
+  if (big){ L('blinder', 'Blinders', 'Blinder', lin(4, 5.4), 5.97, -.92, 'perche', { dim: 0, color: '#ffd9a0', pan: 0, tilt: 62 }); L('beam', 'Sol', 'Beam sol', lin(4, 4.2), 0, -4.0, null, { dim: .5, color: '#ffffff', zoom: 4, pan: 0, tilt: 150, fx: 'cercle', speed: .5 });
+    const on = { Refrain: [.55, .55], Solo: [.25, .5], Final: [.6, .6], 'Plein feu': [.3, .3] }; for (const c of cues){ const [b, f] = on[c.name] || [0, c.name === 'Noir' ? 0 : .22]; for (const o of objs){ if (o.grp === 'Blinders') c.s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), dim: b, fx: c.name === 'Final' ? 'chenillard' : 'fixe', speed: 1.2 }; if (o.grp === 'Sol') c.s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), dim: f, color: c.s[objs.find(q => q.grp === 'Beams').id].color, fx: 'cercle', speed: c.name === 'Final' ? 1.3 : .4 }; } c.haze = Math.min(1, (c.haze || .5) + .12); }
+    [-6.25, -3.75, -1.25, 1.25, 3.75, 6.25].forEach((x, i) => add('sf-barriere', 'Barrière ' + (i + 1), [x, -1.3, .95], null, {}, 960 + i));
+    demoCrowd(add, 12, -6.6, 6.6, 1.7, 3.7, -1.3, 970, 11); demoCrowd(add, 12, -7, 7, 6.6, 11.5, 0, 982, 23); add('sf-regie', 'Régie façade', [0, 0, 14.2], null, { yaw: 180 }, 995); add('sf-technicien', 'Régisseur', [.3, 0, 15.0], null, { yaw: 180 }, 996); }
+  for (const o of objs){ const st = cues[0].s[o.id]; if (st) Object.assign(o, st); }
   return { v: 2, name: big ? 'Démo — concert debout' : 'Démo — concert assis-debout', objs, cues, lib: [], master: 1, haze: big ? .7 : .5, follow: true };
 }
 // ---- éclairage décoratif de la salle : murs en bois éclairés du sol, charpente éclairée depuis les passerelles.
@@ -1852,21 +1862,21 @@ function addDeco(show, kind){
   const TH = { oneman: ['#5a2a9f', '#ffb066'], assisdb: ['#2a4dff', '#ff9a3c'], debout: ['#2a4dff', '#ff2bd6'], danse: ['#1e3cff', '#7fa8ff'], electro: ['#b04bff', '#2affd0'], diner: ['#ffb066', '#5b14f0'] }[kind] || ['#5b14f0', '#2affd0'];
   const objs = show.objs, par = LIB.find(q => q.id === 'par-zoom'), wash = LIB.find(q => q.id === 'wash'); let uni = Math.max(1, ...objs.map(o => o.uni || 1)) + 1, addr = 1, n = Math.max(0, ...objs.filter(o => o.n < 500).map(o => o.n)) + 1; const made = [];
   const put = (t, grp, name, pos, hang, p) => { const o = { ...defaults(t), ...p, pos, hang, grp, name, n: n++, uni, addr, fx: 'fixe', speed: .3 }; addr += t.modes[0][1]; objs.push(o); made.push(o); };
-  [8.2, 11.7, 15.2, 18.6].forEach((z, i) => { for (const sx of [-1, 1]) put(par, 'Déco murs', `Mur ${sx < 0 ? 'jardin' : 'cour'} ${i + 1}`, [sx * 8.72, 0, z], null, { dim: .5, color: TH[0], zoom: 50, pan: sx * 90, tilt: 166 }); });
-  [[-5.6, 6.2], [5.6, 6.2], [-5.6, 13.6], [5.6, 13.6]].forEach(([x, z], i) => put(wash, 'Déco charpente', `Charpente ${i + 1}`, [x, 7.0, z], 'fixe', { dim: .4, color: TH[1], zoom: 50, pan: 0, tilt: 178 }));
-  const sat = hex => { _c.set(hex); const h = {}; _c.getHSL(h); const mx = Math.max(_c.r, _c.g, _c.b), mn = Math.min(_c.r, _c.g, _c.b); h.s = mx > 0 ? (mx - mn) / mx : 0; return h; }, quiet = /^(noir|sortie)$/i, strong = /drop|final|refrain|acid|solo/i;
+  [8.2, 11.7, 15.2, 18.6].forEach((z, i) => { for (const sx of [-1, 1]) put(par, 'Déco murs', `Mur ${sx < 0 ? 'jardin' : 'cour'} ${i + 1}`, [sx * 8.3, 0, z], null, { dim: .3, color: TH[0], zoom: 50, pan: sx * 90, tilt: 160 }); });
+  [[-5.6, 6.2], [5.6, 6.2], [-5.6, 13.6], [5.6, 13.6]].forEach(([x, z], i) => put(wash, 'Déco charpente', `Charpente ${i + 1}`, [x, 7.0, z], 'fixe', { dim: .3, color: TH[1], zoom: 50, pan: 0, tilt: 178 }));
+  const sat = hex => { _c.set(hex); const h = {}; _c.getHSL(h); const mx = Math.max(_c.r, _c.g, _c.b), mn = Math.min(_c.r, _c.g, _c.b); h.s = mx > 0 ? (mx - mn) / mx : 0; return h; }, quiet = /^(noir|sortie)$/i, strong = /drop|final|refrain|acid|solo/i, dk = { oneman: .55, danse: .3, diner: .9 }[kind] || 1;
   for (const c of show.cues){
     const cand = Object.entries(c.s).map(([id, st]) => ({ st, o: objs.find(q => q.id === id) })).filter(e => e.o && e.st.dim > .2 && e.st.fx !== 'arc' && sat(e.st.color || '#fff').s > .6).sort((a, b) => b.st.dim - a.st.dim);
     let c1 = cand[0]?.st.color || TH[0], c2 = (cand.find(e => Math.abs(sat(e.st.color).h - sat(c1).h) > .08) || {}).st?.color || TH[1];
-    const k = quiet.test(c.name) ? .12 : strong.test(c.name) ? 1 : .7, fx = kind === 'electro' && strong.test(c.name) ? 'pulse' : 'fixe';
-    for (const o of made) c.s[o.id] = { ...Object.fromEntries(LKEYS.map(q => [q, o[q]])), dim: (o.grp === 'Déco murs' ? .85 : .7) * k, color: o.grp === 'Déco murs' ? c1 : c2, fx, speed: fx === 'pulse' ? 1 : .3 };
+    const k = (quiet.test(c.name) ? .1 : strong.test(c.name) ? .8 : .55) * dk, fx = kind === 'electro' && strong.test(c.name) ? 'pulse' : 'fixe';
+    for (const o of made) c.s[o.id] = { ...Object.fromEntries(LKEYS.map(q => [q, o[q]])), dim: (o.grp === 'Déco murs' ? .45 : .5) * k, color: o.grp === 'Déco murs' ? c1 : c2, fx, speed: fx === 'pulse' ? 1 : .3 };
   }
   if (show.cues[0]) for (const o of made) Object.assign(o, show.cues[0].s[o.id]);
   // matériel réel du catalogue et éléments dessinés : retours de scène, console de retours, boîte de direct, mur de décor en matière
   { const T = id => LIB.find(q => q.id === id), x15 = T('c-l-acoustics-x15-hiq'), cl5 = T('c-yamaha-cl5'), di = T('c-radial-j48'), sm58 = T('c-shure-sm58'), extra = (t, name, pos, p, num) => { if (t) objs.push({ ...defaults(t), ...p, type: t.id, name, pos, hang: null, n: num }); };
     if (x15) for (const o of objs) if (o.type === 'wedge'){ o.type = x15.id; o.name = (o.name || 'Retour') + ' (X15 HiQ)'; }
-    if (kind === 'assisdb' || kind === 'debout'){ extra(cl5, 'Console retours (CL5)', [-6.4, 0, -1.6], { yaw: 90 }, 950); const ab = objs.find(o => o.type === 'ampli-b'); if (ab) extra(di, 'Boîte de direct basse (J48)', [ab.pos[0] + .55, 0, ab.pos[2] + .35], {}, 951); }
-    if (kind === 'oneman'){ extra(sm58, 'Micro main (SM58)', [1.2, .78, -2.2], {}, 952); show.shapes = [{ id: 'demo-mur', k: 'poly', p: [[-2.4, -3.05], [2.4, -3.05]], closed: false, h: 2.6, y: 0, col: '#ffffff', mat: 'brique', name: 'Mur de briques (décor)' }, { id: 'demo-estrade', k: 'poly', p: [[-1.6, -2.9], [1.6, -2.9], [1.6, -.6], [-1.6, -.6]], closed: true, rect: true, h: .02, y: 0, col: '#ffffff', mat: 'chene', name: 'Parquet (décor)' }]; }
+    if (kind === 'assisdb' || kind === 'debout'){ extra(cl5, 'Console retours (CL5)', [-6.4, 0, -1.6], { yaw: 90 }, 950); const ab = objs.find(o => o.type === 'sf-ampli-basse'); if (ab) extra(di, 'Boîte de direct basse (J48)', [ab.pos[0] + .6, 0, ab.pos[2] + .35], {}, 951); }
+    if (kind === 'oneman'){ extra(sm58, 'Micro main (SM58)', [1.25, .76, -1.95], {}, 952); show.shapes = [{ id: 'demo-mur', k: 'poly', p: [[-3.2, -3.05], [3.2, -3.05]], closed: false, h: 2.8, y: 0, col: '#ffffff', mat: 'brique', name: 'Mur de briques (décor)' }, { id: 'demo-estrade', k: 'poly', p: [[-2.6, -2.95], [2.6, -2.95], [2.6, -.5], [-2.6, -.5]], closed: true, rect: true, h: .02, y: 0, col: '#ffffff', mat: 'chene', name: 'Parquet (décor)' }]; }
     const used = new Set(objs.map(o => o.type)); show.lib = [...(show.lib || []), ...[x15, cl5, di, sm58].filter(t => t && used.has(t.id) && !LIB.some(q => q.id === t.id) && !(show.lib || []).some(q => q.id === t.id))]; }
   return show;
 }
@@ -1875,75 +1885,82 @@ function sceneShow(kind){
   if (kind === 'assisdb') return addDeco(bandShow(false), kind); if (kind === 'debout') return addDeco(bandShow(true), kind);
   const objs = [], lin = (n, w) => Array.from({ length: n }, (_, i) => n === 1 ? 0 : -w + 2 * w * i / (n - 1)); let n = 1, addr = 1, uni = 1;
   const L = (type, grp, name, xs, y, z, hang, p) => xs.forEach((x, i) => { const t = LIB.find(q => q.id === type), ch = t.modes[0][1]; if (addr + ch > 513){ uni++; addr = 1; } const P = typeof p === 'function' ? p(x, i) : p, o = { ...defaults(t), ...P, pos: [Math.round(x * 100) / 100, y, z], hang, grp, name: xs.length > 1 ? `${name} ${i + 1}` : name, n: n++, uni, addr }; addr += ch; objs.push(o); });
-  const add = (type, name, pos, hang, p, num) => { const t = LIB.find(q => q.id === type); objs.push({ ...defaults(t), ...p, name, pos, hang, n: num }); };
-  const G = g => objs.filter(o => o.grp === g), cues = [], cue = (name, def, haze, fade = 2, hold = 8) => { const s = {}; for (const o of objs) if (o.grp) s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), dim: 0, fx: 'fixe', ...(def[o.grp] || {}) }; cues.push({ name, fade, hold, haze, s }); };
+  const add = (type, name, pos, hang, p, num) => { const t = LIB.find(q => q.id === type); if (t) objs.push({ ...defaults(t), ...p, name, pos, hang, n: num }); };
+  const cues = [], cue = (name, def, haze, fade = 2, hold = 8) => { const s = {}; for (const o of objs) if (o.grp) s[o.id] = { ...Object.fromEntries(LKEYS.map(k => [k, o[k]])), dim: 0, fx: 'fixe', ...(def[o.grp] || {}) }; cues.push({ name, fade, hold, haze, s }); };
   const first = () => { for (const o of objs){ const st = cues[0].s[o.id]; if (st) Object.assign(o, st); } };
   let name, haze = .3, audio;
   if (kind === 'oneman'){
     name = 'Démo — one man show'; haze = .12;
-    L('decoupe', 'Face', 'Face', [-3.4, -1.15, 1.15, 3.4], 6.68, 2.05, 'fixe', x => ({ dim: .85, color: '#ffe9cf', zoom: 24, pan: 180 + Math.atan2(x * .8, 3.65) * 57.3, tilt: 38 }));
-    L('decoupe', 'Douche', 'Douche', [0], 5.97, -1.65, 'perche', { dim: .5, color: '#fff3e2', zoom: 26, pan: 0, tilt: 2 });
-    L('par-led', 'Contres', 'Contre', lin(6, 4.6), 5.97, -3.84, 'perche', x => ({ dim: .45, color: '#ffb066', pan: -x * 2, tilt: 30 }));
+    L('decoupe', 'Face', 'Face', [-3.4, -1.15, 1.15, 3.4], 6.68, 2.05, 'fixe', x => ({ dim: .4, color: '#ffe9cf', zoom: 24, pan: 180 + Math.atan2(x * .8, 3.65) * 57.3, tilt: 38 }));
+    L('decoupe', 'Douche', 'Douche', [0], 5.97, -1.65, 'perche', { dim: .3, color: '#fff3e2', zoom: 26, pan: 0, tilt: 2 });
+    L('spot', 'Gobos', 'Gobo mur', [-2.6, 2.6], 5.97, -.92, 'perche', x => ({ dim: .4, color: '#ffc890', zoom: 34, pan: 180 + x * 2, tilt: 24, gobo: 3 }));
+    L('par-led', 'Contres', 'Contre', lin(6, 4.6), 5.97, -3.84, 'perche', x => ({ dim: .4, color: '#ffb066', pan: -x * 2, tilt: 30 }));
     L('par-led', 'Rideau', 'Rideau', lin(6, 6), 5.97, -3.11, 'perche', { dim: .25, color: '#3a1f8f', pan: 180, tilt: 38 });
-    L('poursuite', 'Poursuite', 'Poursuite', [0], 5.7, 19.4, null, { dim: 0, color: '#ffffff', zoom: 8, pan: 180, tilt: 78 });
-    add('la6', 'Line array jardin', [-7.0, 6.68, 3.15], 'fixe', { pan: 6, tilt: 78 }, 601); add('la6', 'Line array cour', [7.0, 6.68, 3.15], 'fixe', { pan: -6, tilt: 78 }, 602); add('wedge', 'Retour', [1.6, 0, -.5], null, { pan: 200 }, 603);
-    add('chanteur', 'Humoriste', [0, 0, -1.6], null, { yaw: 0 }, 910); add('mic-droit', 'Micro de secours', [-1.3, 0, -1.9], null, {}, 911); add('pupitre', 'Tabouret et notes', [1.2, 0, -2.2], null, { yaw: -20 }, 912);
-    cue('Entrée public', { Contres: { dim: .2, color: '#2a3dff' }, Rideau: { dim: .35, color: '#3a1f8f' } }, .12, 3, 8);
-    cue('Plein feu', { Face: { dim: .5 }, Douche: { dim: .3 }, Contres: { dim: .5, color: '#ffb066' }, Rideau: { dim: .2, color: '#5a2a9f' } }, .12, 1.5, 12);
-    cue('Sketch intime', { Face: { dim: .15 }, Douche: { dim: .55 }, Poursuite: { dim: .5 }, Contres: { dim: .3, color: '#2a3dff' }, Rideau: { dim: .1, color: '#1b1f6f' } }, .15, 3, 10);
-    cue('Chute', { Face: { dim: .08 }, Douche: { dim: .75 }, Rideau: { dim: .5, color: '#ff2a4a' } }, .15, .3, 5);
-    cue('Saluts', { Face: { dim: .65 }, Douche: { dim: .4 }, Poursuite: { dim: .4 }, Contres: { dim: .9, color: '#ffd9a0' }, Rideau: { dim: .5, color: '#ff8a3c' } }, .2, 1, 8);
+    L('poursuite', 'Poursuite', 'Poursuite', [-5.6], 5.8, 20.6, null, { dim: 0, color: '#ffffff', zoom: 7, pan: 180 - Math.atan2(5.6, 22.2) * 57.3, tilt: 78.6 });
+    add('la6', 'Line array jardin', [-7.0, 6.68, 3.15], 'fixe', { pan: 6, tilt: 78 }, 601); add('la6', 'Line array cour', [7.0, 6.68, 3.15], 'fixe', { pan: -6, tilt: 78 }, 602); add('wedge', 'Retour', [1.9, 0, -.55], null, { pan: 200 }, 603);
+    add('sf-comedien', 'Humoriste', [0, 0, -1.6], null, { yaw: 0 }, 910); add('sf-pied-micro', 'Micro sur pied', [.45, 0, -1.25], null, {}, 911); add('sf-tabouret', 'Tabouret haut', [1.25, 0, -1.95], null, {}, 912);
+    add('sf-tapis', 'Tapis', [-.6, .02, -1.9], null, {}, 913); add('sf-fauteuil', 'Fauteuil', [-1.7, .03, -2.2], null, { yaw: 28 }, 914); add('sf-lampadaire', 'Lampadaire', [-2.45, 0, -2.65], null, {}, 915); add('sf-gueridon', 'Guéridon', [-.85, .03, -2.55], null, {}, 916); add('sf-plante', 'Plante', [2.5, 0, -2.6], null, {}, 917); add('sf-portant', 'Portant à costumes', [1.9, 0, -2.7], null, { yaw: -8 }, 918);
+    cue('Entrée public', { Contres: { dim: .18, color: '#2a3dff' }, Rideau: { dim: .3, color: '#3a1f8f' }, Gobos: { dim: .22, color: '#6f5cff', gobo: 3 } }, .12, 3, 8);
+    cue('Plein feu', { Face: { dim: .32 }, Douche: { dim: .2 }, Contres: { dim: .4, color: '#ffb066' }, Rideau: { dim: .25, color: '#5a2a9f' }, Gobos: { dim: .2, color: '#ffc890', gobo: 3 } }, .12, 1.5, 12);
+    cue('Sketch intime', { Face: { dim: .1 }, Douche: { dim: .34 }, Poursuite: { dim: .22 }, Contres: { dim: .25, color: '#2a3dff' }, Rideau: { dim: .1, color: '#1b1f6f' }, Gobos: { dim: .16, color: '#4a5cff', gobo: 5 } }, .15, 3, 10);
+    cue('Chute', { Face: { dim: .06 }, Douche: { dim: .45 }, Rideau: { dim: .45, color: '#ff2a4a' } }, .15, .3, 5);
+    cue('Saluts', { Face: { dim: .38 }, Douche: { dim: .25 }, Poursuite: { dim: .2 }, Contres: { dim: .7, color: '#ffd9a0' }, Rideau: { dim: .45, color: '#ff8a3c' }, Gobos: { dim: .26, color: '#ffe2c0', gobo: 2 } }, .2, 1, 8);
     cue('Noir', {}, .12, 2, 3);
   } else if (kind === 'danse'){
     name = 'Démo — spectacle de danse'; haze = .22;
     for (const [k, z] of [[0, -7.2], [1, -4.6], [2, -2.0]]) for (const sx of [-1, 1]){ const side = sx < 0 ? 'J' : 'C', pan = sx < 0 ? 90 : -90;
-      L('decoupe-l', 'Latéraux bas', `Bas ${side}${k + 1}`, [sx * 7.3], .35, z, null, { dim: .7, color: '#cfe0ff', zoom: 36, pan, tilt: 90 }); L('decoupe-l', 'Latéraux milieu', `Milieu ${side}${k + 1}`, [sx * 7.3], 1.15, z, null, { dim: .7, color: '#ffffff', zoom: 36, pan, tilt: 92 }); L('decoupe-l', 'Latéraux haut', `Haut ${side}${k + 1}`, [sx * 7.3], 1.95, z, null, { dim: .6, color: '#ffe9cf', zoom: 34, pan, tilt: 96 }); }
-    L('wash', 'Contres', 'Contre', lin(6, 5.6), 5.97, -6.05, 'perche', { dim: .5, color: '#9fc0ff', zoom: 40, pan: 0, tilt: 24 });
-    L('par-zoom', 'Cyclo', 'Cyclo', lin(8, 6.2), 5.97, -8.24, 'perche', { dim: .8, color: '#1e3cff', zoom: 50, pan: 180, tilt: 30 });
-    L('decoupe', 'Face', 'Face', [-3.2, 3.2], 6.68, 2.05, 'fixe', x => ({ dim: .15, color: '#ffe9cf', zoom: 28, pan: 180 - x * 3, tilt: 46 }));
+      L('decoupe-l', 'Latéraux bas', `Bas ${side}${k + 1}`, [sx * 7.3], .35, z, null, { dim: .5, color: '#cfe0ff', zoom: 36, pan, tilt: 90 }); L('decoupe-l', 'Latéraux milieu', `Milieu ${side}${k + 1}`, [sx * 7.3], 1.15, z, null, { dim: .5, color: '#ffffff', zoom: 36, pan, tilt: 92 }); L('decoupe-l', 'Latéraux haut', `Haut ${side}${k + 1}`, [sx * 7.3], 1.95, z, null, { dim: .45, color: '#ffe9cf', zoom: 34, pan, tilt: 96 }); }
+    L('wash', 'Contres', 'Contre', lin(6, 5.6), 5.97, -6.05, 'perche', { dim: .4, color: '#9fc0ff', zoom: 40, pan: 0, tilt: 24 });
+    L('spot', 'Gobos', 'Gobo sol', lin(4, 4.5), 5.97, -3.84, 'perche', x => ({ dim: 0, color: '#ffffff', zoom: 38, pan: 0, tilt: 4, gobo: 4 }));
+    L('par-zoom', 'Cyclo', 'Cyclo', lin(8, 6.2), 5.97, -8.24, 'perche', { dim: .3, color: '#1e3cff', zoom: 50, pan: 180, tilt: 30 });
+    L('decoupe', 'Face', 'Face', [-3.2, 3.2], 6.68, 2.05, 'fixe', x => ({ dim: .12, color: '#ffe9cf', zoom: 28, pan: 180 - x * 3, tilt: 46 }));
     add('ecran', 'Cyclorama', [0, .1, -9.25], null, { yaw: 0, size: [15, 6.5] }, 901); add('la6', 'Line array jardin', [-7.0, 6.68, 3.15], 'fixe', { pan: 6, tilt: 78 }, 601); add('la6', 'Line array cour', [7.0, 6.68, 3.15], 'fixe', { pan: -6, tilt: 78 }, 602);
-    [['perso-f', -2.2, -3.4, 30], ['perso', 0.4, -5.2, -15], ['perso-f', 2.6, -2.6, 160], ['perso', -3.8, -6.2, 80], ['perso-f', 4.2, -5.6, -120]].forEach(([t, x, z, yaw], i) => add(t, 'Danseur·se ' + (i + 1), [x, 0, z], null, { yaw }, 910 + i));
+    [['sf-danseuse', -2.2, -3.4, 30], ['sf-danseuse', 0.4, -5.2, -15], ['sf-comedienne-genou', 2.6, -2.6, -40], ['sf-danseuse', -3.8, -6.2, 80], ['sf-comedien', 4.2, -5.6, -60]].forEach(([t, x, z, yaw], i) => add(t, 'Interprète ' + (i + 1), [x, 0, z], null, { yaw }, 910 + i));
     const lat = (dim, c1, c2, c3) => ({ 'Latéraux bas': { dim, color: c1 }, 'Latéraux milieu': { dim, color: c2 }, 'Latéraux haut': { dim: dim * .85, color: c3 } });
-    cue('Froid', { ...lat(.75, '#bcd4ff', '#e6eeff', '#cfe0ff'), Contres: { dim: .4, color: '#7fa8ff' }, Cyclo: { dim: .7, color: '#1e3cff' }, Face: { dim: .1 } }, .22, 4, 10);
-    cue('Chaud', { ...lat(.8, '#ffb878', '#ffe2c0', '#ffd0a0'), Contres: { dim: .5, color: '#ff9a4a' }, Cyclo: { dim: .8, color: '#ff4a1e' }, Face: { dim: .15 } }, .22, 5, 10);
-    cue('Silhouettes', { Cyclo: { dim: 1, color: '#ff2a8a' }, Contres: { dim: .12, color: '#4a2aff' } }, .25, 3, 8);
-    cue('Couloirs', { 'Latéraux bas': { dim: 1, color: '#9fffe6' }, Contres: { dim: .25, color: '#2a4dff' }, Cyclo: { dim: .25, color: '#0a1a7f' } }, .3, 2.5, 9);
-    cue('Douches', { Contres: { dim: .9, color: '#ffffff', fx: 'pulse', speed: .25 }, 'Latéraux haut': { dim: .3, color: '#cfe0ff' }, Cyclo: { dim: .35, color: '#3a1f8f' } }, .3, 4, 9);
-    cue('Plein feu', { ...lat(.9, '#ffffff', '#ffffff', '#fff3e2'), Contres: { dim: .8, color: '#ffffff' }, Cyclo: { dim: .9, color: '#6fa8ff' }, Face: { dim: .45 } }, .2, 2, 6);
+    cue('Froid', { ...lat(.5, '#bcd4ff', '#e6eeff', '#cfe0ff'), Contres: { dim: .3, color: '#7fa8ff' }, Cyclo: { dim: .25, color: '#1e3cff' }, Face: { dim: .08 } }, .22, 4, 10);
+    cue('Chaud', { ...lat(.5, '#ffb878', '#ffe2c0', '#ffd0a0'), Contres: { dim: .35, color: '#ff9a4a' }, Cyclo: { dim: .28, color: '#ff4a1e' }, Face: { dim: .1 } }, .22, 5, 10);
+    cue('Silhouettes', { Cyclo: { dim: .4, color: '#ff2a8a' }, Contres: { dim: .1, color: '#4a2aff' } }, .25, 3, 8);
+    cue('Couloirs', { 'Latéraux bas': { dim: .7, color: '#9fffe6' }, Contres: { dim: .2, color: '#2a4dff' }, Cyclo: { dim: .1, color: '#0a1a7f' } }, .3, 2.5, 9);
+    cue('Sous-bois', { Gobos: { dim: .55, color: '#d8ffb0', gobo: 4, fx3: 'fixe' }, 'Latéraux haut': { dim: .22, color: '#ffe9cf' }, Contres: { dim: .2, color: '#3fae7a' }, Cyclo: { dim: .15, color: '#0f6f5a' } }, .3, 4, 9);
+    cue('Douches', { Contres: { dim: .6, color: '#ffffff', fx: 'pulse', speed: .25 }, 'Latéraux haut': { dim: .22, color: '#cfe0ff' }, Cyclo: { dim: .15, color: '#3a1f8f' } }, .3, 4, 9);
+    cue('Plein feu', { ...lat(.6, '#ffffff', '#ffffff', '#fff3e2'), Contres: { dim: .5, color: '#ffffff' }, Cyclo: { dim: .3, color: '#6fa8ff' }, Face: { dim: .3 } }, .2, 2, 6);
     cue('Noir', {}, .2, 4, 3);
   } else if (kind === 'electro'){
-    name = 'Démo — festival électro'; haze = .9;
-    L('beam', 'Beams', 'Beam', lin(8, 6.4), 5.97, -6.05, 'perche', { dim: .9, color: '#ffffff', zoom: 3, pan: 0, tilt: 30, fx: 'balayage', speed: .8 });
-    L('beam', 'Beams avant', 'Beam avant', lin(6, 5.6), 5.97, -2.38, 'perche', { dim: .8, color: '#2affd0', zoom: 3, pan: 0, tilt: 55, fx: 'huit', speed: .7 });
-    L('wash', 'Wash', 'Wash', lin(6, 6), 5.97, -4.56, 'perche', { dim: .8, color: '#b04bff', zoom: 30, pan: 0, tilt: 26 });
+    name = 'Démo — festival électro'; haze = .85;
+    L('beam', 'Beams', 'Beam', lin(8, 6.4), 5.97, -6.05, 'perche', { dim: .6, color: '#ffffff', zoom: 3, pan: 0, tilt: 30, fx: 'balayage', speed: .8 });
+    L('beam', 'Beams avant', 'Beam avant', lin(6, 5.6), 5.97, -2.38, 'perche', { dim: .5, color: '#2affd0', zoom: 3, pan: 0, tilt: 55, fx: 'huit', speed: .7 });
+    L('wash', 'Wash', 'Wash', lin(6, 6), 5.97, -4.56, 'perche', { dim: .5, color: '#b04bff', zoom: 30, pan: 0, tilt: 26 });
+    L('spot', 'Spots', 'Spot', lin(4, 4.8), 5.97, -3.11, 'perche', x => ({ dim: 0, color: '#ffffff', zoom: 22, pan: -x * 3, tilt: 40, gobo: 4 }));
     L('blinder', 'Blinders', 'Blinder', lin(6, 6.2), 5.97, -.92, 'perche', { dim: 0, color: '#fff0d8', pan: 0, tilt: 60 });
-    L('barre', 'Barres', 'Barre LED', lin(8, 3.9), .82, -6.95, null, { dim: .9, color: '#2affd0', pan: 0, tilt: 100, fx: 'chenillard', speed: 1.2 });
-    L('par-led', 'Sol', 'PAR sol', lin(6, 5.6), 0, -5.7, null, { dim: .7, color: '#5b14f0', pan: 0, tilt: 150 });
-    add('mur-led', 'Mur LED', [0, 1.1, -9.7], null, { yaw: 0, w: 1630, led: { panel: '50x50', cols: 22, rows: 9, pitch: 3.9, bright: .85, curve: 0, content: 'spectre', color: '#5b14f0', color2: '#2affd0', speed: 1, glow: true } }, 901);
+    L('barre', 'Barres', 'Barre LED', lin(8, 3.9), .42, -6.75, null, { dim: .6, color: '#2affd0', pan: 0, tilt: 100, fx: 'chenillard', speed: 1.2 });
+    L('par-led', 'Sol', 'PAR sol', lin(6, 5.6), 0, -5.7, null, { dim: .45, color: '#5b14f0', pan: 0, tilt: 150 });
+    add('mur-led', 'Mur LED', [0, 1.1, -9.7], null, { yaw: 0, w: 1630, led: { panel: '50x50', cols: 22, rows: 9, pitch: 3.9, bright: .55, curve: 0, content: 'spectre', color: '#5b14f0', color2: '#2affd0', speed: 1, glow: true } }, 901);
     add('la8', 'Line array jardin', [-7.0, 6.68, 3.15], 'fixe', { pan: 6, tilt: 76 }, 601); add('la8', 'Line array cour', [7.0, 6.68, 3.15], 'fixe', { pan: -6, tilt: 76 }, 602); [-6.9, -5.7, 5.7, 6.9].forEach((x, i) => add('sub218', 'Sub ' + (i + 1), [x, 0, -.7], null, {}, 603 + i));
-    add('perso', 'DJ', [0, .8, -7.9], null, { yaw: 0 }, 910); add('wedge', 'Retour DJ jardin', [-1.9, .8, -7.6], null, { pan: 90 }, 607); add('wedge', 'Retour DJ cour', [1.9, .8, -7.6], null, { pan: -90 }, 608);
-    cue('Warm-up', { Wash: { dim: .5, color: '#5b14f0', fx: 'pulse', speed: .3 }, Sol: { dim: .5, color: '#2a4dff' }, Barres: { dim: .4, color: '#b04bff', fx: 'vague', speed: .4 }, Beams: { dim: .3, color: '#7c8bff', tilt: 14, fx: 'cercle', speed: .15 } }, .8, 4, 9);
-    cue('Montée', { Wash: { dim: .7, color: '#2affd0', fx: 'pulse', speed: 1 }, Sol: { dim: .7, color: '#2affd0' }, Barres: { dim: .8, color: '#ffffff', fx: 'chenillard', speed: 1.6 }, Beams: { dim: .8, color: '#ffffff', tilt: 60, fx: 'cercle', speed: .5 }, 'Beams avant': { dim: .6, color: '#2affd0', tilt: 70, fx: 'huit', speed: .6 } }, .9, 6, 8);
-    cue('Drop', { Wash: { dim: 1, color: '#ff2bd6', fx: 'arc', speed: 1.2 }, Sol: { dim: 1, color: '#ffffff', fx: 'strobe', speed: .5 }, Barres: { dim: 1, color: '#ffffff', fx: 'chenillard', speed: 2 }, Beams: { dim: 1, color: '#ffffff', tilt: 36, fx: 'balayage', speed: 1.8 }, 'Beams avant': { dim: 1, color: '#2affd0', tilt: 48, fx: 'huit', speed: 1.6 }, Blinders: { dim: 1, fx: 'chenillard', speed: 2 } }, 1, .15, 10);
-    cue('Acid', { Wash: { dim: .8, color: '#aaff1e', fx: 'scintille', speed: 1 }, Sol: { dim: .8, color: '#aaff1e' }, Barres: { dim: 1, color: '#ffe14a', fx: 'chenillard', speed: 1.4 }, Beams: { dim: .9, color: '#aaff1e', tilt: 44, fx: 'huit', speed: 1.2 }, 'Beams avant': { dim: .8, color: '#ffe14a', tilt: 58, fx: 'balayage', speed: 1.1 } }, 1, 1, 9);
-    cue('Break', { Wash: { dim: .35, color: '#b04bff', fx: 'pulse', speed: .2 }, Barres: { dim: .25, color: '#5b14f0', fx: 'scintille', speed: .4 }, Beams: { dim: .5, color: '#b78bff', tilt: 8, fx: 'cercle', speed: .1 } }, .85, 5, 8);
+    [-2, 0, 2].forEach((x, i) => { add('prat', 'Praticable DJ', [x, 0, -8.3], null, {}, 920 + i * 2); add('prat', 'Praticable DJ', [x, 0, -7.3], null, {}, 921 + i * 2); });
+    add('sf-dj', 'Table de DJ', [0, .4, -7.45], null, {}, 930); add('sf-deejay', 'DJ', [0, .4, -8.15], null, { yaw: 0 }, 910); add('wedge', 'Retour DJ jardin', [-2.2, .4, -7.9], null, { pan: 90 }, 607); add('wedge', 'Retour DJ cour', [2.2, .4, -7.9], null, { pan: -90 }, 608);
+    [-5, -2.5, 0, 2.5, 5].forEach((x, i) => add('sf-barriere', 'Barrière ' + (i + 1), [x, 0, 1.3], null, {}, 960 + i)); demoCrowd(add, 22, -6.8, 6.8, 2.1, 11, 0, 970, 5);
+    cue('Warm-up', { Wash: { dim: .35, color: '#5b14f0', fx: 'pulse', speed: .3 }, Sol: { dim: .35, color: '#2a4dff' }, Barres: { dim: .3, color: '#b04bff', fx: 'vague', speed: .4 }, Beams: { dim: .22, color: '#7c8bff', tilt: 14, fx: 'cercle', speed: .15 }, Spots: { dim: .3, color: '#8f6cff', gobo: 3, tilt: 44, fx: 'cercle', speed: .1 } }, .75, 4, 9);
+    cue('Montée', { Wash: { dim: .45, color: '#2affd0', fx: 'pulse', speed: 1 }, Sol: { dim: .45, color: '#2affd0' }, Barres: { dim: .5, color: '#ffffff', fx: 'chenillard', speed: 1.6 }, Beams: { dim: .5, color: '#ffffff', tilt: 60, fx: 'cercle', speed: .5 }, 'Beams avant': { dim: .4, color: '#2affd0', tilt: 70, fx: 'huit', speed: .6 }, Spots: { dim: .26, color: '#ffffff', gobo: 4, tilt: 50, fx: 'cercle', speed: .4 } }, .85, 6, 8);
+    cue('Drop', { Wash: { dim: .65, color: '#ff2bd6', fx: 'arc', speed: 1.2 }, Sol: { dim: .6, color: '#ffffff', fx: 'strobe', speed: .5 }, Barres: { dim: .7, color: '#ffffff', fx: 'chenillard', speed: 2 }, Beams: { dim: .7, color: '#ffffff', tilt: 36, fx: 'balayage', speed: 1.8 }, 'Beams avant': { dim: .6, color: '#2affd0', tilt: 48, fx: 'huit', speed: 1.6 }, Spots: { dim: .5, color: '#ff8af0', gobo: 4, tilt: 58, fx: 'huit', speed: 1.2 }, Blinders: { dim: .55, fx: 'chenillard', speed: 2 } }, .95, .15, 10);
+    cue('Acid', { Wash: { dim: .5, color: '#aaff1e', fx: 'scintille', speed: 1 }, Sol: { dim: .5, color: '#aaff1e' }, Barres: { dim: .65, color: '#ffe14a', fx: 'chenillard', speed: 1.4 }, Beams: { dim: .55, color: '#aaff1e', tilt: 44, fx: 'huit', speed: 1.2 }, 'Beams avant': { dim: .5, color: '#ffe14a', tilt: 58, fx: 'balayage', speed: 1.1 }, Spots: { dim: .4, color: '#ffe14a', gobo: 5, tilt: 52, fx: 'balayage', speed: .8 } }, .95, 1, 9);
+    cue('Break', { Wash: { dim: .25, color: '#b04bff', fx: 'pulse', speed: .2 }, Barres: { dim: .2, color: '#5b14f0', fx: 'scintille', speed: .4 }, Beams: { dim: .32, color: '#b78bff', tilt: 8, fx: 'cercle', speed: .1 }, Spots: { dim: .3, color: '#d0b0ff', gobo: 3, tilt: 20, fx: 'cercle', speed: .08 } }, .8, 5, 8);
     cue('Noir', {}, .7, 3, 3);
     audio = { groups: { Beams: { mode: 'tempo', amt: .7 }, Wash: { mode: 'bass', amt: .7 }, Sol: { mode: 'flash', amt: .8 }, Barres: { mode: 'chase', amt: .9 } }, sens: 1, bpm: 128 };
   } else {                                                                                   // dîner spectacle : scène centrale dans la fosse
     name = 'Démo — dîner spectacle'; haze = .2;
     L('decoupe', 'Scène centrale', 'Scène', lin(6, 3.4), 5.97, -.19, 'perche', x => ({ dim: 0, color: '#ffe9cf', zoom: 26, pan: -x * 4, tilt: 30 }));
-    L('wash', 'Douches', 'Douche', [-2.2, 0, 2.2, -2.2, 0, 2.2], 6.68, 2.6, 'fixe', (x, i) => ({ dim: .3, color: '#ffb066', zoom: 34, pan: 0, tilt: i < 3 ? 4 : 14 }));
-    for (const z of [8.9, 12.2, 15.6]) L('par-zoom', 'Tables', `Tables ${z > 15 ? 'fond' : z > 12 ? 'milieu' : 'devant'}`, [-6, -2, 2, 6], 6.68, z, 'fixe', { dim: .55, color: '#ffc890', zoom: 46, pan: 0, tilt: 2 });
-    L('par-zoom', 'Tables', 'Tables scène', [-5.5, -1.8, 1.8, 5.5], 5.97, -3.84, 'perche', { dim: .55, color: '#ffc890', zoom: 50, pan: 0, tilt: 4 });
-    L('par-led', 'Rideau', 'Rideau', lin(8, 6.4), 5.97, -6.05, 'perche', { dim: .6, color: '#5b14f0', pan: 180, tilt: 30 });
+    L('wash', 'Douches', 'Douche', [-2.2, 0, 2.2, -2.2, 0, 2.2], 6.68, 2.6, 'fixe', (x, i) => ({ dim: .25, color: '#ffb066', zoom: 34, pan: 0, tilt: i < 3 ? 4 : 14 }));
+    for (const z of [8.9, 12.2, 15.6]) L('par-zoom', 'Tables', `Tables ${z > 15 ? 'fond' : z > 12 ? 'milieu' : 'devant'}`, [-6, -2, 2, 6], 6.68, z, 'fixe', { dim: .4, color: '#ffc890', zoom: 46, pan: 0, tilt: 2 });
+    L('par-zoom', 'Tables', 'Tables scène', [-5.5, -1.8, 1.8, 5.5], 5.97, -3.84, 'perche', { dim: .4, color: '#ffc890', zoom: 50, pan: 0, tilt: 4 });
+    L('par-led', 'Rideau', 'Rideau', lin(8, 6.4), 5.97, -6.05, 'perche', { dim: .45, color: '#5b14f0', pan: 180, tilt: 30 });
     [[-7.2, 2.2, 20], [7.2, 2.2, -20], [-7.2, 12, 10], [7.2, 12, -10]].forEach(([x, z, pan], i) => add('pt15', 'Enceinte ' + (i + 1), [x, 6.68, z], 'fixe', { pan: x < 0 ? 90 - pan : -90 - pan, tilt: 60 }, 601 + i));
-    add('piano', 'Piano', [-1.3, .3, 3.7], null, { yaw: 115 }, 901); add('chanteur', 'Chanteuse', [.9, .3, 3.2], null, { yaw: 0 }, 910); add('guitariste', 'Contrebasse / guitare', [2.3, .3, 2.2], null, { yaw: -25 }, 911); add('assis', 'Pianiste', [-1.9, .3, 2.6], null, { yaw: 100 }, 912); add('mic-droit', 'Micro chant', [.9, .3, 3.75], null, {}, 913);
-    cue('Accueil', { Tables: { dim: .65, color: '#ffc890' }, Rideau: { dim: .6, color: '#5b14f0' }, Douches: { dim: .25, color: '#b04bff' } }, .2, 4, 10);
-    cue('Dîner', { Tables: { dim: .45, color: '#ffb878' }, Rideau: { dim: .4, color: '#1e3cff' }, Douches: { dim: .2, color: '#ffb066' }, 'Scène centrale': { dim: .15 } }, .2, 6, 12);
-    cue('Numéro', { Tables: { dim: .12, color: '#ff9a5a' }, Rideau: { dim: .7, color: '#b04bff' }, Douches: { dim: .7, color: '#ffb066' }, 'Scène centrale': { dim: .9 } }, .3, 3, 12);
-    cue('Slow', { Tables: { dim: .08, color: '#ff7a5a' }, Rideau: { dim: .5, color: '#ff2a8a', fx: 'pulse', speed: .15 }, Douches: { dim: .6, color: '#ff4a9a' }, 'Scène centrale': { dim: .55, color: '#ffd9c0' } }, .35, 5, 10);
-    cue('Final', { Tables: { dim: .5, color: '#ffd9a0' }, Rideau: { dim: 1, color: '#2affd0', fx: 'arc', speed: .5 }, Douches: { dim: 1, color: '#ffffff', fx: 'cercle', speed: .5 }, 'Scène centrale': { dim: 1 } }, .4, 1.5, 9);
-    cue('Sortie', { Tables: { dim: .8, color: '#ffe2c0' }, Rideau: { dim: .3, color: '#5b14f0' } }, .2, 5, 6);
+    add('sf-piano-droit', 'Piano droit', [-2.1, .3, 2.6], null, { yaw: 90 }, 901); add('sf-tabouret', 'Tabouret de piano', [-1.35, .3, 2.6], null, {}, 915); add('sf-personne-assise', 'Pianiste', [-1.3, .3, 2.6], null, { yaw: -90 }, 912); add('sf-chanteuse', 'Chanteuse', [.9, .3, 3.2], null, { yaw: 0 }, 910); add('sf-guitariste', 'Guitariste', [2.3, .3, 2.3], null, { yaw: -25 }, 911); add('sf-pied-micro', 'Micro chant', [.9, .3, 3.65], null, {}, 913); add('sf-ampli-guitare', 'Ampli guitare', [3.0, .3, 1.6], null, { yaw: -25 }, 914);
+    cue('Accueil', { Tables: { dim: .45, color: '#ffc890' }, Rideau: { dim: .45, color: '#5b14f0' }, Douches: { dim: .12, color: '#b04bff' } }, .2, 4, 10);
+    cue('Dîner', { Tables: { dim: .32, color: '#ffb878' }, Rideau: { dim: .3, color: '#1e3cff' }, Douches: { dim: .09, color: '#ffb066' }, 'Scène centrale': { dim: .1 } }, .2, 6, 12);
+    cue('Numéro', { Tables: { dim: .08, color: '#ff9a5a' }, Rideau: { dim: .5, color: '#b04bff' }, Douches: { dim: .25, color: '#ffb066' }, 'Scène centrale': { dim: .5 } }, .3, 3, 12);
+    cue('Slow', { Tables: { dim: .06, color: '#ff7a5a' }, Rideau: { dim: .4, color: '#ff2a8a', fx: 'pulse', speed: .15 }, Douches: { dim: .22, color: '#ff4a9a' }, 'Scène centrale': { dim: .3, color: '#ffd9c0' } }, .35, 5, 10);
+    cue('Final', { Tables: { dim: .35, color: '#ffd9a0' }, Rideau: { dim: .7, color: '#2affd0', fx: 'arc', speed: .5 }, Douches: { dim: .34, color: '#ffffff', fx: 'cercle', speed: .5 }, 'Scène centrale': { dim: .55 } }, .4, 1.5, 9);
+    cue('Sortie', { Tables: { dim: .55, color: '#ffe2c0' }, Rideau: { dim: .25, color: '#5b14f0' } }, .2, 5, 6);
   }
   first();
   return addDeco({ v: 2, name, objs, cues, lib: [], master: 1, haze, follow: true, ...(audio ? { audio } : {}) }, kind);

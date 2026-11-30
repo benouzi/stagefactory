@@ -6,7 +6,7 @@ export function initView(A, ST){
   // grille : un seul grand plan, les traits sont calculés au pixel près (nets à toute distance) et s'effacent au loin
   const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, extensions: { derivatives: true },
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6,          // la grille passe toujours devant le sol qu'elle frôle : plus de clignotement au loin
-    uniforms: { uCol: { value: new T.Color(V.col) }, uOp: { value: V.op }, uStep: { value: V.step }, uAxes: { value: 1 }, uFar: { value: 160 } },
+    uniforms: { uCol: { value: new T.Color(V.col) }, uOp: { value: V.op }, uStep: { value: V.step }, uAxes: { value: 0 }, uFar: { value: 160 } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 vW; uniform vec3 uCol; uniform float uOp, uStep, uAxes, uFar;
       float grid(vec2 p, float s){ vec2 c = p / s, w = fwidth(c), g = abs(fract(c - .5) - .5) / w; return (1. - min(min(g.x, g.y), 1.)) * (1. - smoothstep(.22, .6, max(w.x, w.y))); }          // au loin, quand une maille approche le pixel, la ligne s'efface au lieu de scintiller
@@ -34,7 +34,11 @@ export function initView(A, ST){
     if (id === 'top' || id === 'side'){ setFov(65); return A.setMode(id); }
     A.setMode('orbit'); let pos, tgt, fov = 65; const eye = Math.max(1.7, B.h * .3), sd = Math.min(6, -B.z0 - 1.5) / 2;
     if (id === 'iso' || id === 'iso2'){ fov = 14; const d = R / Math.tan(fov * Math.PI / 360) * 1.02, k = d / Math.sqrt(3); pos = [(id === 'iso' ? 1 : -1) * k, cy + k, cz + k]; tgt = [0, cy, cz]; }
-    else if (id === 'face'){ pos = [0, B.floor + eye + 1.2, B.z1 - 1.2]; tgt = [0, 1.5, -sd]; }
+    else if (id === 'face'){ pos = [0, B.floor + eye + 1.2, B.z1 - 1.2]; tgt = [0, 1.5, -sd];
+      /* 4.73 : avec une tribune, l'ancien point de vue tombait DANS les gradins (dos des fauteuils plein cadre, salle noire en mode spectacle). On se place au dernier rang dégagé, à hauteur d'œil debout. */
+      try { let best = null, flat = null; for (let z = B.z1 - 1.2; z > Math.max(2, B.z1 * .3); z -= .4){ const f = A.floorAt(0, B.floor + B.h * .45, z, 0); if (f == null) continue; if (Math.abs(A.floorAt(0, B.h + 3, z, 0) - f) > .05) continue;          /* rien au-dessus de la tête : ni balcon, ni tribune repliée */
+          if (f < B.floor + .8){ if (!flat && Math.abs(f - B.floor) < .3) flat = z; continue; } if (!best || f > best.f + .05) best = { f, z }; }
+        if (best) pos = [0, best.f + 1.75, best.z]; else if (flat != null) pos = [0, B.floor + eye + 1.2, flat]; } catch (_){ } }
     else if (id === 'back'){ pos = [0, 2.2, B.z0 + 1]; tgt = [0, 1.5, B.z1 * .4]; }
     else if (id === 'jar' || id === 'cour'){ const sx = id === 'jar' ? -1 : 1; pos = [sx * (B.hw - .8), 2.6, -sd]; tgt = [-sx * B.hw, 1.4, -sd]; }
     else { pos = [B.hw * 1.9, B.h * 1.6 + 12, B.z1 + 9]; tgt = [0, 1, cz * .8]; }

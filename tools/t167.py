@@ -7,8 +7,8 @@ def ok(c,m,x=''):
     print(('OK  ' if c else '!!  ')+m,str(x)[:300],flush=True)
     if not c: bad.append(m)
 with sync_playwright() as p:
-    b,pg,errs=open_app(p,1500,900,quality=os.environ.get('SF_Q','moyenne')); ev=pg.evaluate; pg.wait_for_function("window.STAGE && window.PLAN && window.WS"); pg.wait_for_timeout(2500)
-    ok(ev("STAGE.S.objs.length")==37 and not ev("!!APP.live"),'démonstration ouverte, hors mode spectacle')
+    b,pg,errs=open_app(p,1500,900,quality=os.environ.get('SF_Q','moyenne')); ev=pg.evaluate; pg.wait_for_function("window.STAGE && window.PLAN && window.WS"); pg.wait_for_timeout(2500); pg.wait_for_function("(()=>{const n=APP.renderer.info.programs.length,t=performance.now();if(window.__pn!==n){window.__pn=n;window.__pt=t}return t-window.__pt>20000})()",timeout=240000,polling=500)
+    ok(ev("STAGE.S.objs.length")==45 and not ev("!!APP.live"),'démonstration ouverte, hors mode spectacle')
     ev("""()=>{window.__j=[];const t0=performance.now();const look=()=>{const e=document.querySelector('#busy');const v=!!e&&getComputedStyle(e).display!=='none';const l=window.__j[window.__j.length-1];if(!l||l.v!==v||l.live!==!!APP.live)window.__j.push({v,live:!!APP.live,t:Math.round(performance.now()-t0),btn:e?getComputedStyle(e.querySelector('button')).display:''});setTimeout(look,15)};look();
       const gl=APP.renderer.getContext(),L=gl.linkProgram.bind(gl);window.__lk=[];gl.linkProgram=function(p){window.__lk.push(Math.round(performance.now()-t0));return L(p)}}""")
     pg.locator('#liveBtn').click(); pg.wait_for_function("!!APP.live && APP.hold===false && window.__j.length>=3 && !window.__j[window.__j.length-1].v",timeout=420000); pg.wait_for_timeout(1500)
