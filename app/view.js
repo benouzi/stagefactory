@@ -1,7 +1,7 @@
 // Réglages de la vue 3D, dans un petit menu posé sur la vue : couleur du fond, grille de repère sans fin.
 export function initView(A, ST){
   const T = A.THREE, $ = s => document.querySelector(s), FOG = A.scene.fog;
-  const DEF = { bg: '#101216', grid: true, step: 1, col: '#8a93a3', op: .55, level: 'plateau', axes: true, hideLive: true };
+  const DEF = { bg: '#101216', grid: true, step: 1, col: '#8a93a3', op: .55, level: 'plateau', axes: false, hideLive: true };
   const V = { ...DEF, ...A.store.get('view3d', {}) }, FOG0 = FOG ? '#' + FOG.color.getHexString() : null;
   // grille : un seul grand plan, les traits sont calculés au pixel près (nets à toute distance) et s'effacent au loin
   const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, extensions: { derivatives: true },
@@ -19,7 +19,7 @@ export function initView(A, ST){
   function applyInfo(){ A.infoOff = V.info === false; A.scene.traverse(o => { if (o.isSprite && o.userData.info) o.visible = !A.infoOff; if (o.userData.infoG) o.visible = !A.infoOff; }); }
   function apply(){ applyInfo();
     A.scene.background = new T.Color(V.bg); if (FOG) FOG.color.set(V.bg === DEF.bg ? FOG0 : V.bg);
-    mat.uniforms.uCol.value.set(V.col); mat.uniforms.uOp.value = V.op; mat.uniforms.uStep.value = V.step; mat.uniforms.uAxes.value = V.axes ? 1 : 0;
+    mat.uniforms.uCol.value.set(V.col); mat.uniforms.uOp.value = V.op; mat.uniforms.uStep.value = V.step; mat.uniforms.uAxes.value = 0;          /* 4.72.16 (Benjamin, 30.11) : les axes rouge et vert de la grille sont retirés — « ça risque plus d'interroger qu'autre chose ». Le nez de scène reste tracé sur le plan 2D. */
     plane.position.y = (V.level === 'sol' ? A.venueBounds().floor : 0) + (A.venue.open ? .006 : -.004);          // espace vide : la grille passe au-dessus du sol nu
     A.store.set('view3d', V);          // (cette ligne était avalée par le commentaire ci-dessus : les réglages de la vue n'étaient pas gardés d'une ouverture à l'autre)
   }
@@ -71,7 +71,6 @@ export function initView(A, ST){
     <div class="r"><label>Niveau</label><select data-k="level"><option value="plateau"${V.level === 'plateau' ? ' selected' : ''}>Plateau (0,00)</option><option value="sol"${V.level === 'sol' ? ' selected' : ''}>Sol le plus bas de l’environnement</option></select></div>
     <div class="r"><label>Couleur</label><input type="color" data-k="col" value="${V.col}"></div>
     <div class="r"><label>Intensité</label><input type="range" data-k="op" min="0.1" max="1" step="0.05" value="${V.op}"></div>
-    <label class="chk"><input type="checkbox" data-k="axes" ${V.axes ? 'checked' : ''}> Axes : nez de scène (rouge), axe (vert)</label>
     <label class="chk"><input type="checkbox" data-k="hideLive" ${V.hideLive ? 'checked' : ''}> Masquer en mode spectacle</label>
     <div class="btns"><button class="b" data-vr="1">Revenir aux réglages d'origine</button></div>`; }
   const open = f => { const on = f ?? pop.style.display !== 'block'; pop.style.display = on ? 'block' : 'none'; if (on) render(); };

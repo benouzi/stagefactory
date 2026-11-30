@@ -1227,3 +1227,8 @@ Demande de Benjamin : « fais le maximum maintenant pour qu'il n'y ait pas de fr
 **Mesuré dans le bac à sable** (démo, qualité moyenne, `tools/t170.py`) : 14 programmes éclairés au lieu de 26, tous fabriqués pendant le panneau, une seule fois, avec leur nombre d'ombres définitif ; aucun programme fabriqué après le retrait du panneau ; six mémoires de suite sans rien refabriquer. Scène de 12 projecteurs : image identique à celle d'avant la 4.72.13 (15 pixels sur 451 352).
 
 **Pas vérifié** : tout chiffre sur une vraie carte ; Direct3D (le « 87 sur 101 » du matin venait de programmes dix fois plus lourds — à réessayer) ; qualité haute ; un projet à 60 projecteurs.
+
+## 132. 4.72.16 — axes de la grille retirés ; retour de Benjamin sur la 4.72.15 (30.11.2026, 15 h 50)
+
+- **Retour sur la 4.72.15** (PC Windows, RTX 4060 Ti) : « ça va beaucoup mieux en OpenGL et également en automatique, bravo ». Direct3D 11 (automatique) est donc de nouveau utilisable : PAS d'OpenGL imposé aux NVIDIA (point 3 de la demande du 30.11 abandonné). Durées non chiffrées.
+- **Trait rouge dans la vue 3D** (capture en mode spectacle) : c'était l'axe « nez de scène » de la grille de repère. Il ne retrouvait plus l'option (« Fond et grille… » → Axes) et a demandé de l'enlever : `app/view.js`, `uAxes` toujours à 0, case retirée. Le nez de scène reste tracé sur le plan 2D. Non vérifié sur sa machine que c'était bien ce trait-là (l'autre trait rouge possible est celui de l'outil « Mesurer », qui s'efface en décochant l'outil).
