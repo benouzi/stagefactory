@@ -1,5 +1,6 @@
 // Mur LED : surface lumineuse (pas de vidéoprojecteur, pas d'ombre), contenus générés, fichiers, entrée vidéo (NDI via webcam virtuelle) et configurateur.
 import * as THREE from 'three';
+import { ledSpec, ledWire, createLedCfg } from './ledcfg.js';
 export function createLed(A, ST){
   const $ = s => document.querySelector(s), esc = s => ST.esc(s), reg = new Map(), media = new Map();          // id -> rendu ; id -> { el, kind, stream }
   const PANELS = { '50x50': [.5, .5, 8, 160], '50x100': [.5, 1, 14, 300], '60x60': [.6, .6, 9.5, 190], '100x50': [1, .5, 14, 300] };          // largeur, hauteur (m), kg, W max
@@ -7,8 +8,9 @@ export function createLed(A, ST){
   const CONT = { plasma: 'Plasma animé', spectre: 'Spectre audio (réagit à la musique)', barres: 'Barres en mouvement', degrade: 'Dégradé animé', couleur: 'Couleur unie', texte: 'Texte défilant', mire: 'Mire de réglage', image: 'Image…', video: 'Fichier vidéo…', capture: 'Entrée vidéo (NDI, caméra, carte d\'acquisition)', ecran: 'Capture d\'écran ou de fenêtre' };
   const DEF = { panel: '50x50', cols: 12, rows: 6, pitch: 3.9, bright: .8, curve: 0, content: 'plasma', color: '#b04bff', color2: '#2affd0', text: 'ONEX', speed: 1, fit: 'cover', glow: true, dev: '' };
   const cfg = o => (o.led = { ...DEF, ...(o.led || {}) });
-  const info = o => { const L = cfg(o), [pw, ph, kg, wmax] = PANELS[L.panel] || PANELS['50x50'], w = L.cols * pw, h = L.rows * ph, n = L.cols * L.rows, px = Math.round(w * 1000 / L.pitch), py = Math.round(h * 1000 / L.pitch);
-    return { L, pw, ph, w, h, n, px, py, kg: Math.round(n * kg + w * 6), wmax: n * wmax, ports: Math.max(1, Math.ceil(px * py / 650000)), dmin: L.pitch, ar: w / h }; };
+  /* 4.74.0 : les mesures viennent de la dalle choisie (fabricant, dalle saisie, ou générique) ; les dalles retirées ne comptent ni au poids ni à la puissance ; les sorties viennent du câblage */
+  const info = o => { const L = cfg(o), S = ledSpec(L), w = L.cols * S.w, h = L.rows * S.h, n = L.cols * L.rows - (L.off || []).filter(i => i < L.cols * L.rows).length, px = L.cols * S.px, py = L.rows * S.py;
+    return { L, S, pw: S.w, ph: S.h, w, h, n, px, py, kg: Math.round(n * S.kg + w * 6), wmax: n * S.wm, wavg: n * S.wa, ports: ledWire(L, S, 'data').chains.length, dmin: S.pitch, ar: w / h }; };
 
   // ---------------------------------------------------------------- objet 3D
   function build(r, o){
@@ -16,11 +18,12 @@ export function createLed(A, ST){
     if (L.curve){ const a = L.curve * Math.PI / 180, R = I.w / a; for (const g of [geo, back]){ const p = g.attributes.position; for (let i = 0; i < p.count; i++){ const t = p.getX(i) / R; p.setX(i, Math.sin(t) * R); p.setZ(i, (1 - Math.cos(t)) * R); } g.computeVertexNormals(); } }
     const cw = Math.min(1024, Math.max(128, I.px)), ch = Math.max(32, Math.round(cw / I.ar)), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), face = new THREE.Mesh(geo, mat); face.position.y = I.h / 2; face.userData.noShadow = true;
-    const bm = new THREE.Mesh(back, new THREE.MeshStandardMaterial({ color: '#141418', roughness: .7, metalness: .3, side: THREE.DoubleSide })); bm.position.set(0, I.h / 2, -.05); bm.userData.noShadow = bm.userData.noBake = true; face.userData.noBake = true;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), face = new THREE.Mesh(geo, mat); let mask = null;
+    if ((L.off || []).length){ const a = new Uint8Array(L.cols * L.rows * 4).fill(255); for (const i of L.off) if (i < L.cols * L.rows) a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = 0; mask = new THREE.DataTexture(a, L.cols, L.rows); mask.magFilter = mask.minFilter = THREE.NearestFilter; mask.needsUpdate = true; mat.alphaMap = mask; mat.alphaTest = .5; }          /* dalles retirées : trou dans la surface */ face.position.y = I.h / 2; face.userData.noShadow = true;
+    const bm = new THREE.Mesh(back, new THREE.MeshStandardMaterial({ color: '#141418', roughness: .7, metalness: .3, side: THREE.DoubleSide })); bm.position.set(0, I.h / 2, -.05); if (mask){ bm.material.alphaMap = mask; bm.material.alphaTest = .5; } if (L.virtual){ face.visible = bm.visible = false; } bm.userData.noShadow = bm.userData.noBake = true; face.userData.noBake = true;
     const fr = new THREE.MeshStandardMaterial({ color: '#0c0c0e', roughness: .6 }), bar = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fr); m.position.set(x, y, z); m.userData.noShadow = m.userData.noBake = true; return m; };
-    r.head.add(face, bm, bar(I.w + .06, .05, .1, 0, I.h + .025, -.03), bar(I.w + .06, .05, .1, 0, -.025, -.03));
-    if (o.hang){ for (const sx of [-1, 1]) r.head.add(bar(.012, 2.5, .012, sx * I.w * .38, I.h + 1.3, -.03)); } else if (o.pos[1] < .05){ for (const sx of [-1, 1]) r.head.add(bar(.08, .06, .9, sx * I.w * .4, .03, -.35)); }
+    r.head.add(face, bm); if (!L.virtual && !mask) r.head.add(bar(I.w + .06, .05, .1, 0, I.h + .025, -.03), bar(I.w + .06, .05, .1, 0, -.025, -.03));
+    if (L.virtual){ } else if (o.hang){ for (const sx of [-1, 1]) r.head.add(bar(.012, 2.5, .012, sx * I.w * .38, I.h + 1.3, -.03)); } else if (o.pos[1] < .05){ for (const sx of [-1, 1]) r.head.add(bar(.08, .06, .9, sx * I.w * .4, .03, -.35)); }
     const glow = new THREE.SpotLight('#fff', 0, 0, 1.25, 1, 1.6); glow.castShadow = false; r.extra.push(glow, glow.target);
     r.led = { o, I, cv, g: cv.getContext('2d'), tex, mat, face, glow, t: 0, acc: 0, probe: document.createElement('canvas'), avg: new THREE.Color(0, 0, 0) }; r.led.probe.width = r.led.probe.height = 8; reg.set(o.id, r);
     draw(r.led, 0, true);
@@ -50,11 +53,22 @@ export function createLed(A, ST){
       for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step){ const u = x / W * 6, v = y / H * 6 * (H / W), q = .5 + .25 * Math.sin(u + t) + .25 * Math.sin(v * 1.3 - t * .8) + .25 * Math.sin((u + v) * .7 + t * .6) + .25 * Math.sin(Math.hypot(u - 3, v - 2) * 1.6 - t * 1.2), m = Math.max(0, Math.min(1, q));
         g.fillStyle = `rgb(${Math.round((c1.r + (c2.r - c1.r) * m) * 255 * (.35 + .65 * m))},${Math.round((c1.g + (c2.g - c1.g) * m) * 255 * (.35 + .65 * m))},${Math.round((c1.b + (c2.b - c1.b) * m) * 255 * (.35 + .65 * m))})`; g.fillRect(x, y, step, step); } }
     d.tex.needsUpdate = true;
+    if (d.pmUse){ try { if (!d.pmCv){ d.pmCv = document.createElement('canvas'); d.pmCv.width = 96; d.pmCv.height = 54; } const pg = d.pmCv.getContext('2d', { willReadFrequently: true }); pg.drawImage(d.cv, 0, 0, 96, 54); d.pm = pg.getImageData(0, 0, 96, 54).data; } catch (_){ } }
     try { const pg = d.probe.getContext('2d', { willReadFrequently: true }); pg.drawImage(d.cv, 0, 0, 8, 8); const px = pg.getImageData(0, 0, 8, 8).data; let R = 0, G = 0, B = 0; for (let i = 0; i < px.length; i += 4){ R += px[i]; G += px[i + 1]; B += px[i + 2]; } d.avg.setRGB(R / 64 / 255, G / 64 / 255, B / 64 / 255, THREE.SRGBColorSpace); } catch (_){}
   }
-  const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion();
+  const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Vector3();
+  // ---- pixel mapping : un projecteur de couleur prend sa couleur dans l'image d'un mur LED (ou d'une source invisible), à l'endroit qu'il occupe VU DE FACE.
+  // La zone de l'image est le rectangle qui englobe tous les appareils pilotés par cette source (jardin-cour × hauteur). Une barre lit n points sur sa longueur.
+  function pixel(o, r, col, n){ const d = reg.get(o.pix && o.pix.src)?.led; if (!d || !d.pm || !d.zone) return false; const Z = d.zone, pm = d.pm, zw = Math.max(.5, Z[1] - Z[0]), zh = Math.max(.5, Z[3] - Z[2]); let R = 0, G = 0, B = 0;
+    if (n > 1 && !r.pixCv){ r.pixCv = document.createElement('canvas'); r.pixCv.width = n; r.pixCv.height = 1; r.pixTex = new THREE.CanvasTexture(r.pixCv); r.pixTex.magFilter = r.pixTex.minFilter = THREE.NearestFilter; r.pixTex.colorSpace = THREE.SRGBColorSpace; r.pixMap0 = r.lensMat.map; r.lensMat.map = r.pixTex; r.lensMat.needsUpdate = true; }
+    const g = n > 1 ? r.pixCv.getContext('2d') : null; r.head.updateWorldMatrix(true, false);
+    for (let i = 0; i < n; i++){ _w.set(n > 1 ? -.45 + .9 * i / (n - 1) : 0, 0, 0).applyMatrix4(r.head.matrixWorld); const u = Math.max(0, Math.min(95, Math.round((_w.x - Z[0]) / zw * 95))), v = Math.max(0, Math.min(53, Math.round((1 - (_w.y - Z[2]) / zh) * 53))), k = (v * 96 + u) * 4; R += pm[k]; G += pm[k + 1]; B += pm[k + 2]; if (g){ g.fillStyle = `rgb(${pm[k]},${pm[k + 1]},${pm[k + 2]})`; g.fillRect(i, 0, 1, 1); } }
+    if (g) r.pixTex.needsUpdate = true; col.setRGB(R / n / 255, G / n / 255, B / n / 255, THREE.SRGBColorSpace); return true; }
+  function unpixel(r){ if (r && r.pixTex){ r.lensMat.map = r.pixMap0 || null; r.lensMat.needsUpdate = true; r.pixTex.dispose(); r.pixTex = r.pixCv = null; } }
   function update(dt){
-    for (const r of reg.values()){ const d = r.led, o = d.o, L = cfg(o), on = !o.hidden; d.acc += dt; if (d.acc >= 1 / 30){ draw(d, d.acc); d.acc = 0; }
+    for (const r of reg.values()){ const d = r.led; d.pmUse = false; d.zone = null; }
+    for (const q of ST.S.objs){ if (!q.pix || !q.pix.src) continue; const d = reg.get(q.pix.src)?.led, rq = d && ST.RT.get(q.id); if (!rq) continue; d.pmUse = true; rq.head.getWorldPosition(_p); const Z = d.zone || (d.zone = [1e9, -1e9, 1e9, -1e9]); Z[0] = Math.min(Z[0], _p.x - .5); Z[1] = Math.max(Z[1], _p.x + .5); Z[2] = Math.min(Z[2], _p.y - .1); Z[3] = Math.max(Z[3], _p.y + .1); }
+    for (const r of reg.values()){ const d = r.led, o = d.o, L = cfg(o), on = !o.hidden && !L.virtual; if (d.pmUse && !d.pm) d.dirty = true; d.acc += dt; if (d.acc >= 1 / 30){ draw(d, d.acc); d.acc = 0; }
       const b = Math.max(0, Math.min(1, L.bright)) * (ST.S.black ? 0 : 1); d.mat.color.setScalar(.25 + 1.35 * b); if (!b) d.mat.color.setScalar(0);
       d.face.getWorldPosition(_p); d.face.getWorldQuaternion(_q); _n.set(0, 0, 1).applyQuaternion(_q);
       d.glow.visible = on && L.glow && b > 0; if (d.glow.visible){ d.glow.position.copy(_p).addScaledVector(_n, .1); d.glow.target.position.copy(_p).addScaledVector(_n, 6).setY(Math.max(0, _p.y - 2.5)); d.glow.target.updateMatrixWorld(); d.glow.color.copy(d.avg); const lum = Math.max(d.avg.r, d.avg.g, d.avg.b); if (lum > .001) d.glow.color.multiplyScalar(1 / lum); d.glow.intensity = b * Math.sqrt(lum) * Math.min(260, 9 * d.I.w * d.I.h); } }
@@ -85,12 +99,13 @@ export function createLed(A, ST){
     const I = info(o), L = I.L, md = media.get(o.id), src = L.content === 'capture' || L.content === 'ecran', hung = o.hang === 'perche';
     P.innerHTML = `<div class="ah"><b>Mur LED</b><span data-la="close" style="cursor:pointer;color:var(--mute)">✕</span></div>
       <div class="lr"><select data-la="pick" style="flex:1">${ws.map(q => `<option value="${q.id}"${q.id === o.id ? ' selected' : ''}>${esc(q.name || 'Mur LED')}</option>`).join('')}</select><button class="b" data-la="add" title="Ajouter un autre mur">+</button><button class="b" data-la="del" title="Supprimer ce mur">Suppr.</button></div>
-      <h4>Dalles</h4><div class="lg"><label>Dalle</label><select data-lk="panel">${Object.keys(PANELS).map(k => `<option value="${k}"${k === L.panel ? ' selected' : ''}>${k.replace('x', ' × ')} cm</option>`).join('')}</select>
+      <h4>Dalles</h4><div class="lg"><label>Dalle</label><span><b>${esc(I.S.name)}</b></span>
         <label>Largeur × hauteur (dalles)</label><span>${num('cols', L.cols, 1, 60, 1, 54)} × ${num('rows', L.rows, 1, 30, 1, 54)}</span>
-        <label>Pas de pixel</label><select data-lk="pitch">${PITCH.map(p => `<option value="${p}"${p === L.pitch ? ' selected' : ''}>${String(p).replace('.', ',')} mm</option>`).join('')}</select>
-        <label>Courbure totale (°)</label>${num('curve', L.curve, -120, 120, 5)}</div>
+        <label>Courbure totale (°)</label>${num('curve', L.curve, -120, 120, 5)}
+        <label title="La surface n'est pas dessinée dans la salle : elle sert seulement de source d'image aux barres et projecteurs pilotés en vidéo.">Source invisible (pixel mapping)</label><input type="checkbox" data-lk="virtual" ${L.virtual ? 'checked' : ''}></div>
+      <div class="btns"><button class="b on" data-la="cfg">Dalles de fabricant, câblage, alimentation…</button></div>
       <div class="lq"><button class="b" data-lp="16,9">16:9</button><button class="b" data-lp="21,9">21:9</button><button class="b" data-lp="4,3">4:3</button><button class="b" data-lp="1,1">Carré</button><span>au plus proche, même largeur</span></div>
-      <div class="info" style="border:1px solid rgba(110,119,135,.3)"><b>${ST.fmt(I.w, 2)} × ${ST.fmt(I.h, 2)} m</b> · ${I.n} dalles · <b>${I.px} × ${I.py} px</b> (${(I.px * I.py / 1e6).toFixed(2).replace('.', ',')} Mpx)<br>Poids <b>${I.kg} kg</b> avec structure · puissance max <b>${(I.wmax / 1000).toFixed(1).replace('.', ',')} kW</b>, moyenne ≈ ${(I.wmax / 3000).toFixed(1).replace('.', ',')} kW<br>Sorties processeur : <b>${I.ports}</b> (≈ 650 000 px par port) · recul minimal conseillé ≈ <b>${ST.fmt(I.dmin, 1)} m</b></div>
+      <div class="info" style="border:1px solid rgba(110,119,135,.3)"><b>${ST.fmt(I.w, 2)} × ${ST.fmt(I.h, 2)} m</b> · ${I.n} dalles · <b>${I.px} × ${I.py} px</b> (${(I.px * I.py / 1e6).toFixed(2).replace('.', ',')} Mpx)<br>Poids <b>${I.kg} kg</b> avec structure · puissance max <b>${(I.wmax / 1000).toFixed(1).replace('.', ',')} kW</b>, moyenne ≈ ${(I.wavg / 1000).toFixed(1).replace('.', ',')} kW<br>Sorties processeur : <b>${I.ports}</b> (selon le câblage) · recul minimal conseillé ≈ <b>${ST.fmt(I.dmin, 1)} m</b></div>
       <h4>Position</h4><div class="lg"><label>Accroche</label><select data-la="hang"><option value="">Posé / sur pieds</option>${A.PERCHES.map((q, i) => q.off ? '' : `<option value="${i}"${hung && o.pi === i ? ' selected' : ''}>Sous la perche ${i + 1}</option>`).join('')}</select>
         <label>Axe (jardin − / cour +) · profondeur (m)</label><span>${num('x', ST.fmt(o.pos[0], 2).replace(',', '.'), -9, 9, .1, 58)} · ${num('z', ST.fmt(o.pos[2], 2).replace(',', '.'), -10, 22, .1, 58)}</span>
         <label>Hauteur du bas (m)</label>${num('y', ST.fmt(hung ? ST.posOf(o).y : o.pos[1], 2).replace(',', '.'), 0, 8, .05)}<label>Rotation (°)</label>${num('yaw', o.yaw || 0, -180, 180, 5)}</div>
@@ -109,7 +124,7 @@ export function createLed(A, ST){
   P.addEventListener('click', async e => { const a = e.target.closest('[data-la]')?.dataset.la, o = walls().find(q => q.id === cur), pr = e.target.closest('[data-lp]');
     if (pr && o){ const [aw, ah] = pr.dataset.lp.split(',').map(Number), I = info(o); ST.pushUndo(0, 'Format du mur LED'); o.led.rows = Math.max(1, Math.round(I.w / (aw / ah) / I.ph)); apply(o, true); return panel(); }
     if (!a || e.target.tagName === 'SELECT') return;
-    if (a === 'close') return toggle(false); if (a === 'add') return addWall();
+    if (a === 'close') return toggle(false); if (a === 'add') return addWall(); if (a === 'cfg') return CFG.open(true, cur, 'dal');
     if (!o) return;
     if (a === 'del'){ ST.select([o.id]); ST.removeSel(); forget(o.id); cur = null; return panel(); }
     if (a === 'file') return pickFile(o, o.led.content); if (a === 'open') return openStream(o, o.led.content); if (a === 'stop'){ forget(o.id); return panel(); }
@@ -119,12 +134,13 @@ export function createLed(A, ST){
     if (el.dataset.la === 'hang'){ ST.pushUndo(0, 'Accroche du mur LED'); if (el.value === ''){ o.hang = null; delete o.pi; o.pos[1] = 1; } else { const i = +el.value, I = info(o); o.hang = 'perche'; o.pi = i; o.pos[2] = A.PERCHES[i].z; o.pos[1] = Math.max(.2, 5.97 - I.h - .4); } apply(o, true); return panel(); }
     const k = el.dataset.lk; if (!k) return; const L = cfg(o);
     if (k === 'x' || k === 'z' || k === 'y' || k === 'yaw'){ ST.pushUndo('ledpos', 'Position du mur LED'); const v = parseFloat(el.value) || 0; if (k === 'x') o.pos[0] = v; else if (k === 'z'){ if (o.hang !== 'perche') o.pos[2] = v; } else if (k === 'y') o.pos[1] = Math.max(0, o.hang === 'perche' ? v - A.percheDeltaAt(o.pos[2]) : v); else o.yaw = v; apply(o, k === 'y'); return panel(); }
-    ST.pushUndo('led' + k, 'Mur LED'); const struct = k === 'panel' || k === 'cols' || k === 'rows' || k === 'pitch' || k === 'curve';
+    ST.pushUndo('led' + k, 'Mur LED'); const struct = k === 'panel' || k === 'cols' || k === 'rows' || k === 'pitch' || k === 'curve' || k === 'virtual'; if (k === 'cols' || k === 'rows'){ delete L.off; if (L.wire) delete L.wire.man; if (L.pwr) delete L.pwr.man; }
     L[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' || el.type === 'range' || k === 'pitch' ? parseFloat(el.value) || 0 : el.value; if (k === 'cols') L.cols = Math.max(1, Math.min(60, Math.round(L.cols))); if (k === 'rows') L.rows = Math.max(1, Math.min(30, Math.round(L.rows)));
     if (k === 'content'){ if (L.content === 'image' || L.content === 'video'){ if (!media.get(o.id) || media.get(o.id).kind !== L.content) pickFile(o, L.content); } else if (L.content !== 'capture' && L.content !== 'ecran') forget(o.id); else if (media.get(o.id) && media.get(o.id).kind !== L.content) forget(o.id); }
     apply(o, struct); if (el.type !== 'range' && el.type !== 'color') panel(); });
   P.addEventListener('input', e => { const el = e.target, o = walls().find(q => q.id === cur); if (!o || (el.type !== 'range' && el.type !== 'color' && el.dataset.lk !== 'text')) return; const L = cfg(o); L[el.dataset.lk] = el.type === 'range' ? +el.value : el.value; const r = reg.get(o.id); if (r) r.led.dirty = true; });
   P.addEventListener('keydown', e => e.stopPropagation());
   function toggle(f, id){ const on = f ?? P.style.display === 'none'; P.style.display = on ? 'block' : 'none'; if (id) cur = id; if (on){ const s = walls().find(q => ST.UI.sel.includes(q.id)); if (s && !id) cur = s.id; devices().then(d => { devs = d; panel(); }); panel(); } }
-  return { build, dispose, forget, update, info, toggle, panel, cfg, walls, addWall, isOpen: () => P.style.display !== 'none', DEF, reg, media };
+  const CFG = createLedCfg(A, ST, { walls, cfg, info, addWall, apply: (o, st) => { apply(o, st); panel(); } });
+  return { build, dispose, forget, update, info, toggle, panel, cfg, walls, addWall, pixel, unpixel, config: CFG, spec: ledSpec, wire: ledWire, isOpen: () => P.style.display !== 'none', DEF, reg, media };
 }
