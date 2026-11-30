@@ -1286,3 +1286,12 @@ Demande de Benjamin : « améliorer la fumée sans que ce soit trop gourmand, av
 - La densité est lue **le long du trajet** dans le faisceau, un pas sur deux (7 points × 2 lectures = 14 lectures de texture par pixel de faisceau) et pondère chaque pas ; avant, deux points seulement modulaient le faisceau entier (4 bruits calculés = 32 sinus). Coût du même ordre ; les volutes ont maintenant de la profondeur.
 - Pas de réglage ajouté. Pas de voile de fumée hors faisceaux (proposition 4, la seule coûteuse) ni d'arrivée progressive de la fumée (proposition 5) : à proposer de nouveau après son retour.
 - **Non vérifié** : le mouvement (captures fixes seulement, la vitesse est calculée, pas regardée) ; le coût réel sur sa carte ; Direct3D (le programme des faisceaux utilise maintenant un `sampler3D`).
+
+## 136. 4.73.3 — logo et icône de Benjamin (30.11.2026, 20 h 40)
+
+Benjamin a fourni deux images : l'icône (sigle ambre sur tuile graphite arrondie, PNG 1254 px à fond transparent) et le logo horizontal (sigle + « Stage » blanc, « Factory » ambre, sur fond sombre).
+
+- `pack/icon.png` (1024, tuile plein cadre), `pack/icon.ico` (16 à 256), `pack/icon.icns` (tuile à 82 % avec marge, usage Mac) : refaits depuis son icône (Pillow). Ils servent à l'installateur Windows, aux raccourcis, à l'exécutable de la fenêtre, à l'application Mac et à la fenêtre Electron.
+- `app/icon.png` (256) : icône de l'onglet du navigateur (`<link rel="icon">`). `app/logo.png` (760 px, recadré dans son logo) : en tête de « À propos ».
+- Dans le logiciel, le sigle est redessiné en vectoriel (un `<svg>` de deux formes, relevées sur son icône, ambre `#f9a023`) : barre du haut (`#brand` : sigle + « Stage » blanc + « Factory » ambre, police de l'interface et non celle du logo) et écran de chargement.
+- **Non vérifié** : l'écran de chargement (pas de capture propre), l'icône réellement affichée par Windows et macOS (barre des tâches, Dock, raccourcis — Windows garde parfois l'ancienne icône en cache jusqu'au redémarrage de l'Explorateur), l'installateur.

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StageFactory</title>
+<link rel="icon" type="image/png" href="icon.png">
 <script src="disque.js"></script><!-- version installée : relit réglages et projet depuis le dossier de données AVANT les modules (voir disque.js) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -289,7 +290,7 @@
   /* ---------------------------------------------------------------- habillage StageFactory (repris des jetons de ScenoFactory) */
   :root{ --bg:#15171c; --panel:#1d2027; --raised:#262a33; --line:#343945; --line2:#6e7787; --ink:#e9ebf0; --mute:#a3abb8; --accent:#f2a93b; --accent2:#f2a93b; --ok:#4fd18b; --onacc:#1a1305; --accsoft:#3a2c12; --grad:#f2a93b; --gsoft:#3a2c12; }
   html,body{background:var(--bg);font:400 13px/18px Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  #brand{color:var(--accent);font-weight:700;font-size:13.5px;letter-spacing:.01em;padding:0 10px 0 4px;flex:none}
+  #brand{color:var(--accent);font-weight:800;font-size:13.5px;letter-spacing:.01em;padding:0 10px 0 4px;flex:none;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}#brand b{color:#f3f2f4;font-weight:800}          /* 4.73.3 : logo de Benjamin — sigle ambre, « Stage » blanc, « Factory » ambre */
   #top{background:var(--bg);border-bottom:1px solid var(--line);box-shadow:none}
   #status{background:var(--panel);border-top:1px solid var(--line)}
   #top button{border-radius:6px} #top .mn.open,#top .mn:hover{background:var(--raised)}
@@ -313,10 +314,10 @@
 <canvas id="c"></canvas>
 <div id="cross"></div>
 <div id="measure" class="mono"></div>
-<div id="loader"><div style="font-weight:600">StageFactory — chargement</div><div id="bar"><i></i></div><div id="lt" class="mono" style="color:var(--mute);font-size:11px">0 %</div></div>
+<div id="loader"><svg viewBox="325 318 602 577" height="54" aria-hidden="true" style="flex:none;margin-bottom:10px"><path fill="#f9a023" d="M337 506 917 328V748L853 724V420L401 550V724L337 748ZM333 775 626 670 919 775 626 885Z"/></svg><div style="font-weight:800;font-size:17px;letter-spacing:.01em;margin-bottom:6px"><span style="color:#f3f2f4">Stage</span><span style="color:#f9a023">Factory</span></div><div style="font-weight:600;color:var(--mute);font-size:12px">chargement</div><div id="bar"><i></i></div><div id="lt" class="mono" style="color:var(--mute);font-size:11px">0 %</div></div>
 
 <div id="top">
-  <span id="brand">StageFactory</span><button class="tool" id="menuBtn" style="display:none"></button>
+  <span id="brand" title="StageFactory"><svg viewBox="325 318 602 577" height="15" aria-hidden="true" style="flex:none;vertical-align:-3px"><path fill="#f9a023" d="M337 506 917 328V748L853 724V420L401 550V724L337 748ZM333 775 626 670 919 775 626 885Z"/></svg><span><b>Stage</b>Factory</span></span><button class="tool" id="menuBtn" style="display:none"></button>
   <span id="menus"></span>
   <span class="grow"></span>
   <button class="nav on" id="view3d" title="Vue 3D (1). Marcher, vue de dessus et vue de côté : menu Affichage">3D</button>
