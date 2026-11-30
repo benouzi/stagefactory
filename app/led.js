@@ -76,6 +76,7 @@ export function createLed(A, ST){
     artOut(dt);
     for (const r of reg.values()){ const d = r.led; d.pmUse = false; d.zone = null; }
     for (const q of ST.S.objs){ if (!q.pix || !q.pix.src) continue; const d = reg.get(q.pix.src)?.led, rq = d && ST.RT.get(q.id); if (!rq) continue; d.pmUse = true; rq.head.getWorldPosition(_p); const Z = d.zone || (d.zone = [1e9, -1e9, 1e9, -1e9]); Z[0] = Math.min(Z[0], _p.x - .5); Z[1] = Math.max(Z[1], _p.x + .5); Z[2] = Math.min(Z[2], _p.y - .1); Z[3] = Math.max(Z[3], _p.y + .1); }
+    { const gi = ST.S.gc && ST.S.gc.img, d = gi && gi.mode === 'video' && gi.src && reg.get(gi.src)?.led; if (d) d.pmUse = true; }          /* 4.75 : l'outil LED by garageCube lit aussi l'image d'une source */
     for (const r of reg.values()){ const d = r.led, o = d.o, L = cfg(o), on = !o.hidden && !L.virtual; if (d.pmUse) d.dirty = true;          /* source de pixel mapping : l'image est relue à chaque passe, même fixe (sinon un changement de contenu n'arrivait pas aux barres) */ d.zoneAuto = d.zone; if (d.zone && L.pz && L.pz.length === 4 && L.pz[1] > L.pz[0] && L.pz[3] > L.pz[2]) d.zone = L.pz; d.acc += dt; if (d.acc >= 1 / 30){ draw(d, d.acc); d.acc = 0; }
       const b = Math.max(0, Math.min(1, L.bright)) * (ST.S.black ? 0 : 1); d.mat.color.setScalar(.25 + 1.35 * b); if (!b) d.mat.color.setScalar(0);
       d.face.getWorldPosition(_p); d.face.getWorldQuaternion(_q); _n.set(0, 0, 1).applyQuaternion(_q);

@@ -4,6 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLed } from './led.js';
+import { createGcLed } from './gcled.js';
 import { DECOR_LIST } from './decor-list.js';
 import { LA_LIB, LA_FREE } from './la-data.js';
 import { CATALOG, FAMILIES } from './catalog.js';
@@ -1197,7 +1198,7 @@ function bindCanvas(){
   // double-clic sur un objet : l'Atelier s'ouvre sur tous ses réglages
   cv.addEventListener('dblclick', e => { if (A.mode === 'walk' || A.measuring || UI.placing || UI.aiming) return; const id = pickObj(e), cu = A.pickCurtain ? A.pickCurtain(e) : null; if (cu && cu.d < pickObj.d) return void A.selectCurtain(cu.slot); if (!id) return; UI.tab = 'prop'; select([id]); A.toggleConsole(true); const pn = document.querySelector('#console .body, #console'); if (pn) pn.scrollTop = 0; });
   cv.addEventListener('pointerup', e => {
-    if (!down || down.b !== 0 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || A.mode === 'walk' || A.measuring || gizmo.dragging || gizmoR.dragging || window.PONTS?.tl) return;
+    if (!down || down.b !== 0 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || A.mode === 'walk' || A.measuring || gizmo.dragging || gizmoR.dragging || window.PONTS?.tl || window.GCLED?.mode) return;
     if (UI.placing){ const h = pickScene(e, false); if (h){ place(UI.placing, h); if (!e.shiftKey){ UI.placing = null; render(); } } return; }
     if (UI.aiming){ const h = pickScene(e, true); if (h) aimAt(h.point); UI.aiming = false; render(); return; }
     let id = pickObj(e); const cu = A.pickCurtain ? A.pickCurtain(e) : null;          // un rideau devant l'objet visé se sélectionne à sa place
@@ -1258,7 +1259,7 @@ function goCue(i, o = {}){ const E = window.ENG; if (!E || !S.cues[i]) return; i
 
 // ============================================================ annuler / rétablir / enregistrer
 // light = true (pas d'annulation) : les modèles 3D importés, lourds, ne sont pas recopiés à chaque pas — seulement leur référence
-const MODELS = new Map(), serialize = light => JSON.stringify({ v: 3, name: S.name, objs: S.objs, cues: S.cues, lib: [...S.lib, ...LIB.filter(t => t.userCat && !S.lib.some(x => x.id === t.id) && S.objs.some(o => o.type === t.id))].map(({ raw, ...t }) => light === true && t.model && t.model.groups ? (MODELS.set(t.id, t.model), { ...t, model: { ref: t.id } }) : t), master: S.master, haze: S.haze, room: A.roomState(), rig: S.rig, audio: S.audio, follow: S.follow, pal: S.pal, salle: A.venue, prog: S.prog, xseq: S.xseq, seqMaster: S.seqMaster, seqName: S.seqName, sups: S.sups || [], cornerKg: S.cornerKg || {}, safety: S.safety || null, dims: S.dims || [], shapes: S.shapes || [], layers: S.layers || {}, arrays: S.arrays || [], views: S.views || {} });
+const MODELS = new Map(), serialize = light => JSON.stringify({ v: 3, name: S.name, objs: S.objs, cues: S.cues, lib: [...S.lib, ...LIB.filter(t => t.userCat && !S.lib.some(x => x.id === t.id) && S.objs.some(o => o.type === t.id))].map(({ raw, ...t }) => light === true && t.model && t.model.groups ? (MODELS.set(t.id, t.model), { ...t, model: { ref: t.id } }) : t), master: S.master, haze: S.haze, room: A.roomState(), rig: S.rig, audio: S.audio, follow: S.follow, pal: S.pal, salle: A.venue, prog: S.prog, xseq: S.xseq, seqMaster: S.seqMaster, seqName: S.seqName, sups: S.sups || [], cornerKg: S.cornerKg || {}, safety: S.safety || null, dims: S.dims || [], shapes: S.shapes || [], layers: S.layers || {}, arrays: S.arrays || [], views: S.views || {}, gc: S.gc || null });
 function pushUndo(key, label){ const now = performance.now(); if (key && pushUndo.k === key && now - pushUndo.t < 900){ pushUndo.t = now; return; } pushUndo.k = key; pushUndo.t = now; undoStack.push({ s: serialize(true), label: label || ULAB[key] || 'Modification', at: Date.now() }); if (undoStack.length > 100) undoStack.shift(); redoStack.length = 0; UI.dirty = true; histChanged(); }
 const ULAB = { pcolor: 'Couleur', drag: 'Déplacement' };
 function histChanged(){ const u = $('#undoBtn'), r = $('#redoBtn'); if (u){ u.disabled = !undoStack.length; u.title = undoStack.length ? 'Annuler : ' + undoStack[undoStack.length - 1].label + ' (Ctrl+Z)' : 'Rien à annuler'; r.disabled = !redoStack.length; r.title = redoStack.length ? 'Rétablir : ' + redoStack[redoStack.length - 1].label + ' (Ctrl+Y)' : 'Rien à rétablir'; } window.WS?.status(); }
@@ -1270,7 +1271,7 @@ function loadShow(d, keepSel){
   gizmo?.detach(); for (const id of [...RT.keys()]) unbuild(id);
   const raws = new Map(S.lib.filter(t => t.raw).map(t => [t.id, t.raw]));
   S.name = d.name || 'Sans titre'; S.objs = d.objs || []; { const known = new Set([...LIB, ...(d.lib || [])].map(t => t.id)), n0 = S.objs.length; S.objs = S.objs.filter(o => o && known.has(o.type) && Array.isArray(o.pos)); if (S.objs.length < n0) setTimeout(() => toast(`${n0 - S.objs.length} objet(s) d'un type inconnu ont été ignorés à l'ouverture.`, true), 50); } S.cues = d.cues || []; S.prog = d.prog && typeof d.prog === 'object' ? d.prog : {}; S.xseq = Array.isArray(d.xseq) ? d.xseq : []; S.seqMaster = d.seqMaster ?? 1; S.seqName = d.seqName || ''; S.lib = (d.lib || []).map(t => ({ ...t, raw: raws.get(t.id), ...(t.model && t.model.ref ? { model: MODELS.get(t.model.ref) } : {}) })); setTimeout(rawRestore, 0); S.master = d.master ?? 1; S.haze = d.haze ?? .5; S.pal = d.pal && d.pal.color ? d.pal : null; S.follow = d.follow !== false; { const fc = document.querySelector('#followCfg'); if (fc) fc.checked = S.follow; }
-  S.shapes = Array.isArray(d.shapes) ? d.shapes : []; S.sups = Array.isArray(d.sups) ? d.sups : []; S.safety = d.safety && typeof d.safety === 'object' ? d.safety : null; S.cornerKg = d.cornerKg && typeof d.cornerKg === 'object' ? d.cornerKg : {}; S.dims = Array.isArray(d.dims) ? d.dims : []; S.layers = d.layers && typeof d.layers === 'object' ? d.layers : {}; S.arrays = Array.isArray(d.arrays) ? d.arrays : []; S.views = d.views && typeof d.views === 'object' ? d.views : {}; /* 4.73 : points de vue nommés de la caméra (outil regler_camera) */
+  S.shapes = Array.isArray(d.shapes) ? d.shapes : []; S.sups = Array.isArray(d.sups) ? d.sups : []; S.safety = d.safety && typeof d.safety === 'object' ? d.safety : null; S.cornerKg = d.cornerKg && typeof d.cornerKg === 'object' ? d.cornerKg : {}; S.dims = Array.isArray(d.dims) ? d.dims : []; S.layers = d.layers && typeof d.layers === 'object' ? d.layers : {}; S.arrays = Array.isArray(d.arrays) ? d.arrays : []; S.views = d.views && typeof d.views === 'object' ? d.views : {}; S.gc = d.gc && Array.isArray(d.gc.bars) ? d.gc : null; /* 4.75 : installation LED by garageCube */ /* 4.73 : points de vue nommés de la caméra (outil regler_camera) */
   S.rig = d.rig && d.rig.def ? d.rig : { def: {}, per: {} }; S.audio = d.audio && d.audio.groups ? d.audio : { groups: {}, sens: 1, bpm: 120 }; window.AUDIO?.render();
   { const pd = d.planData && d.salle && d.salle.plan && d.salle.plan.id; if (pd) A.setPlanData(d.salle.plan.id, d.planData); const cur = JSON.stringify(A.venue), nv = d.salle && d.salle.type === 'param' ? d.salle : { type: 'onex' }; if (pd || JSON.stringify(nv) !== cur) A.setVenue(nv, keepSel); }
   S.objs.forEach(build); UI.fade = null; if (d.room) A.setRoomState(d.room);
@@ -1995,6 +1996,7 @@ export function init(APP){
   A.keepFocus = fn => setTimeout(() => { const a = document.activeElement, host = a && a.closest && a.closest('#console,#drawer,.drp'), d = a && a.dataset, sig = host && d && Object.keys(d).length ? a.tagName + Object.entries(d).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(v)}"]`).join('') : null;
     fn(); if (sig && !document.contains(a)){ const el = host.querySelector(sig); if (el){ el.focus({ preventScroll: true }); if (el.select && /text|number|search/.test(el.type)) el.select(); } } }, 0);
   LEDW = createLed(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));
+  window.GCLED = createGcLed(A, new Proxy({}, { get: (_, k) => k === 'esc' ? esc : window.STAGE[k] }));
   gizmo = new TransformControls(A.camera, A.canvas); gizmo.setSize(.8); gizmo.setTranslationSnap(.05); gizmo.setRotationSnap(5 * D2R);
   gizmoHelper = gizmo.getHelper ? gizmo.getHelper() : gizmo; gizmoHelper.userData.noAO = true; scene.add(gizmoHelper);
   let start = null;

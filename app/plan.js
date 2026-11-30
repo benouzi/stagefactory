@@ -410,7 +410,7 @@ export function initPlan(A, ST){
   addEventListener('blur', () => { P.space = false; });
   const serAB = q => ST.UI.serieSym ? [[-q.b[0], q.b[1]], q.b] : [q.a, q.b];
   cv.addEventListener('pointerdown', e => {
-    if (P.picker && e.button === 0 && !CP()){ const [x, z] = world(e), pk = P.picker; e.preventDefault(); pk.cb(x, z); draw(); return; }
+    if (P.picker && e.button === 0 && (!CP() || (P.face && P.picker.face))){ const [x, z] = world(e), pk = P.picker; e.preventDefault(); pk.cb(x, z, CP()); draw(); return; }          /* 4.75 : un outil peut aussi recevoir les clics de la vue de face (x, hauteur) */
     cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
     if (ST.UI.placing && e.button === 0 && !CP() && ptr.size === 1){ let [x, z] = world(e); const blk = ST.blkType(ST.UI.placing), pi = blk ? -1 : ST.percheNear(x, z); if (pi >= 0) z = A.PERCHES[pi].z; drag = { ser: { blk, c: [x, z], a: blk ? ST.blkSnap([x, z]) : [x, z], b: [x, z], pi, sx: e.clientX, sy: e.clientY, moved: false } }; cv.style.cursor = 'crosshair'; return; }          // pose : un clic = un objet, une ligne tirée = une série
     if (ptr.size === 2){ const [a, b] = [...ptr.values()]; drag = { pinch: Math.hypot(a[0] - b[0], a[1] - b[1]), s: P.s }; return; }
@@ -477,5 +477,5 @@ export function initPlan(A, ST){
     cv.addEventListener('pointerdown', () => { if (pp.style.display === 'block'){ pp.style.display = 'none'; ob.classList.remove('on'); } }, true);
     P.theme = TH; P.setTheme = o => { Object.assign(TH, o); set(); }; }
   P.symbolAt = (t, px, py, k, col) => symbol({ pos: [0, 0, 0] }, t, false, { px, py, k, col });
-  window.PLAN = { P, toggle, draw, fit, hit, layout, setView, pick, size, world, sheet };
+  window.PLAN = { P, toggle, draw, fit, hit, layout, setView, pick, size, world, sheet, cv };
 }
