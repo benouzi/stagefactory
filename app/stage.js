@@ -29,7 +29,7 @@ const LIB = [
   { id: 'spot', cat: 'lum', kind: 'spot', mover: true, name: 'Lyre spot / profile', lumens: 14000, zoom: [5, 45], color: 'rgb', modes: [['Standard', 24], ['Étendu', 32]], w: 23, p: 650 },
   /* 4.74.1 — LED by garageCube : barres fines RVB de 25 cm, 50 cm et 1 m, pilotées pixel par pixel. Sur le site du fabricant : 8 m de barres = 1 univers DMX, alimentation 150 W pour 8 m, seize barres de 50 cm < 4 kg.
      Le nombre de pixels par mètre n'y est PAS écrit : 20 par mètre est déduit (8 m × 20 px × 3 canaux = 480 canaux, sous les 512 d'un univers) — à vérifier sur ses barres. */
-  { id: 'gc-led-100', cat: 'lum', kind: 'bar', name: 'LED by garageCube 1 m', maker: 'garageCube', lumens: 1200, zoom: [110, 110], color: 'rgb', modes: [['Pixels RVB', 60]], w: .5, p: 19, len: 1, pixels: 20 },
+  { id: 'gc-led-100', cat: 'lum', kind: 'bar', name: 'LED by garageCube 1 m (barre simple, ancien)', maker: 'garageCube', lumens: 1200, zoom: [110, 110], color: 'rgb', modes: [['Pixels RVB', 60]], w: .5, p: 19, len: 1, pixels: 20 },
   { id: 'gc-led-50', cat: 'lum', kind: 'bar', name: 'LED by garageCube 50 cm', maker: 'garageCube', lumens: 600, zoom: [110, 110], color: 'rgb', modes: [['Pixels RVB', 30]], w: .25, p: 10, len: .5, pixels: 10 },
   { id: 'gc-led-25', cat: 'lum', kind: 'bar', name: 'LED by garageCube 25 cm', maker: 'garageCube', lumens: 300, zoom: [110, 110], color: 'rgb', modes: [['Pixels RVB', 15]], w: .13, p: 5, len: .25, pixels: 5 },
   { id: 'barre', cat: 'lum', kind: 'bar', name: 'Barre LED 1 m', lumens: 5000, zoom: [25, 25], color: 'rgb', modes: [['RGB', 3], ['10 pixels', 30]], w: 5, p: 150 },
@@ -1483,7 +1483,7 @@ function libForm(t){ const d = t ? t.def : {}, v = x => x == null ? '' : esc(Str
   <div class="btns"><button class="b on" data-a="libok">${t ? 'Enregistrer' : 'Ajouter à ma bibliothèque'}</button><button class="b" data-a="close">Annuler</button></div>`); setTimeout(() => $('#nm_brand')?.focus(), 30); }
 function modal(html){ const m = $('#modal'); m.firstElementChild.style.width = ''; m.firstElementChild.innerHTML = html; m.style.display = 'flex'; }
 // en mode spectacle, rien n'éclaire la salle si aucun projecteur n'est allumé : on le dit et on laisse une veilleuse
-const noLight = () => !(window.DMX?.U?.size) && !S.objs.some(o => !o.hidden && typeOf(o).cat === 'lum' && (o.dim ?? 0) > .01) && !S.objs.some(o => !o.hidden && typeOf(o).cat === 'vid' && o.on !== false);
+const noLight = () => !(S.gc && S.gc.bars && S.gc.bars.length) && !(window.DMX?.U?.size) && !S.objs.some(o => !o.hidden && typeOf(o).cat === 'lum' && (o.dim ?? 0) > .01) && !S.objs.some(o => !o.hidden && typeOf(o).cat === 'vid' && o.on !== false);
 setInterval(() => { if (!A.live) return; const g = noLight(); if (g !== !!A.liveGuard){ A.liveGuard = g; A.applyAmb(); } }, 800);
 /* 4.72.2 — panneau « ça charge » : ouvrir un gros projet fige l'affichage quelques secondes (la carte graphique prépare l'éclairage à la première image). On l'annonce AVANT de commencer,
    et on ne retire le panneau qu'une fois les premières images réellement affichées. fn peut rendre une promesse. */
