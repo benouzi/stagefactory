@@ -1,5 +1,6 @@
 # 4.72.11 — comportement d'origine : pas de préparation en arrière-plan. Le panneau est affiché AVANT, la première image fait le travail, le panneau se retire, rien ne reste bloqué.
 import sys,os; sys.path.insert(0,'/home/claude/tools'); os.environ['SF_DV']='1'; os.environ['SF_NOLIVE']='1'
+os.environ['SF_INIT']="try{localStorage.setItem('onex.warm','0')}catch(e){}"          # 4.72.15 : ce mode (tout à la première image) n'est plus celui d'origine ; l'essai le garde en état de marche
 from h import *
 bad=[]
 def ok(c,m,x=''):

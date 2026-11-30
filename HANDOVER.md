@@ -1211,3 +1211,19 @@ Retour de Benjamin sur la 4.72.13 : « la fenêtre d'attente disparaît mais le 
 **Fait** (`busy`, `end`) : le panneau reste jusqu'à 6 images de suite sans à-coup (moins de 200 ms, ou pas plus de 1,6 fois la plus rapide vue), au moins 1,2 s, 3 min au plus. `t162`, `t166`, `t167` passent.
 **À lui demander** : la durée du gel restant dans chaque moteur (OpenGL, Direct3D 11 automatique, Direct3D 12). Question posée aussi : « pourquoi plusieurs processus ? » — c'est Chromium : fenêtre, page, carte graphique, service réseau ; plus la passerelle (Node) à part.
 **Reste** : le gel lui-même. Pistes : (a) ce qui est encore fabriqué après la première image (programmes de profondeur des ombres portées, matières pas encore à l'écran) ; (b) le code d'origine déroulé gardé en `#else` n'est pas en cause (la carte ne le reçoit pas actif), mais ANGLE le traduit quand même : le retirer complètement quand aucun projecteur n'utilise les ombres de three.
+
+## 131. 4.72.15 — mode spectacle : nombre d'ombres fixe, préparation visible programme par programme (30.11.2026, 15 h 30)
+
+Demande de Benjamin : « fais le maximum maintenant pour qu'il n'y ait pas de freeze, que le chargement soit visible au mieux et le moins long possible ».
+
+**Cause du gel APRÈS le panneau (trouvée en lisant `shadowPick`)** : jusqu'à `SHK` projecteurs (3 à 12 selon la carte ; 12 sur une NVIDIA) portent une vraie ombre de three, et ce nombre est inscrit dans chaque programme d'éclairage. À l'entrée en mode spectacle il valait 0 (les lumières n'étaient pas encore « visibles » quand on choisissait), puis 0,3 s plus tard `SHK` : tous les programmes des matières éclairées étaient fabriqués DEUX fois, la seconde après le panneau. Et il rechangeait quand une mémoire allumait moins de `SHK` projecteurs.
+
+**Fait** (`app/stage.js`)
+1. `shadowPick` : nombre d'ombres FIXE. Les plus forts d'abord, complétés par des projecteurs éteints (ombre calculée une fois, invisible). `update` : au premier instant du mode spectacle (`liveSeen`), les lumières sont rendues visibles avant le choix.
+2. Boucle des projecteurs : les `NUM_SPOT_LIGHT_SHADOWS` premiers (ceux à ombre) restent déroulés, tous les autres dans une vraie boucle (`sfJ`) — avec ou sans ombres le programme ne grossit plus avec le nombre de projecteurs. Code d'origine gardé en `#else` (images de projecteur de three).
+3. `warm()` par défaut, en deux temps : tous les programmes sont demandés d'un coup (la carte peut les préparer en parallèle), puis terminés UN PAR UN (`getProgramParameter(LINK_STATUS)`) en rendant la main entre chacun : la barre avance (« n programmes sur N »), la fenêtre répond, « Annuler » reste possible. `onex.warm` = `0` : tout à la première image (4.72.11, essai `t167`) ; `1` : attente en arrière-plan (4.72.9, essais `t162`, `t166`).
+4. Panneau : après la préparation, « Premières images… » jusqu'à ce que l'image tourne (point 130).
+
+**Mesuré dans le bac à sable** (démo, qualité moyenne, `tools/t170.py`) : 14 programmes éclairés au lieu de 26, tous fabriqués pendant le panneau, une seule fois, avec leur nombre d'ombres définitif ; aucun programme fabriqué après le retrait du panneau ; six mémoires de suite sans rien refabriquer. Scène de 12 projecteurs : image identique à celle d'avant la 4.72.13 (15 pixels sur 451 352).
+
+**Pas vérifié** : tout chiffre sur une vraie carte ; Direct3D (le « 87 sur 101 » du matin venait de programmes dix fois plus lourds — à réessayer) ; qualité haute ; un projet à 60 projecteurs.
