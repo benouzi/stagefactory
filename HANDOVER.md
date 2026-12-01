@@ -1456,3 +1456,7 @@ Benjamin (capture) : « le glow est un peu trop carré, ça ne fait pas naturel 
 - `gcled.js` : le halo est un plan plus large (20 cm de chaque côté avec diffuseur, 10 cm sans) dont le fondu est une cloche (cœur serré + traîne large) **arrondie aux deux bouts** (`glowMask(L, hw)`, une texture par longueur, lue par le second jeu d'UV `uv1`). Il **tourne autour de la barre pour faire face à la caméra** à chaque image, et **faiblit vu de dos ou par la tranche** (les LED éclairent vers l'avant).
 - Piège : `-(x) ** 2` est refusé par le navigateur (« unary operator before exponentiation ») alors que `node --check` le laissait passer ici ; le module ne se chargeait plus, sans erreur visible ailleurs que dans la page Modules.
 - Pas vérifié : en mouvement (captures fixes), sur sa carte ; le coût avec plusieurs centaines de barres (une conversion de repère par barre et par image).
+
+## 152. 4.76.2 — les barres LED avaient disparu du plan 2D (1.12.2026, 13 h)
+
+Benjamin (capture) : « je n'ai pas les barres dans le plan 2D ». Cassé par moi à la 4.76.0 : en sortant l'outil en module j'avais nommé `X` la fonction qui rend le sac du projet ; or le tracé du plan reçoit un paramètre `X` (la conversion mètres → pixels), qui la masquait. Le tracé lisait donc n'importe quoi et sortait sans rien dessiner, sans erreur. Renommée `BAG`. Aucun essai ne regardait le dessin du plan : t181 compte maintenant les pixels à la couleur d'un circuit sur la vue de face. Les essais passaient tous : ils vérifiaient les données, pas l'image.

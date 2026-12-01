@@ -1,7 +1,7 @@
 {
   "name": "stagefactory",
   "productName": "StageFactory",
-  "version": "4.76.1",
+  "version": "4.76.2",
   "description": "StageFactory — fenêtre du logiciel",
   "author": "Benjamin Ducrot",
   "main": "main.js",
