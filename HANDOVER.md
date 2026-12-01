@@ -1424,3 +1424,13 @@ Benjamin (capture) : « les 2 icônes se ressemblent trop » — Enceinte et Lin
 - **Appui long** (450 ms) sur un outil qui a des options : même menu que le clic droit (`omOpen`), le clic du relâcher est ignoré. Pensé pour le doigt et le stylet.
 - Idée de Benjamin à creuser : **le module LED en plugin** qu'on ajoute au besoin, donc la question d'un système de plugins. Rien de fait : réponse et options dans la conversation, à trancher par lui.
 - Essais : t180 (58 points), t179, t177.
+
+## 149. Cap donné par Benjamin : un cœur généraliste, des modules qu'on ajoute (1.12.2026, 10 h 34) — rien de codé
+
+Ses mots : « LED by garageCube est un produit de niche, assez marginal pour l'instant. Je veux que le logiciel soit généraliste, avec les standards du son, de la vidéo, de la lumière et du rigging, et les modules spécifiques doivent pouvoir se rajouter avec les projets, car notre métier demande de la flexibilité. L'outil LED by garageCube aurait plusieurs objectifs : démontrer la flexibilité du logiciel, permettre de vrais montages, et être le plugin d'exemple fourni avec la doc — le point de départ vers l'ouverture à d'autres modules. »
+
+Conséquences pour la suite :
+- L'onglet LED ne doit plus être dans le cœur : il devient le **premier module**, écrit contre une interface publique, et sert d'exemple documenté.
+- Points de branchement déjà connus (ce que le module LED touche aujourd'hui dans le cœur) : `dock.js` (onglet `DOMS`, outils `T`, icônes), `stage.js` (`serialize` / `loadShow` pour `S.gc`, garde du clic, `noLight`, résumé du projet), `plan.js` (`PLANX`, `picker`), `ai.js` (outil `led_garagecube`), `led.js` (`pmUse`), `local/build.sh` (liste de fichiers), `local/mcp-tools.json`.
+- « Se rajouter avec les projets » : à préciser avec lui (le projet dit quels modules il lui faut ? il les emporte ?). Questions posées dans la conversation.
+- Plan proposé, en attente de son accord : (1) interface de module et registre, module LED rebranché dessus sans changer son comportement ; (2) page « Modules », modules éteints invisibles, projet qui déclare ses modules ; (3) modules en dossier chargés depuis le dossier de données ; (4) documentation et module d'exemple commenté.
