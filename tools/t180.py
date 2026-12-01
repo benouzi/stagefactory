@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b,pg,errs=open_app(p,1500,900); ev=pg.evaluate
     pg.wait_for_function('window.DOCK && window.GCLED && window.PLAN && window.DMX'); ev("try{PLAN.P.on&&PLAN.toggle(false)}catch(e){}"); ev("DOCK.setDomain('led')"); pg.wait_for_timeout(500)
     chk('onglet LED : la flèche est l\'outil par défaut', ev("GCLED.mode")=='sel')
-    tl=ev("[...document.querySelectorAll('#rail [data-t]')].map(b=>b.dataset.t)"); chk('barre de gauche de l\'onglet LED : 16 outils', tl[:16]==['gcsel','cadre','gcmove','gcrot','gcdraw','gcbar','gcrect','gcngon','gcstar','gcgrid','gcsolid','gcdup','gcmir','gcrep','gcwire','gcpan'], tl)
+    tl=ev("[...document.querySelectorAll('#rail [data-t]')].map(b=>b.dataset.t)"); chk('barre de gauche de l\'onglet LED : 16 outils', tl[:16]==['gcsel','cadre','gcmove','gcrot','gcdraw','gcbar','gcrect','gcngon','gcstar','gcgrid','gcsolid','gcdup','gcmir','gcrep','gcwire','gcpan'] and ev("[...document.querySelectorAll('#rail .rt')].map(e=>e.textContent).join()")=='Tracer,Modifier,Câbler', tl)
     ev("(()=>{APP.camera.position.set(0,2,9);APP.orbit.target.set(0,2,-2);APP.orbit.update()})()"); pg.wait_for_timeout(300)
     sc=lambda x,y,z: ev("(p)=>{const v=GCLED.group.position.clone().set(p[0],p[1],p[2]).project(APP.camera),r=APP.canvas.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]}",[x,y,z])
     def ck(x,y,z):
@@ -71,5 +71,27 @@ with sync_playwright() as p:
     chk('la souris retrouve ses boutons hors de l\'onglet LED', ev("APP.orbit.mouseButtons.RIGHT!==APP.orbit.mouseButtons.LEFT"))
     pg.click('#rail [data-t="grot"]'); chk('outil Tourner de la barre : poignées en rotation', ev("STAGE.UI.gizmo")=='rotate'); pg.click('#rail [data-t="gmove"]')
     pg.click('#rail [data-t="kdesk"]'); pg.wait_for_timeout(400); chk('bouton Pupitre de la barre', ev("DESK.isOpen()")==True); ev("DESK.toggle(false)")
+    # 4.75.4 — clic droit sur un outil : ses options ; ponts au cadre ; outils du dessin ; pose en série
+    ev("(()=>{STAGE.loadShow(STAGE.blankShow()); DOCK.setDomain('led')})()"); pg.wait_for_timeout(500); ev("(()=>{APP.camera.position.set(0,2,9);APP.orbit.target.set(0,2,-2);APP.orbit.update()})()"); pg.wait_for_timeout(300)
+    pg.click('#rail [data-t="gcbar"]', button='right'); pg.wait_for_timeout(200); chk('clic droit sur « Barre seule » : menu des longueurs', ev("document.querySelector('#railOpt').style.display")=='block' and ev("document.querySelectorAll('#railOpt [data-oi]').length")==3)
+    pg.click('#railOpt [data-oi="1"]'); chk('option 50 cm choisie, outil armé', ev("GCLED.U.barLen")==.5 and ev("GCLED.mode")=='bar' and ev("document.querySelector('#railOpt').style.display")=='none')
+    ck(-1,1,-2); ck(1,1,-2); pg.keyboard.press('Enter'); chk('une barre de 50 cm posée', ev("GCLED.gc().bars.map(b=>b.len)")==[.5])
+    pg.click('#rail [data-t="gcsolid"]', button='right'); pg.click('#railOpt >> text=Tétraèdre'); ck(2,1,-2); chk('volume au clic droit : tétraèdre (6 arêtes)', ev("GCLED.count")==7, ev("GCLED.count")); pg.keyboard.press('Escape')
+    ev("GCLED.select(null); GCLED.U.sel=new Set([GCLED.gc().bars[0].id])"); pg.click('#rail [data-t="gcrep"]', button='right'); pg.click('#railOpt [data-oi="0"]'); pg.wait_for_timeout(200); chk('répétition toute faite : 3 copies liées', ev("GCLED.gc().inst.length")==3)
+    # ponts : le cadre 3D les prend tous
+    ev("(()=>{STAGE.loadShow(STAGE.blankShow()); DOCK.setDomain('rig')})()"); pg.wait_for_timeout(500); ev("PONTS.structOpen()"); pg.wait_for_timeout(500); pg.get_by_text('Gril sur quatre tours').first.click(); pg.wait_for_timeout(400); pg.get_by_role('button',name='Poser la structure').click(); pg.wait_for_timeout(1500)
+    nt=ev("STAGE.S.sups.filter(q=>q.kind==='truss').length"); ev("(()=>{PONTS.select(null); APP.camera.position.set(0,14,16);APP.orbit.target.set(0,3,-3);APP.orbit.update()})()"); pg.wait_for_timeout(600)
+    chk('titres dans la barre Rigging', ev("[...document.querySelectorAll('#rail .rt')].map(e=>e.textContent).join()")=='Poser,Modifier,Vérifier')
+    pg.click('#rail [data-t="cadre"]'); r=ev("APP.canvas.getBoundingClientRect().toJSON()"); drag((r['left']+40,r['top']+170),(r['right']-30,r['bottom']-30)); pg.wait_for_timeout(300)
+    chk('cadre 3D : plusieurs ponts choisis d\'un coup', nt>=4 and ev("!!(PONTS.sel || PONTS.pcs || PONTS.st)"), [nt, ev("[!!PONTS.sel, PONTS.pcs&&PONTS.pcs.size, !!PONTS.st]")]); pg.keyboard.press('Escape')
+    # dessin : outils de modification dans la barre
+    ev("(()=>{STAGE.loadShow(STAGE.blankShow()); DOCK.setDomain('des')})()"); pg.wait_for_timeout(500); tl=ev("[...document.querySelectorAll('#rail [data-t]')].map(b=>b.dataset.t)")
+    chk('onglet Dessin : dupliquer, miroirs, échelle, grouper, unir, soustraire, intersecter', all(k in tl for k in ['ddup','dmx','dmz','dbig','dgrp','dungrp','buni','bsub','bint']), tl)
+    ev("(()=>{DRAW.add({k:'poly',p:[[0,0],[2,0],[2,1],[0,1]],closed:true,rect:true,h:0,y:0}); const s=DRAW.shapes()[0]; DRAW.select(s.id)})()"); pg.wait_for_timeout(300); pg.click('#rail [data-t="dmx"]'); pg.wait_for_timeout(200)
+    chk('miroir de la barre : la forme est retournée sur elle-même', ev("DRAW.shapes()[0].p[0][0]")==2, ev("JSON.stringify(DRAW.shapes().map(s=>s.p))"))
+    pg.click('#rail [data-t="dbig"]', button='right'); pg.click('#railOpt >> text=× 2'); pg.wait_for_timeout(200); w=ev("(()=>{const p=DRAW.shapes()[0].p; return Math.max(...p.map(q=>q[0]))-Math.min(...p.map(q=>q[0]))})()"); chk('échelle × 2 au clic droit : 4 m de large', abs(w-4)<.01, w)
+    # lumière : pose en série
+    ev("DOCK.setDomain('lum')"); pg.wait_for_timeout(400); pg.click('#rail [data-t="kserie"]', button='right'); pg.click('#railOpt >> text=8 appareils'); chk('pose en série : 8 appareils', ev("STAGE.UI.serie")==8 and 'on' in ev("document.querySelector('#rail [data-t=\"kserie\"]').className"))
+    pg.click('#rail [data-t="kserie"]'); chk('second clic : série rendue', ev("STAGE.UI.serie")==1)
     chk('aucune erreur', not errs, errs[:4]); b.close()
 print('TOUT BON' if ok else 'ÉCHECS'); sys.exit(0 if ok else 1)

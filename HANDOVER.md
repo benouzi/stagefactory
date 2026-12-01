@@ -1403,3 +1403,13 @@ Réponses de Benjamin : cadre 3D sur les ponts et les formes aussi ; « comme da
 - **Cadre 3D** : s'il ne prend aucun objet, il prend les formes dessinées (`DRAW.selectMany`), sinon un pont (un seul : les ponts n'ont pas de sélection multiple).
 - **Essais** : t180 étendu (39 points), t177, t179, t166, t173, t89, t174 repassés.
 - **Pas vérifié** : la suite complète ; les poignées tirées à la vraie souris (essai par événements) ; clic droit glissé contre le menu du clic droit (le menu ne s'ouvre que sans glisser : logique gardée, pas rejouée dans l'onglet LED) ; pavé tactile sans bouton du milieu (déplacer la vue : pas d'autre geste dans l'onglet LED) ; lisibilité de 16 outils sur un petit écran (la barre défile).
+
+## 146. 4.75.4 — les cinq idées de la barre de gauche, validées par Benjamin (« 1 à 5 go », 1.12.2026, 9 h)
+
+- **Titres dans la barre** (`dock.js`, entrée `'#Titre'` dans `DOMS` → `<hr><span class="rt">`): Tracer / Volumes / Modifier (Dessin), Poser / Modifier / Vérifier ou Piloter ou Régler (autres), Tracer / Modifier / Câbler (LED).
+- **Options au clic droit sur un outil** (`T[k].opts()` → liste `{ l, ck, run }`, menu `#railOpt`, petit coin en bas à droite du bouton) : barre seule (1 m / 50 / 25), polygone et étoile (nombre), grille (case), volume (les huit solides), tracé (barres utilisées, RVB ou blanc, diffuseur), répéter (quatre répétitions toutes faites), échelle des formes, pose en série (nombre).
+- **Dessin** : dupliquer, miroir ↔, miroir ↕, échelle, grouper, dégrouper, unir, soustraire, intersecter (`DT(...)`, appels à `DRAW`). Ils étaient seulement dans la barre du haut de l'outil.
+- **Lumière** : pose en série (`kserie`, bascule `UI.serie`, nombre gardé dans `D.serieN`), mettre dans un groupe, sélectionner le groupe.
+- **Ponts** : `PONTS.selectMany(ids, add)` (`ponts.js`, corps de `selectBox` sorti dans `selMany`). Le cadre 3D prend tous les ponts du cadre. Deux pièges : la profondeur d'un pont est `-a.y / 1000` ; la sélection est posée 40 ms après le relâcher, sinon le « clic » qui suit la vide.
+- **Essais** : t180 (55 points), t177, t179, t166, t173, t89, t147, t148.
+- **Pas vérifié** : la suite complète ; le menu d'options quand la barre est à droite (code prévu, pas rejoué) ; la lisibilité des titres en 7 px sur son écran.
