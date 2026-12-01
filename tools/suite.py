@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Suite d'essais de StageFactory (4.79.0). Lance les essais tools/tNNN.py un par un et dit lesquels tombent.
+# Suite d'essais de StageFactory (4.79.1). Lance les essais tools/tNNN.py un par un et dit lesquels tombent.
 #
 #   python3 tools/suite.py                    toute la suite, dans la disposition panneaux (celle de l'utilisateur)
 #   python3 tools/suite.py --part 2/4         le 2e quart (pour répartir sur plusieurs machines)
@@ -19,7 +19,9 @@ A_PART = {
     't142': 'ombres : il attend 144 ombres, or leur nombre est fixe depuis le 30.11 (vitesse du mode spectacle, confirmée par Benjamin le 1.12) — à réécrire',
 }
 ECRAN = {'t158', 't168', 't187'}                                    # fenêtre installée (Electron) : demandent un écran, donc xvfb-run
-ECHEC = re.compile(r'^(ÉCHEC|ECHEC) |(ÉCHECS|ECHECS)\s*:\s*(?!aucun)\S', re.M)
+# 4.79.1 : une ligne « !!  … » (la marque d'échec des anciens essais), « ECHECS [ … ] » sans deux-points et « 3 échec(s) » comptent aussi — le 1.12, t148 et t157 annonçaient un échec
+# de cette façon et sortaient à 0 : la suite les comptait bons.
+ECHEC = re.compile(r'^(ÉCHEC|ECHEC) |(ÉCHECS|ECHECS)\s*:\s*(?!aucun)\S|^(ÉCHECS|ECHECS)\s+\[\s*\S|^!!\s|\b[1-9]\d* échec\(s\)', re.M)
 def cle(f): return [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', os.path.basename(f))]
 def liste(): return sorted(glob.glob(os.path.join(ICI, 't[0-9]*.py')), key=cle)
 def nom(f): return re.match(r'(t\d+)', os.path.basename(f)).group(1)

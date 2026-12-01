@@ -54,7 +54,7 @@ export function initDrawer(A, ST){
     if (P){ for (const r of P.results().values()){ const s = r.support; if (r.error && (r.count || (s.points || []).length < 2)) out.push(['bad', s.name, r.error, 'rig', s.id]); else if (!r.error) for (const c of r.checks) if (c.state === 'bad') out.push(['bad', s.name, c.label + ' — ' + c.detail, 'rig', s.id]);
         if (!(s.kgPerM > 0)) out.push(['unk', s.name, 'Poids propre du pont inconnu : compté pour 0.', 'rig', s.id]); if (r.count && s.allowableKg == null) out.push(['unk', s.name, 'Charge admissible non saisie : rien n\'est comparé.', 'rig', s.id]); } }
     if (window.RIG && RIG.all) RIG.all().forEach((q, i) => { if (A.PERCHES[i].off || !q.n) return; for (const w of q.warn) out.push(['bad', 'Perche ' + (i + 1), w, 'perche', i]); });
-    const noW = S.objs.filter(o => o.hang && !(ST.weightOf(o) > 0)); if (noW.length) out.push(['unk', 'Poids', `${noW.length} objet(s) accroché(s) sans poids connu : ${noW.slice(0, 6).map(o => o.name).join(', ')}${noW.length > 6 ? '…' : ''}.`, 'list']);
+    const noW = S.objs.filter(o => o.hang && !(ST.weightOf(o) > 0) && !ST.virt(o)); if (noW.length) out.push(['unk', 'Poids', `${noW.length} objet(s) accroché(s) sans poids connu : ${noW.slice(0, 6).map(o => o.name).join(', ')}${noW.length > 6 ? '…' : ''}.`, 'list']);
     try { const pk = window.PARC && PARC.libList && PARC.libList(); if (pk) for (const q of pk.types) if (q.placed > q.qty) out.push(['bad', 'Parc', `${q.t.name} : ${q.placed} posés pour ${q.qty} au parc.`, 'lib']); } catch (_){ }
     return out; }
   function warnHtml(){ const w = warnings(); if (!w.length) return '<div class="info" style="border:1px solid #3fb97a">Aucun avertissement dans ce qui est saisi.</div>';

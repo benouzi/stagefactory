@@ -22,7 +22,7 @@ export function initRig(A, ST){
   let CUR = 0; const LEN_ = () => A.percheLen(CUR);   // longueur de la perche en cours de calcul ou de dessin
   function loads(i, c, sec){
     const pts = [], dists = [{ label: 'Poids propre du tube', x0: -LEN_() / 2, x1: LEN_() / 2, q: sec.kgm, self: true }];
-    for (const o of S.objs){ if (o.hang !== 'perche' || o.pi !== i) continue; const t = ST.typeOf(o), acc = t.cat === 'str' && t.kind !== 'truss' ? 0 : +c.acc;
+    for (const o of S.objs){ if (o.hang !== 'perche' || o.pi !== i || ST.virt(o)) continue; const t = ST.typeOf(o), acc = t.cat === 'str' && t.kind !== 'truss' ? 0 : +c.acc;
       pts.push({ o, n: o.n, name: o.name || t.name, x: Math.max(-LEN_() / 2, Math.min(LEN_() / 2, o.pos[0] - A.percheX(i))), kg: ST.weightOf(o) + acc, own: ST.weightOf(o), acc }); }
     pts.sort((a, b) => a.x - b.x);
     if (pts.length && +c.cable > 0) dists.push({ label: 'Câblage (forfait)', x0: -LEN_() / 2, x1: LEN_() / 2, q: +c.cable });

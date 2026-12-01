@@ -25,7 +25,7 @@ export function initFiles(A, ST){
     try { const b = A.venueBounds && A.venueBounds(); if (b && isFinite(b.hw) && !(A.venue && A.venue.open)) poly([P(-b.hw, b.z0), P(b.hw, b.z0), P(b.hw, b.z1), P(-b.hw, b.z1)], true, 'SF-SALLE'); } catch (_){ }
     line(P(-.5, 0), P(.5, 0), 'SF-AXES'); line(P(0, -.5), P(0, .5), 'SF-AXES');
     const LN = { lum: 'SF-LUMIERE', son: 'SF-SON', vid: 'SF-VIDEO', str: 'SF-SCENE' };
-    for (const o of S.objs){ if (o.hidden) continue; let t; try { t = ST.typeOf(o); } catch (_){ continue; } const l = LN[t.cat] || 'SF-SCENE', x = o.pos[0], z = o.pos[2], c = P(x, z);
+    for (const o of S.objs){ if (o.hidden || ST.virt(o)) continue; let t; try { t = ST.typeOf(o); } catch (_){ continue; } const l = LN[t.cat] || 'SF-SCENE', x = o.pos[0], z = o.pos[2], c = P(x, z);
       if (t.cat === 'str' && (t.fp || o.size)){ const w = (o.len || (o.size || t.fp)[0]) / 2, d = (o.size ? o.size[1] : t.fp[1]) / 2, a = (o.yaw || 0) * Math.PI / 180, R = (lx, lz) => P(x + lx * Math.cos(a) + lz * Math.sin(a), z - lx * Math.sin(a) + lz * Math.cos(a)); poly([R(-w, -d), R(w, -d), R(w, d), R(-w, d)], true, l); }
       else { const r = t.cat === 'son' ? .25 : .18; circle(c, r, l); if (o.pan !== undefined){ const a = (o.pan || 0) * Math.PI / 180; line(c, P(x + Math.sin(a) * .5, z + Math.cos(a) * .5), l); } }
       text([c[0] + 220, c[1] + 120], .14, (o.n ? o.n + ' ' : '') + (o.name || t.name || ''), l + '-TEXTE'); }

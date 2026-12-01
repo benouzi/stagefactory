@@ -10,7 +10,8 @@ export function createLed(A, ST){
   const cfg = o => (o.led = { ...DEF, ...(o.led || {}) });
   /* 4.74.0 : les mesures viennent de la dalle choisie (fabricant, dalle saisie, ou générique) ; les dalles retirées ne comptent ni au poids ni à la puissance ; les sorties viennent du câblage */
   const info = o => { const L = cfg(o), S = ledSpec(L), w = L.cols * S.w, h = L.rows * S.h, n = L.cols * L.rows - (L.off || []).filter(i => i < L.cols * L.rows).length, px = L.cols * S.px, py = L.rows * S.py;
-    return { L, S, pw: S.w, ph: S.h, w, h, n, px, py, kg: Math.round(n * S.kg + w * 6), wmax: n * S.wm, wavg: n * S.wa, ports: ledWire(L, S, 'data').chains.length, dmin: S.pitch, ar: w / h }; };
+    const V = L.virtual ? 0 : 1;          /* 4.79.1 : une source invisible n'est pas du matériel — ni poids ni puissance */
+    return { L, S, pw: S.w, ph: S.h, w, h, n, px, py, kg: V * Math.round(n * S.kg + w * 6), wmax: V * n * S.wm, wavg: V * n * S.wa, ports: ledWire(L, S, 'data').chains.length, dmin: S.pitch, ar: w / h }; };
 
   // ---------------------------------------------------------------- objet 3D
   function build(r, o){

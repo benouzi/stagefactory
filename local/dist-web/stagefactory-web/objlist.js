@@ -20,7 +20,7 @@ export function initObjList(A, ST){
     for (const s of (S.shapes || [])) R.push({ k: 's', id: s.id, s, n: null, name: s.name || 'Forme', model: 'Forme dessinée', tid: 'forme', cat: 'dessin', ly: LY() ? LY().ofShape(s) : 'dessin', hang: '', y: null, w: null, addr: null, grp: '' });
     return R; }
   const isSel = r => r.k === 'o' ? UI.sel.includes(r.id) : r.k === 'p' ? !!(window.PONTS && PONTS.sel === r.id) : !!(window.DRAW && (DRAW.sels || []).includes(r.id));
-  const FILT = { sel: ['Sélection', r => isSel(r)], hid: ['Masqués', r => r.hid], lock: ['Verrouillés', r => r.lock], noaddr: ['Sans adresse DMX', r => r.dmx && !r.addr], now: ['Sans poids connu', r => r.k === 'o' && r.w == null] };
+  const FILT = { sel: ['Sélection', r => isSel(r)], hid: ['Masqués', r => r.hid], lock: ['Verrouillés', r => r.lock], noaddr: ['Sans adresse DMX', r => r.dmx && !r.addr], now: ['Sans poids connu', r => r.k === 'o' && r.w == null && !ST.virt(r.o)] };
   const match = r => { const s = q.trim().toLowerCase(); if (s && !(r.name.toLowerCase().includes(s) || String(r.n ?? '').includes(s) || r.model.toLowerCase().includes(s) || r.grp.toLowerCase().includes(s) || r.hang.toLowerCase().includes(s))) return false; return O.f.every(k => FILT[k] && FILT[k][1](r)); };
   const lyName = id => LY() ? LY().name(id) : CATN[id] || id;
   const cmp = (a, b) => { const k = O.sk, va = k === 'ly' ? lyName(a.ly) : a[k], vb = k === 'ly' ? lyName(b.ly) : b[k]; if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'fr', { numeric: true })) * O.sd; };

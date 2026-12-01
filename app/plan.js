@@ -208,7 +208,7 @@ export function initPlan(A, ST){
   // ---------------------------------------------------------------- matériel de l'Atelier (symboles)
   const SYM = () => Math.max(.5, 9 / P.s);              // les symboles gardent une taille lisible en vue d'ensemble
   // masqué sur le plan (objet caché, calque éteint, ou calque éteint sur le plan seulement) ; verrouillé (objet ou calque)
-  const hidP = o => o.hidden || A.layHid(o) || !!(window.LAYERS && LAYERS.planHid(o)), lockP = o => o.locked || !!(window.LAYERS && LAYERS.locked(o));
+  const hidP = o => o.hidden || A.layHid(o) || ST.virt(o) || !!(window.LAYERS && LAYERS.planHid(o)), lockP = o => o.locked || !!(window.LAYERS && LAYERS.locked(o));
   // at = { px, py, k, col } : dessiner le symbole seul, à un endroit et une taille donnés de la feuille (légende)
   function symbol(o, t, sel, at){
     const k = at ? at.k : SYM() * P.s, col = at ? at.col : sel ? ACC : (window.LAYERS && LAYERS.colObj(o)) || INK;
@@ -396,7 +396,7 @@ export function initPlan(A, ST){
     for (const o of objs){ if (hidP(o) || lockP(o)) continue; const t = ST.typeOf(o); let d = Math.hypot(o.pos[0] - x, o.pos[2] - z), r = R;
       if (t.cat === 'str' && t.fp){ d = Math.hypot(o.pos[0] - x, o.pos[2] - z); r = Math.max(.3, Math.min(t.fp[0], t.fp[1]) / 2); }
       if (t.kind === 'prim'){ const z2 = o.size || t.size; r = Math.max(.3, Math.min(z2[0], z2[1]) / 2); }
-      else if (t.cat === 'str' && (o.size || o.len || t.kind === 'ledwall')){ const a = (o.yaw || 0) * Math.PI / 180, dx = x - o.pos[0], dz = z - o.pos[2], lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), hw = (o.len || o.size[0]) / 2, hd = t.kind === 'screen' ? .25 : (o.size ? o.size[1] / 2 : .2); d = Math.max(Math.abs(lx) - hw, Math.abs(lz) - hd, 0); r = .15; }
+      else if (t.cat === 'str' && (o.size || o.len || t.kind === 'ledwall')){ const a = (o.yaw || 0) * Math.PI / 180, dx = x - o.pos[0], dz = z - o.pos[2], lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), hw = (o.len || (o.size ? o.size[0] : t.kind === 'ledwall' && ST.LED && ST.LED.info ? ST.LED.info(o).w : 1)) / 2          /* 4.79.1 : un mur LED n'a ni longueur ni taille à lui (sa largeur vient de ses dalles) — lire o.size[0] faisait échouer tout clic sur le plan dès qu'un mur LED était dans le projet */, hd = t.kind === 'screen' ? .25 : (o.size ? o.size[1] / 2 : .2); d = Math.max(Math.abs(lx) - hw, Math.abs(lz) - hd, 0); r = .15; }
       if (d <= r && d < bd){ bd = d; best = o; } }
     return best;
   }

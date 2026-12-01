@@ -253,8 +253,11 @@ function fitDim(obj, dim){ const par = obj.parent, pos = obj.position.clone(), q
   const s = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()); if (s.x > 1e-3 && s.y > 1e-3 && s.z > 1e-3) obj.scale.set(dim[0] / 1000 / s.x, dim[1] / 1000 / s.y, dim[2] / 1000 / s.z); obj.position.copy(pos); obj.quaternion.copy(q); if (par) par.add(obj); }
 const typeOf = o => S.lib.find(t => t.id === o.type) || LIB.find(t => t.id === o.type) || LIB[0];
 const byId = id => S.objs.find(o => o.id === id);
-const weightOf = o => o.w ?? typeOf(o).w ?? 0;
-const powerOf = o => { const t = typeOf(o); return t.kind === 'ledwall' && LEDW ? Math.round(LEDW.info(o).wmax / 3) : t.p || 0; };          // mur LED : puissance moyenne
+/* 4.79.1 : une « source invisible » (mur LED qui ne sert que de source d'image aux barres et aux projecteurs pilotés en vidéo) n'est pas du matériel de la salle :
+   pas dessinée (3D, plan), pas cliquable dans les vues, ni poids ni puissance, absente de la liste de matériel, de la légende et des exports. Elle reste dans la liste des objets, d'où on la choisit et on la supprime. */
+const virt = o => !!(o && o.led && o.led.virtual);
+const weightOf = o => virt(o) ? 0 : (o.w ?? typeOf(o).w ?? 0);
+const powerOf = o => { if (virt(o)) return 0; const t = typeOf(o); return t.kind === 'ledwall' && LEDW ? Math.round(LEDW.info(o).wmax / 3) : t.p || 0; };          // mur LED : puissance moyenne
 const selObjs = () => UI.sel.map(byId).filter(Boolean);
 const dirOf = (pan, tilt, v = new THREE.Vector3()) => { const p = pan * D2R, t = tilt * D2R; return v.set(Math.sin(t) * Math.sin(p), -Math.cos(t), Math.sin(t) * Math.cos(p)).normalize(); };
 const posOf = (o, v = new THREE.Vector3()) => v.set(o.pos[0], o.pos[1] + (o.hang === 'perche' ? A.percheDeltaAt(o.pos[2]) : 0), o.pos[2]);
@@ -609,6 +612,7 @@ function build(o){
   return r;
 }
 function unbuild(id){
+  if (id && typeof id === 'object') id = id.id;          /* 4.79.1 : appelé avec l'objet au lieu de son identifiant, unbuild ne retirait rien et l'ancien rendu restait dans la salle, en double (la source invisible des barres LED restait visible, même supprimée) */
   const r = RT.get(id); if (!r) return; if (r.led) LEDW.dispose(id); occFree(r); fxFree(r); vpFree(r);
   scene.remove(r.root, r.boxh, ...r.extra);
   r.root.traverse(m => { if (m.isMesh) m.geometry.dispose(); });
@@ -1033,12 +1037,12 @@ function setGizmoMode(){
 }
 function pickObj(ev){
   const m = new THREE.Vector2((ev.clientX - VX()) / VW() * 2 - 1, -(ev.clientY / VH()) * 2 + 1); rc.setFromCamera(m, A.camera); rc.far = 500; rc.near = 0;
-  const list = []; for (const r of RT.values()) if (!r.o.hidden && !layHid(r.o) && !r.o.locked && !(window.LAYERS && LAYERS.locked(r.o))) r.root.traverse(o => { if (o.isMesh) list.push(o); });
+  const list = []; for (const r of RT.values()) if (!r.o.hidden && !layHid(r.o) && !r.o.locked && !virt(r.o) && !(window.LAYERS && LAYERS.locked(r.o))) r.root.traverse(o => { if (o.isMesh) list.push(o); });
   const h = rc.intersectObjects(list, false).filter(x => !A.isClipped(x.point)); pickObj.d = h.length ? h[0].distance : Infinity; return h.length ? h[0].object.userData.oid : null;
 }
 function pickScene(ev, withObjs){
   const m = new THREE.Vector2((ev.clientX - VX()) / VW() * 2 - 1, -(ev.clientY / VH()) * 2 + 1); rc.setFromCamera(m, A.camera); rc.far = 500; rc.near = 0;
-  const list = A.pickMeshes.filter(o => o.visible); if (withObjs) for (const r of RT.values()) if (r.t.cat === 'str') r.head.traverse(o => { if (o.isMesh) list.push(o); });
+  const list = A.pickMeshes.filter(o => o.visible); if (withObjs) for (const r of RT.values()) if (r.t.cat === 'str' && !virt(r.o)) r.head.traverse(o => { if (o.isMesh) list.push(o); });
   return rc.intersectObjects(list, false).find(x => !A.isClipped(x.point)) || null;
 }
 function nextNum(cat){ const pre = { lum: 0, vid: 500, son: 600, str: 900 }[cat]; let n = pre + 1; const used = new Set(S.objs.map(o => o.n)); while (used.has(n)) n++; return n; }
@@ -1452,14 +1456,14 @@ const slug = n => (n || 'projet').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const csv = rows => rows.map(r => r.map(c => /[;"\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(';')).join('\n');
 function patchRows(){ const rows = [['N°', 'Nom', 'Type', 'Groupe', 'Univers', 'Adresse', 'Mode', 'Canaux', 'X (m)', 'Y (m)', 'Z (m)', 'Accroche']];
   for (const o of [...S.objs].sort((a, b) => a.n - b.n)){ const t = typeOf(o); if (t.cat !== 'lum') continue; rows.push([o.n, o.name, t.name, o.grp || '', o.uni, o.addr || '', t.modes[o.mode || 0]?.[0] || '', modeCh(o), ...o.pos.map(v => fmt(v)), o.hang ? (o.hang === 'perche' ? 'Perche' : o.hang === 'pont' ? 'Pont ' + (window.PONTS ? PONTS.nameOf(o.sid) : '') : 'Fixe') : 'Sol']); } return rows; }
-function gearRows(){ const m = {}; for (const o of S.objs){ const t = typeOf(o); const g = m[t.id] = m[t.id] || { t, n: 0, w: 0, p: 0 }; g.n++; g.w += weightOf(o); g.p += powerOf(o); }
+function gearRows(){ const m = {}; for (const o of S.objs){ if (virt(o)) continue; const t = typeOf(o); const g = m[t.id] = m[t.id] || { t, n: 0, w: 0, p: 0 }; g.n++; g.w += weightOf(o); g.p += powerOf(o); }
   const rows = [['Catégorie', 'Matériel', 'Quantité', 'Poids unitaire (kg)', 'Poids total (kg)', 'Puissance unitaire (W)', 'Puissance totale (W)']];
   for (const { t, n, w, p } of Object.values(m).sort((a, b) => a.t.cat.localeCompare(b.t.cat))) rows.push([CATS[t.cat], (t.brand ? t.brand + ' ' : '') + t.name, n, fmt(w / n, 1), fmt(w, 1), Math.round(p / n), Math.round(p)]); return rows; }
 async function exportMvr(){
   let Z; try { Z = await zipLib(); } catch (_){ return toast('Impossible de charger le module de compression.', true); }
   const files = {}, enc = new TextEncoder(), g = () => { const h = () => Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'); return `${h()}${h()}-${h()}-4${h().slice(1)}-a${h().slice(1)}-${h()}${h()}${h()}`.toUpperCase(); };
   const layers = {};
-  for (const o of S.objs){ const t = typeOf(o), r = RT.get(o.id); if (t.cat === 'str' && t.kind === 'person') continue;
+  for (const o of S.objs){ const t = typeOf(o), r = RT.get(o.id); if ((t.cat === 'str' && t.kind === 'person') || virt(o)) continue;
     const p = posOf(o), d = o.pan !== undefined ? dirOf(o.pan, o.tilt, new THREE.Vector3()) : new THREE.Vector3(0, -1, 0);
     const w = new THREE.Vector3(...a2m(d)).negate(), ref = Math.abs(w.z) > .95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), u = new THREE.Vector3().crossVectors(ref, w).normalize(), v = new THREE.Vector3().crossVectors(w, u);
     const P = a2m(p).map(q => q * 1000), f = q => (Math.round(q * 1e6) / 1e6).toString(), mtx = `{${f(u.x)},${f(u.y)},${f(u.z)}}{${f(v.x)},${f(v.y)},${f(v.z)}}{${f(w.x)},${f(w.y)},${f(w.z)}}{${f(P[0])},${f(P[1])},${f(P[2])}}`;
@@ -1628,7 +1632,7 @@ function propHtml(){
   const sel = selObjs(); if (!sel.length) return `<div class="info">Rien de sélectionné. Clique un objet dans la vue ou dans la liste. Maj + clic pour en sélectionner plusieurs.</div>` + (window.OBJLIST ? OBJLIST.mini() : objHtml());
   const o = sel[sel.length - 1], t = typeOf(o), same = sel.filter(x => typeOf(x).cat === t.cat), multi = sel.length > 1;
   let h = `<div class="btns"><button class="b" data-a="dup">Dupliquer</button><button class="b" data-a="array">Répéter en ligne…</button>${o.pan !== undefined ? `<button class="b ${UI.aiming ? 'on' : ''}" data-a="aim">Viser un point (V)</button>` : ''}<button class="b red" data-a="del">Supprimer</button></div>`;
-  h += `<div class="info"><b>${multi ? sel.length + ' objets · ' : ''}${esc((t.brand ? t.brand + ' ' : '') + t.name)}</b><br>${t.w ? fmt(t.w, 1) + ' kg' : ''}${t.p ? ' · ' + t.p + ' W' : ''}${t.cat === 'lum' ? ' · ' + t.lumens.toLocaleString('fr') + ' lm' : ''}<span id="photo"></span></div>`;
+  h += `<div class="info"><b>${multi ? sel.length + ' objets · ' : ''}${esc((t.brand ? t.brand + ' ' : '') + t.name)}</b><br>${t.w && !sel.every(virt) ? fmt(t.w, 1) + ' kg' : ''}${t.p ? ' · ' + t.p + ' W' : ''}${t.cat === 'lum' ? ' · ' + t.lumens.toLocaleString('fr') + ' lm' : ''}<span id="photo"></span></div>`;
   h += `<div class="pf">${multi ? '' : `<label>Nom</label><input type="text" data-k="name" value="${esc(o.name)}"><label>Numéro</label><input type="number" data-k="n" value="${o.n}">`}
     <label>Position</label><div class="tri">${[0, 1, 2].map(i => `<input type="number" step="0.05" data-pos="${i}" value="${o.pos[i]}" title="${['X : jardin − / cour +', 'Y : hauteur', 'Z : distance au nez de scène'][i]}">`).join('')}</div>
     <label>Poids (kg)</label><input type="number" class="inp" data-k="w" min="0" step="0.1" value="${weightOf(o)}" title="Poids utilisé par le plan de charge. Valeur du modèle : ${fmt(t.w || 0, 1)} kg">
@@ -1667,7 +1671,7 @@ function propHtml(){
     <label>Pan</label>${rng('pan', -180, 180, .5, o.pan, '°')}<label>Tilt</label>${rng('tilt', 0, 180, .5, o.tilt, '°')}`;
   } else {
     h += `<label>Rotation</label>${rng('yaw', -180, 180, 1, o.yaw || 0, '°')}`;
-    if (t.kind === 'ledwall'){ const I = LEDW.info(o); h += `</div><div class="info">${fmt(I.w, 2)} × ${fmt(I.h, 2)} m · ${I.px} × ${I.py} px · ${I.kg} kg</div><div class="btns"><button class="b on" data-a="ledcfg">Configurer le mur LED…</button></div><div class="pf">`; }
+    if (t.kind === 'ledwall'){ const I = LEDW.info(o); h += `</div><div class="info">${fmt(I.w, 2)} × ${fmt(I.h, 2)} m · ${I.px} × ${I.py} px${virt(o) ? '<br><b>Source d\'image invisible</b> : elle n\'est ni dessinée dans la salle ou sur le plan, ni comptée dans le matériel. Elle se choisit ici, dans la liste des objets.' : ' · ' + I.kg + ' kg'}</div><div class="btns"><button class="b on" data-a="ledcfg">Configurer le mur LED…</button></div><div class="pf">`; }
     if (t.kind === 'drape') h += `<label>Largeur</label>${rng('size0', .5, 30, .05, (o.size || t.size)[0], ' m')}<label>Hauteur</label>${rng('size1', .3, 20, .05, (o.size || t.size)[1], ' m')}`;
     if (t.kind === 'mesh3d'){ const k = o.sc || 1, sz = t.size || [0, 0, 0]; h += `<label title="Agrandit ou réduit le modèle importé. 1 = la taille choisie à l'import.">Échelle</label><input type="number" class="inp" data-k="sc" min="0.01" step="0.05" value="${+(+k).toFixed(3)}"><label>Taille</label><div><b>${fmt(sz[0] * k, 2)} × ${fmt(sz[1] * k, 2)} × ${fmt(sz[2] * k, 2)} m</b> <small style="color:var(--text-muted,#a3abb8)">larg. × prof. × haut. · ${(t.model?.tri || 0).toLocaleString('fr')} triangles · ${esc(t.model?.src?.file || '')}</small></div>`; }
     if (t.kind === 'screen') h += `<label>Largeur</label>${rng('size0', 1, 14, .05, (o.size || t.size)[0], ' m')}<label>Hauteur</label>${rng('size1', .5, 8, .025, (o.size || t.size)[1], ' m')}`;
@@ -1791,7 +1795,7 @@ function onClick(e){
       const d = [n('dw'), n('dh'), n('dd')], c = { id: refKey(brand, model), brand, model, fam: g('fam'), w: n('w'), p: g('p') === '' ? null : n('p'), dim: d.every(v => v > 0) ? d : null, src: /^https?:\/\//.test(g('src')) ? g('src') : '', srcKind: g('src') ? 'saisie' : '', spec: g('note') ? { Remarque: g('note') } : {} };
       const ch = Math.round(n('ch') || 0); if (ch > 0) c.over = { modes: [[ch + ' canaux', ch]] }; const t = refType(c, true); if (!t) return toast('Famille inconnue.', true);
       const i = edit ? LIB.findIndex(x => x.id === edit) : -1; if (i >= 0){ if (t.id !== edit) for (const o of S.objs) if (o.type === edit) o.type = t.id; LIB[i] = t; const j = S.lib.findIndex(x => x.id === edit); if (j >= 0) S.lib[j] = t; } else LIB.push(t);
-      saveUserCat(); $('#modal').style.display = 'none'; UI.libEdit = null; UI.libQ = ''; UI.libCat = 'cata'; UI.libBrand = t.brand; UI.placing = t.id; for (const o of S.objs) if (o.type === t.id){ const r = RT.get(o.id); if (r){ unbuild(o); build(o); } } toast(`${brand} ${model} ajouté à ta bibliothèque.`); render(); },
+      saveUserCat(); $('#modal').style.display = 'none'; UI.libEdit = null; UI.libQ = ''; UI.libCat = 'cata'; UI.libBrand = t.brand; UI.placing = t.id; for (const o of S.objs) if (o.type === t.id){ const r = RT.get(o.id); if (r){ unbuild(o.id); build(o); } } toast(`${brand} ${model} ajouté à ta bibliothèque.`); render(); },
     pick(){ UI.placing = UI.placing === id ? null : id; UI.aiming = false; if (UI.placing && A.mode === 'walk') toast('Passe en vue Orbite ou Plan pour poser du matériel.', true); render(); },
     sel(){ select(e.shiftKey || e.ctrlKey ? [...UI.sel, id] : [id]); const dbl = e.detail >= 2 && lastSel.id === id && e.timeStamp - lastSel.t < 700; lastSel = { id, t: e.timeStamp }; if (dbl && !e.shiftKey && !e.ctrlKey && byId(id)){ UI.tab = 'prop'; A.toggleConsole(true); render(); requestAnimationFrame(() => { const pn = document.querySelector('#console .body, #console'); if (pn) pn.scrollTop = 0; }); } }, selgrp(){ UI.tab = 'prop'; select(S.objs.filter(o => o.grp === id).map(o => o.id)); },
     scene(){ modal(`<h1>Scène en praticables</h1><div class="sub">Une scène rectangulaire en modules de 2 × 1 m, centrée sur l'axe. Les dimensions sont arrondies au module.</div><div class="pf"><label>Largeur (m)</label><input type="number" id="scW" value="8" min="2" max="40" step="2"><label>Profondeur (m)</label><input type="number" id="scD" value="6" min="1" max="30" step="1"><label>Hauteur</label><select id="scH">${[.2, .4, .6, .8, 1, 1.2, 1.4, 1.6].map(v => `<option value="${v}" ${v === .8 ? 'selected' : ''}>${Math.round(v * 100)} cm</option>`).join('')}</select><label>Bord avant, depuis le nez de scène (m, vers le lointain)</label><input type="number" id="scZ" value="0" step="0.5">${dressForm(['avant', 'jardin', 'cour'], [], '')}</div><div class="btns"><button class="b on" data-a="sceneok">Créer</button><button class="b" data-a="close">Annuler</button></div>`); },
@@ -2071,5 +2075,5 @@ export function init(APP){
   import('./render.js').then(m => m.initRender(A, window.STAGE)).catch(e => console.error(e));
   setTimeout(() => import('./wins.js').then(m => m.initWins(A, window.STAGE)).catch(e => console.error(e)), 600);
   setTimeout(() => import('./dock.js').then(m => m.initDock(A, window.STAGE)).catch(e => console.error(e)), 900);
-  window.STAGE = { get LEDX(){ return LEDW; }, GOBOS, CWHEEL, PRISMS, LNUM, fxCaps, fxLists, parseGdtf, zipLib, gdtfAttach, gdtfDetach, LIB, pickAt: e => pickScene(e, false), dropAt: (e, id) => { const h = pickScene(e, false); if (!h) return false; place(id, h); render(); return true; }, libHtml, addType, quadMap, triDraw, hitAlong, vpOptics, vpLens, vpThrow, vpShift, shiftFit, shiftZone, MEDIA, MATS, matFor, boxUV, matTile, matCol: id => MATBY.get(id)?.col, parseD4, LKEYS, HIL, FLS, FXHOOK, sceneShow, dirOf, setDl: x => { dl = x; }, get gizmoR(){ return gizmoR; }, fmt, LED: LEDW, FXS, defaults, recCue, tick: update, weightOf, LIBALL: () => LIB, removeSel, duplicate, cloudSave, cloudLoad, diskOpen, projFile, liveHint, busy, warm, goLive, warmInfo: () => warmLast, runAct, undoTo, hist: () => ({ undo: undoStack, redo: redoStack }), byId, build, unbuild, nextNum, freeAddr, modeCh, modal, esc, gizmo, uid, posOf, setGizmo: m => { UI.gizmo = m; setGizmoMode(); }, hasCloud: () => !!db, histChanged, typeOf, pushUndo, touch, refreshProps, addrStr, saveFile, toast, selObjs, undo, redo, conflicts, S, UI, RT, select, setLive, goCue, place, placeSeries, seriePts, percheNear, hitAt, blkType, blkCells, blkSnap, placeBlock, blkTip, stageEdges, dressStage, importFiles, loadShow, demoShow, blankShow, serialize, exportMvr, parseGdtf, splMap, render, magnet, magState, magSay, supportNear };
+  window.STAGE = { get LEDX(){ return LEDW; }, GOBOS, CWHEEL, PRISMS, LNUM, fxCaps, fxLists, parseGdtf, zipLib, gdtfAttach, gdtfDetach, LIB, pickAt: e => pickScene(e, false), dropAt: (e, id) => { const h = pickScene(e, false); if (!h) return false; place(id, h); render(); return true; }, libHtml, addType, quadMap, triDraw, hitAlong, vpOptics, vpLens, vpThrow, vpShift, shiftFit, shiftZone, MEDIA, MATS, matFor, boxUV, matTile, matCol: id => MATBY.get(id)?.col, parseD4, LKEYS, HIL, FLS, FXHOOK, sceneShow, dirOf, setDl: x => { dl = x; }, get gizmoR(){ return gizmoR; }, fmt, LED: LEDW, FXS, defaults, recCue, tick: update, weightOf, virt, LIBALL: () => LIB, removeSel, duplicate, cloudSave, cloudLoad, diskOpen, projFile, liveHint, busy, warm, goLive, warmInfo: () => warmLast, runAct, undoTo, hist: () => ({ undo: undoStack, redo: redoStack }), byId, build, unbuild, nextNum, freeAddr, modeCh, modal, esc, gizmo, uid, posOf, setGizmo: m => { UI.gizmo = m; setGizmoMode(); }, hasCloud: () => !!db, histChanged, typeOf, pushUndo, touch, refreshProps, addrStr, saveFile, toast, selObjs, undo, redo, conflicts, S, UI, RT, select, setLive, goCue, place, placeSeries, seriePts, percheNear, hitAt, blkType, blkCells, blkSnap, placeBlock, blkTip, stageEdges, dressStage, importFiles, loadShow, demoShow, blankShow, serialize, exportMvr, parseGdtf, splMap, render, magnet, magState, magSay, supportNear };
 }

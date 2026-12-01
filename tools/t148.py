@@ -25,11 +25,11 @@ with sync_playwright() as p:
     a0=ev(AB)
     # flèche rouge : +80 px vers la droite, avec un écart vertical qui ne doit pas compter
     drag(g['x']+40,g['y'],g['x']+120,g['y']+35); pg.screenshot(path=OUT+'/t148-b-rouge.png'); inf=ev("PONTS.PG.info"); pg.mouse.up(); pg.wait_for_timeout(700); a1=ev(AB)
-    dx=round(80/g['s']/.05)*.05*1000; ok(all(a1[k][0]-a0[k][0]==dx and a1[k][2]-a0[k][2]==dx and a1[k][1]==a0[k][1] and a1[k][3]==a0[k][3] for k in a0) and 'Jardin–cour' in inf,'flèche rouge tirée de 80 px : toute la structure glisse en jardin–cour seulement, la cote s\'affiche pendant le geste',[dx,inf,a1['face']])
+    dx=round(round(80/g['s']/.05)*.05*1000); ok(all(abs(a1[k][0]-a0[k][0]-dx)<1e-6 and abs(a1[k][2]-a0[k][2]-dx)<1e-6 and a1[k][1]==a0[k][1] and a1[k][3]==a0[k][3] for k in a0) and 'Jardin–cour' in inf,'flèche rouge tirée de 80 px : toute la structure glisse en jardin–cour seulement, la cote s\'affiche pendant le geste',[dx,inf,a1['face']])
     g=ev(G)
     # flèche bleue : 60 px vers le haut (lointain)
-    drag(g['x'],g['y']-40,g['x']+30,g['y']-100); pg.mouse.up(); pg.wait_for_timeout(700); a2=ev(AB); dy=round(60/g['s']/.05)*.05*1000
-    ok(all(a2[k][1]-a1[k][1]==dy and a2[k][3]-a1[k][3]==dy and a2[k][0]==a1[k][0] for k in a0),'flèche bleue tirée de 60 px vers le haut : la structure part vers le lointain seulement',[dy,a2['face']])
+    drag(g['x'],g['y']-40,g['x']+30,g['y']-100); pg.mouse.up(); pg.wait_for_timeout(700); a2=ev(AB); dy=round(round(60/g['s']/.05)*.05*1000)
+    ok(all(abs(a2[k][1]-a1[k][1]-dy)<1e-6 and abs(a2[k][3]-a1[k][3]-dy)<1e-6 and a2[k][0]==a1[k][0] for k in a0),'flèche bleue tirée de 60 px vers le haut : la structure part vers le lointain seulement',[dy,a2['face']])
     g=ev(G)
     # anneau : saisi à droite du centre, amené au-dessus = un quart de tour
     R=92; pg.mouse.move(g['x']+R,g['y']); pg.mouse.down()
