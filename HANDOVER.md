@@ -1417,3 +1417,10 @@ Réponses de Benjamin : cadre 3D sur les ponts et les formes aussi ; « comme da
 ## 147. 4.75.5 — icônes en double dans la barre de gauche (1.12.2026, 10 h 10)
 
 Benjamin (capture) : « les 2 icônes se ressemblent trop » — Enceinte et Line array avaient le MÊME dessin. Vérifié par script dans les sept onglets : trois paires identiques. Corrigé dans `dock.js` : `larr` (quatre boîtes en banane), `kload` (perche avec trois charges), `kledcfg` (dalles et roue de réglage). Plus aucun doublon. Pas vérifié : les icônes proches sans être identiques (aligner / répartir, miroirs) — à son œil.
+
+## 148. 4.75.6 — onglet LED : souris de caméra comme partout ; appui long sur un outil à options (1.12.2026, 10 h 20)
+
+- Benjamin : « l'onglet LED, il faut que la souris caméra agisse pareil que les autres onglets, sinon ça perturbe ». **Retour en arrière sur le point 145** : glisser dans le vide fait de nouveau tourner la vue ; plus de changement de `mouseButtons` (la fonction `mouse()` reste dans `gcled.js`, plus appelée). Le cadre de sélection : outil « Cadre » ou Maj + glisser. Leçon : ne pas donner à un onglet des gestes de caméra différents des autres.
+- **Appui long** (450 ms) sur un outil qui a des options : même menu que le clic droit (`omOpen`), le clic du relâcher est ignoré. Pensé pour le doigt et le stylet.
+- Idée de Benjamin à creuser : **le module LED en plugin** qu'on ajoute au besoin, donc la question d'un système de plugins. Rien de fait : réponse et options dans la conversation, à trancher par lui.
+- Essais : t180 (58 points), t179, t177.
