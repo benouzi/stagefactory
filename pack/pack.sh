@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 /home/claude/local/build.sh >/dev/null
-SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.78.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
+SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.79.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
 # ---------------- récepteur NDI : koffi (appel de la bibliothèque NDI installée sur l'ordinateur) et son binaire par plateforme. pack/* n'est pas dans git : on les reprend de npm s'ils manquent.
 # (les quatre paquets en UNE commande : installés en deux fois, la seconde retirait koffi)
 KS=$P/koffi-src; KV=3.3.8
@@ -24,7 +24,14 @@ find $P/win/coque/locales -name "*.pak" ! -name "fr.pak" ! -name "en-US.pak" -de
 mkdir -p $P/win/coque/resources/app; cp $SRC/coque/main.js $SRC/coque/preload.js $SRC/coque/package.json $P/win/coque/resources/app/
 NODE_PATH=$EL/node_modules node /home/claude/tools/exe-icon.js $P/win/coque/StageFactory.exe $P/icon.ico $VER
 cat > $P/win/LISEZMOI.txt <<'TXT'
-STAGEFACTORY (ex-Onex Previz) - PREVISUALISATION 3D (Windows)
+STAGEFACTORY - ALPHA 1 (Windows)
+
+Version d'essai sur invitation. Merci de ne pas la redistribuer. Les calculs de charge, de puissance
+et de niveau sonore sont indicatifs.
+
+POUR COMMENCER : menu Aide > Parcours d'essai. Huit petites missions, 45 minutes : c'est la prise en main.
+UN PROBLEME ? menu Aide > Signaler un problème. Le logiciel prépare un fichier, que tu envoies toi-même
+à la personne qui t'a invité. Rien ne part tout seul.
 
 Lancer « StageFactory » depuis le Bureau ou le menu Démarrer.
 L'application s'ouvre dans sa propre fenêtre : ni Chrome ni Edge ne sont nécessaires.
@@ -200,7 +207,14 @@ SH
   sed -i "s/@VER@/$VER/; s/@EV@/$EV/" "$A/Contents/MacOS/onex"
   chmod +x "$A/Contents/MacOS/onex"
   cat > "$P/mac/$1/LISEZMOI.txt" <<'TXT'
-ONEX — PRÉVISUALISATION 3D (Mac)
+STAGEFACTORY — ALPHA 1 (Mac)
+
+Version d'essai sur invitation. Merci de ne pas la redistribuer. Les calculs de charge, de puissance
+et de niveau sonore sont indicatifs.
+
+POUR COMMENCER : menu Aide > Parcours d'essai. Huit petites missions, 45 minutes : c'est la prise en main.
+UN PROBLÈME ? menu Aide > Signaler un problème. Le logiciel prépare un fichier, que tu envoies toi-même
+à la personne qui t'a invité. Rien ne part tout seul.
 
 1. Glisser « StageFactory » dans le dossier Applications.
 2. Premier lancement : clic droit sur l'application > Ouvrir, puis confirmer.

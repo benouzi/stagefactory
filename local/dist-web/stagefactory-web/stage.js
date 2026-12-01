@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLed } from './led.js';
 import { initPlugins } from './plugins.js';
 import { initFiles } from './files.js';
+import { initRetours } from './retours.js';
+import { initDepart } from './depart.js';
 import { DECOR_LIST } from './decor-list.js';
 import { LA_LIB, LA_FREE } from './la-data.js';
 import { CATALOG, FAMILIES } from './catalog.js';
@@ -1472,7 +1474,7 @@ async function exportMvr(){
 
 // ============================================================ interface
 let toastT = 0;
-function toast(msg, warn){ const el = $('#toast'); el.textContent = msg; el.className = warn ? 'warn' : ''; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', warn ? 7000 : 3500); }
+function toast(msg, warn){ try { window.SFLOG && SFLOG.crumb((warn ? 'avis ! ' : 'avis : ') + msg); } catch (_){ } const el = $('#toast'); el.textContent = msg; el.className = warn ? 'warn' : ''; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', warn ? 7000 : 3500); }
 // ---- « Nouveau modèle » : une référence à soi, avec ses vraies valeurs ; un champ vide reste « inconnu »
 const saveUserCat = () => A.store.set('userCat', LIB.filter(t => t.userCat).map(t => t.def));
 function libForm(t){ const d = t ? t.def : {}, v = x => x == null ? '' : esc(String(x).replace('.', ',')); UI.libEdit = t ? t.id : null;
@@ -2000,6 +2002,7 @@ export function init(APP){
   LEDW = createLed(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));
   initFiles(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));
   initPlugins(A, new Proxy({}, { get: (_, k) => k === 'esc' ? esc : window.STAGE[k] }));          /* 4.76 : les modules (dossier plugins/) se chargent quand la barre de gauche et l'assistant sont prêts */
+  initRetours(A, new Proxy({}, { get: (_, k) => window.STAGE[k] })); initDepart(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));          /* 4.79 (Alpha 1) : signaler un problème, parcours d'essai, carte de départ, nouvelle version */
   gizmo = new TransformControls(A.camera, A.canvas); gizmo.setSize(.8); gizmo.setTranslationSnap(.05); gizmo.setRotationSnap(5 * D2R);
   gizmoHelper = gizmo.getHelper ? gizmo.getHelper() : gizmo; gizmoHelper.userData.noAO = true; scene.add(gizmoHelper);
   let start = null;

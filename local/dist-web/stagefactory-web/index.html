@@ -8,6 +8,7 @@
 <meta name="robots" content="noindex">
 
 <link rel="icon" type="image/png" href="icon.png">
+<script src="journal.js"></script><!-- journal des erreurs et des gestes, contrôle de la 3D et du démarrage : avant tout le reste (voir journal.js) -->
 <script src="disque.js"></script><!-- version installée : relit réglages et projet depuis le dossier de données AVANT les modules (voir disque.js) -->
 
 
@@ -313,7 +314,7 @@
   #side h1,#modal h1,#audPanel .ah b,#aiPanel .ah b,#planWin .ph b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--ink)}
   body.blank0 #hud{display:none}
 </style>
-<script>window.SF_WEB = {"url": "", "contact": "contacte Benjamin Ducrot"};</script>
+<script>window.SF_WEB = {"url": "https://exemple.test/alpha", "contact": "contacte Benjamin Ducrot"};</script>
 <script type="module" src="web.js"></script>
 </head>
 <body>
@@ -405,7 +406,7 @@
 <div id="hud" class="mono"></div>
 <div id="lockmsg"><div>Clique dans la vue pour marcher · <kbd>Échap</kbd> pour sortir</div></div>
 
-<script>window.ONEX_LIBS = { fflate: "./lib/fflate/browser.js", pdf: "./lib/pdfjs/", dwg: "./lib/libredwg/" };</script>
+<script>window.ONEX_LIBS = { fflate: "./lib/fflate/browser.js", pdf: "./lib/pdfjs/" };</script>
 <script type="importmap">
 { "imports": {
   "three": "./lib/three/build/three.module.js",

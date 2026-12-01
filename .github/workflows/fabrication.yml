@@ -1,0 +1,61 @@
+# Fabrication automatique de StageFactory (4.79.0).
+# - À la main (onglet Actions → « Essais et fabrication » → Run workflow) : fabrique le logiciel et lance toute la suite d'essais, répartie sur six machines.
+# - Sur une étiquette de version (v4.79.0, alpha-1…) : en plus, fabrique les installeurs Windows et Mac, la version web et le module DWG,
+#   et les range dans une « Release » du dépôt, d'où on les télécharge.
+# Jamais lancé à chaque envoi de code : les minutes de calcul d'un dépôt privé sont comptées.
+name: Essais et fabrication
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*', 'alpha-*']
+permissions:
+  contents: write
+jobs:
+  essais:
+    name: Essais (${{ matrix.part }}/6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Disposition et dépendances
+        run: bash local/ci.sh layout && bash local/ci.sh deps
+      - name: Fabrication (logiciel, module DWG, version web)
+        run: bash local/build.sh && bash local/build-modules.sh && SF_ALPHA_URL=https://exemple.test/alpha bash local/build-web.sh
+      - name: Essais
+        run: python3 tools/suite.py --part ${{ matrix.part }}/6 --log /tmp/sf-suite
+      - name: Journaux des essais
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'essais-${{ matrix.part }}', path: /tmp/sf-suite, retention-days: 14 }
+  installeurs:
+    name: Installeurs et version web
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: essais
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Disposition et dépendances
+        run: bash local/ci.sh layout && bash local/ci.sh deps && bash local/ci.sh deps-pack
+      - name: Fabrication
+        run: |
+          bash local/build.sh && bash local/build-modules.sh
+          bash pack/pack.sh
+          bash local/build-web.sh
+      - name: Publication
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --title "StageFactory ${GITHUB_REF_NAME}" --notes "Installeurs Windows et Mac, version web, module DWG. Version d'essai sur invitation." \
+            pack/out/* local/dist-web/stagefactory-web.zip local/dist-modules/module-*.zip

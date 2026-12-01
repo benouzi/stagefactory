@@ -1,5 +1,5 @@
 // Plans de CAO (DXF, DWG) : des entités du dessin à un plan vectoriel à l'échelle. Repris de ScenoFactory (cad.ts, cad.mjs).
-// Deux lecteurs alimentent le même format simple : dxf-parser pour le DXF, LibreDWG (WebAssembly) pour le DWG.
+// Deux lecteurs alimentent le même format simple : dxf-parser pour le DXF (dans le logiciel) et, pour le DWG, le module à part « Lecteur DWG (LibreDWG) ».
 // Les courbes sont découpées en segments ; les blocs sont déroulés à leur place.
 async function readDxf(text) {
   const { default: DxfParser } = await import((window.ONEX_LIBS && window.ONEX_LIBS.dxf) || "./vendor/dxf-parser.js");
@@ -206,39 +206,16 @@ function drawingToVector(d) {
 }
 
 
-// ---------- Lecteur DWG (LibreDWG compilé en WebAssembly, chargé à la première utilisation) ----------
-let dwgEngine = null;
-const PT = (p) => [p?.x ?? 0, p?.y ?? 0];
-function dwgSimple(e) {
-  const layer = e.layer || "0";
-  switch (e.type) {
-    case "LINE": return { t: "line", layer, a: PT(e.startPoint), b: PT(e.endPoint) };
-    case "LWPOLYLINE": case "POLYLINE2D": case "POLYLINE3D": case "POLYLINE": return { t: "poly", layer, pts: (e.vertices || []).map((v) => [v.x, v.y, v.bulge || 0]), closed: !!((e.flag ?? 0) & 1) };
-    case "CIRCLE": return { t: "circle", layer, c: PT(e.center), r: e.radius };
-    case "ARC": return { t: "arc", layer, c: PT(e.center), r: e.radius, a0: e.startAngle, a1: e.endAngle };
-    case "ELLIPSE": return { t: "ellipse", layer, c: PT(e.center), major: PT(e.majorAxisEndPoint), ratio: e.axisRatio, a0: e.startAngle, a1: e.endAngle };
-    case "SPLINE": return { t: "spline", layer, fit: (e.fitPoints || []).map(PT), control: (e.controlPoints || []).map(PT), knots: e.knots || [], degree: e.degree || 3, closed: !!((e.flag ?? 0) & 1) };
-    case "TEXT": case "ATTRIB": return e.text ? { t: "text", layer, at: PT(e.startPoint), h: e.textHeight || 0, rot: e.rotation || 0, s: String(e.text) } : null;
-    case "MTEXT": return e.text ? { t: "text", layer, at: PT(e.insertionPoint), h: e.textHeight || 0, rot: e.rotation || 0, s: String(e.text), m: true } : null;
-    case "INSERT": return { t: "insert", layer, name: e.name, at: PT(e.insertionPoint), sx: e.xScale ?? 1, sy: e.yScale ?? 1, rot: e.rotation || 0 };
-    case "DIMENSION": return e.name ? { t: "insert", layer, name: e.name, at: [0, 0], sx: 1, sy: 1, rot: 0 } : null;
-    case "SOLID": case "3DFACE": case "TRACE": return { t: "poly", layer, pts: [e.corner1, e.corner2, e.corner4 ?? e.corner3, e.corner3].filter(Boolean).map((p) => [p.x, p.y, 0]), closed: true };
-    default: return null;
-  }
-}
+// ---------- Plans DWG : lus par un module à part (4.79) ----------
+// Le lecteur DWG repose sur LibreDWG, une bibliothèque sous licence GPL : il ne fait donc pas partie du logiciel. Le module « Lecteur DWG (LibreDWG) »,
+// fourni à côté sous sa propre licence, se dépose dans le dossier des modules ; il pose window.SF_DWG.read(bytes, kind), qui rend le même format simple que readDxf.
+// S'il est installé, on le charge à la première demande. Sinon : un message qui dit quoi faire (le module, ou un export DXF).
 async function readDwg(bytes, kind = "dwg") {
-  if (!dwgEngine) dwgEngine = (async () => {
-    const base = (window.ONEX_LIBS && window.ONEX_LIBS.dwg) || "https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.8.8/";
-    const m = await import(base + "dist/libredwg-web.js"); return { m, L: await m.LibreDwg.create(base + "wasm") };
-  })().catch((e) => { dwgEngine = null; throw new Error("Le lecteur DWG n'a pas pu être chargé (" + (e?.message || "réseau") + "). Exporte le plan en DXF depuis ton logiciel de dessin, ou réessaie en ligne."); });
-  const { m, L } = await dwgEngine, buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const dwg = L.dwg_read_data(buf, kind === "dxf" ? m.Dwg_File_Type.DXF : m.Dwg_File_Type.DWG);
-  if (!dwg) throw new Error("Ce fichier n'a pas pu être lu comme un dessin " + (kind === "dxf" ? "DXF" : "DWG") + ".");
-  let db; try { db = L.convert(dwg); } finally { try { L.dwg_free(dwg); } catch { /* déjà libéré */ } }
-  const records = db.tables?.BLOCK_RECORD?.entries ?? [], blocks = {}, skipped = {};
-  const conv = (list) => list.map((e) => { const s = dwgSimple(e); if (!s) skipped[e.type] = (skipped[e.type] || 0) + 1; return s; }).filter(Boolean);
-  let model = null;
-  for (const b of records) { const ents = conv(b.entities || []); if (/^\*model_space$/i.test(b.name)) model = ents; else if (!/^\*paper_space/i.test(b.name)) blocks[b.name] = { base: PT(b.basePoint), ents }; }
-  return { units: db.header?.INSUNITS ?? 0, entities: model ?? conv(db.entities || []), blocks, layers: (db.tables?.LAYER?.entries ?? []).map((l) => ({ name: l.name, off: !!(l.off || l.frozen) })), skipped };
+  const P = window.PLUGINS, ID = "dwg-libredwg";
+  if (!(window.SF_DWG && window.SF_DWG.read) && P) { try { if (!P.L.has(ID)) await P.discover(); if (P.L.has(ID)) await P.load(ID); } catch { /* le message ci-dessous dit quoi faire */ } }
+  if (!(window.SF_DWG && window.SF_DWG.read)) throw new Error(window.SF_WEB
+    ? "La version web ne lit pas les plans DWG. Exporte le plan en DXF depuis ton logiciel de dessin, ou utilise la version installée avec le module DWG."
+    : "Les plans DWG sont lus par un module à part, « Lecteur DWG (LibreDWG) », qui n'est pas installé sur ce poste. Dépose son dossier dans le dossier des modules (Outils → Modules…), ou exporte le plan en DXF depuis ton logiciel de dessin.");
+  return window.SF_DWG.read(bytes, kind);
 }
 export { readDxf, readDwg, drawingToVector };
