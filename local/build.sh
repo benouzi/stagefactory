@@ -1,14 +1,14 @@
 #!/bin/bash
 # Assemble la version locale (PC / Mac) à partir des fichiers de l'application.
 set -e
-D=/home/claude/local/dist/StageFactory; NM=/home/claude/npmx/node_modules; rm -rf /home/claude/local/dist; mkdir -p $D/app/lib/three/build $D/app/lib/three/examples/jsm $D/app/lib/three-mesh-bvh $D/app/lib/fflate $D/app/lib/pdfjs $D/app/lib/libredwg/dist $D/app/lib/libredwg/wasm $D/app/vendor
-cp /home/claude/app/{index.html,disque.js,stage.js,app.js,plan.js,rig.js,dmx.js,audio.js,ai.js,desk.js,prog.js,cine.js,lib.js,led.js,ledcfg.js,plugins.js,files.js,venue.js,cad.js,wins.js,view.js,parc.js,dock.js,ponts.js,scenes.js,video.js,import3d.js,layers.js,objlist.js,libwin.js,panels.js,drawer.js,decor.js,catalog.js,draw.js,render.js,truss-data.js,thumbs.js,gdtf3d.js,catalog-data.js,decor-list.js,publish.js,linearray.js,la-data.js,sceno-core.js,sceno-props.js,scene-data.json} $D/app/
+D=/home/claude/local/dist/StageFactory; NM=/home/claude/npmx/node_modules; rm -rf /home/claude/local/dist; mkdir -p $D/app/lib/three/build $D/app/lib/three/examples/jsm $D/app/lib/three-mesh-bvh $D/app/lib/fflate $D/app/lib/pdfjs $D/app/vendor
+cp /home/claude/app/{index.html,journal.js,retours.js,depart.js,alpha.json,licences.txt,disque.js,stage.js,app.js,plan.js,rig.js,dmx.js,audio.js,ai.js,desk.js,prog.js,cine.js,lib.js,led.js,ledcfg.js,plugins.js,files.js,venue.js,cad.js,wins.js,view.js,parc.js,dock.js,ponts.js,scenes.js,video.js,import3d.js,layers.js,objlist.js,libwin.js,panels.js,drawer.js,decor.js,catalog.js,draw.js,render.js,truss-data.js,thumbs.js,gdtf3d.js,catalog-data.js,decor-list.js,publish.js,linearray.js,la-data.js,sceno-core.js,sceno-props.js,scene-data.json} $D/app/
 cp -r /home/claude/app/plugins $D/app/          # 4.76 : les modules livrés avec le logiciel (LED by garageCube, module d'exemple)
 cp /home/claude/app/icon.png /home/claude/app/logo.png $D/app/          # 4.73.3 : icône d'onglet et logo de « À propos »
 cp /home/claude/app/vendor/dxf-parser.js /home/claude/app/vendor/pdf-lib.js /home/claude/app/vendor/polygon-clipping.js /home/claude/app/vendor/dockview-core.min.js /home/claude/app/vendor/dockview-LICENCE.txt $D/app/vendor/
 # lecteurs de plans : PDF (pdf.js) et DWG (LibreDWG en WebAssembly), servis en local pour travailler hors ligne
 cp $NM/pdfjs-dist/build/pdf.min.mjs $NM/pdfjs-dist/build/pdf.worker.min.mjs $D/app/lib/pdfjs/
-cp $NM/@mlightcad/libredwg-web/dist/libredwg-web.js $D/app/lib/libredwg/dist/; cp $NM/@mlightcad/libredwg-web/wasm/libredwg-web.js $NM/@mlightcad/libredwg-web/wasm/libredwg-web.wasm $D/app/lib/libredwg/wasm/
+# 4.79 : le lecteur DWG (LibreDWG, GPL-3.0) ne fait plus partie du logiciel — voir local/build-modules.sh et modules/dwg-libredwg/
 cp $NM/three/build/three.module.js $D/app/lib/three/build/
 for d in controls environments postprocessing shaders math geometries utils loaders libs; do cp -r $NM/three/examples/jsm/$d $D/app/lib/three/examples/jsm/; done
 cp $NM/three-mesh-bvh/build/index.module.js $D/app/lib/three-mesh-bvh/; cp $NM/fflate/esm/browser.js $D/app/lib/fflate/
@@ -17,7 +17,7 @@ import sys,re
 p=sys.argv[1]; s=open(p).read()
 s2=s.replace('"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"','"./lib/three/build/three.module.js"').replace('"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"','"./lib/three/examples/jsm/"').replace('"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"','"./lib/three-mesh-bvh/index.module.js"')
 assert s2.count('./lib/')==3
-s2=s2.replace('<script type="importmap">','<script>window.ONEX_LIBS = { fflate: "./lib/fflate/browser.js", pdf: "./lib/pdfjs/", dwg: "./lib/libredwg/" };</script>\n<script type="importmap">',1)
+s2=s2.replace('<script type="importmap">','<script>window.ONEX_LIBS = { fflate: "./lib/fflate/browser.js", pdf: "./lib/pdfjs/" };</script>\n<script type="importmap">',1)
 s2=re.sub(r'<link[^>]+fonts\.googleapis[^>]*>','',s2); s2=re.sub(r'<link[^>]+fonts\.gstatic[^>]*>','',s2)
 open(p,'w').write(s2)
 PY

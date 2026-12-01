@@ -199,9 +199,23 @@ function storeRoute(p, req, res){
   } catch (e){ return jsonOut(res, 200, { ok: false, error: e.message }); }
   jsonOut(res, 404, { error: 'inconnu' });
 }
+// 4.79 — la passerelle ne répond qu'à son propre nom. Une page web peut faire pointer un nom de domaine vers 127.0.0.1 pour parler à un service local
+// (« DNS rebinding ») : sa demande arrive alors avec ce nom dans l'en-tête Host, et on la refuse. Un en-tête absent (outil en ligne de commande) passe.
+const HOTE_OK = h => { h = String(h || '').toLowerCase().replace(/:\d+$/, ''); return !h || h === 'localhost' || h === '127.0.0.1' || h === '[::1]'; };
+const MAJ = { j: null, t: 0 };
 const server = http.createServer((req, res) => {
+  if (!HOTE_OK(req.headers.host)){ res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('hôte refusé'); }
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
   if (p === '/__onex'){ res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('onex'); }
+  // 4.79 — nouvelle version ? L'adresse interrogée est celle d'alpha.json (« maj »), jamais une adresse donnée par la page. Réponse gardée six heures.
+  if (p === '/api/maj'){ let u = ''; try { u = String(JSON.parse(fs.readFileSync(path.join(ROOT, 'alpha.json'), 'utf8')).maj || ''); } catch (_){ }
+    if (!/^https?:\/\//i.test(u)) return jsonOut(res, 200, {});
+    if (MAJ.j && Date.now() - MAJ.t < 6 * 3600e3) return jsonOut(res, 200, MAJ.j);
+    let fini = false; const done = j => { if (fini) return; fini = true; if (j && j.version){ MAJ.j = j; MAJ.t = Date.now(); } jsonOut(res, 200, j || {}); };
+    try { const rq = (/^https:/i.test(u) ? require('https') : http).get(u, { timeout: 5000, headers: { 'User-Agent': 'StageFactory' } }, r2 => { if (r2.statusCode !== 200){ r2.resume(); return done(null); } let b = ''; r2.setEncoding('utf8');
+        r2.on('data', d => { b += d; if (b.length > 20000) rq.destroy(); }); r2.on('end', () => { try { const j = JSON.parse(b); done({ version: String(j.version || '').slice(0, 20), nom: String(j.nom || '').slice(0, 40), url: String(j.url || '').slice(0, 300), notes: String(j.notes || '').slice(0, 200) }); } catch (_){ done(null); } }); });
+      rq.on('timeout', () => rq.destroy()); rq.on('error', () => done(null)); rq.on('close', () => done(null)); } catch (_){ done(null); }
+    return; }
   /* 4.74.1 — sortie Art-Net (pixel mapping des barres LED) : { ip, u: [[univers, base64 de 512 octets], …] }. Réseaux privés et diffusion seulement. */
   // 4.76 — modules ajoutés par l'utilisateur : le dossier « plugins » du dossier de données. Liste, puis fichiers servis tels quels (lecture seule, noms simples).
   if (p === '/api/plugins'){ const out = { dossier: '', plugins: [] }; if (DISK_ON){ try { const dir = path.join(dataDir(), 'plugins'); fs.mkdirSync(dir, { recursive: true }); out.dossier = dir; const lm = path.join(dir, 'LISEZMOI.txt'); if (!fs.existsSync(lm)) fs.writeFileSync(lm, 'Modules de StageFactory\r\n\r\nDépose ici le dossier d\'un module (il contient un fichier plugin.json), puis ouvre le menu Outils > Modules dans StageFactory.\r\nLe module d\'exemple « LED by garageCube » est livré avec le logiciel : dossier app/plugins/led-garagecube de l\'installation.\r\nUn module est du code : n\'installe que ceux dont tu connais l\'auteur.\r\n'); for (const n of fs.readdirSync(dir)){ if (!/^[a-z0-9][a-z0-9_-]{1,60}$/i.test(n)) continue; try { const m = JSON.parse(fs.readFileSync(path.join(dir, n, 'plugin.json'), 'utf8')); out.plugins.push({ id: n, m }); } catch (_){ } } } catch (e){ out.erreur = String(e.message || e); } } return jsonOut(res, 200, out); }
@@ -228,6 +242,7 @@ const clients = new Set(); let hadClient = false, quitT = 0;
 function frame(data, binary){ const n = data.length, h = n < 126 ? Buffer.from([binary ? 0x82 : 0x81, n]) : n < 65536 ? Buffer.from([binary ? 0x82 : 0x81, 126, n >> 8, n & 255]) : null; return h ? Buffer.concat([h, data]) : null; }
 const sendAll = (data, binary) => { const f = frame(data, binary); if (f) for (const c of clients) if (c.writable) c.write(f); };
 server.on('upgrade', (req, sock) => {
+  if (!HOTE_OK(req.headers.host)) return sock.destroy();
   if (req.url.split('?')[0] !== '/dmx' || !req.headers['sec-websocket-key']) return sock.destroy();
   const origin = req.headers.origin || ''; if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) return sock.destroy();      // seule la page locale peut se connecter
   const key = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');

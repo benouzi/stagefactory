@@ -56,7 +56,7 @@ const readState = () => { try { return JSON.parse(fs.readFileSync(STF(), 'utf8')
 function saveState(){ if (!win || win.isDestroyed()) return; try { const b = win.getNormalBounds(); fs.writeFileSync(STF(), JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height, max: win.isMaximized(), full: win.isFullScreen() })); } catch (_){ } }
 const toast = (msg, err) => { if (win && !win.isDestroyed()) win.webContents.executeJavaScript('try{window.STAGE&&window.STAGE.toast&&window.STAGE.toast(' + JSON.stringify(msg) + ',' + (err ? 'true' : 'false') + ')}catch(_){}').catch(() => {}); };
 const local = u => { try { const x = new URL(u); return x.origin === new URL(base).origin; } catch (_){ return false; } };
-const outside = u => { if (/^https?:\/\//i.test(u) && !local(u)) shell.openExternal(u).catch(() => {}); };
+const outside = u => { if ((/^https?:\/\//i.test(u) && !local(u)) || /^mailto:[^\s]{3,}$/i.test(u)) shell.openExternal(u).catch(() => {}); };          /* 4.79 : mailto, pour envoyer le fichier de retour */
 
 function wire(w){
   const wc = w.webContents;

@@ -5,6 +5,8 @@
 !/sfb/
 !/docs/
 !/pack/
+!/modules/
+!/.github/
 !/replica/
 !/HANDOVER.md
 !/.gitignore
@@ -20,3 +22,4 @@
 !/pack/onex.nsi
 !/pack/package.json
 !/pack/icon.*
+/local/dist-modules/
