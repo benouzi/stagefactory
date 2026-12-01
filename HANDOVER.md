@@ -1449,3 +1449,10 @@ Décisions de Benjamin : le projet **réclame** ses modules (il ne les emporte p
 - **Essais** : `h.py` charge le module LED par défaut (`SF_NOPLUG=1` : aucun module, comme à l'installation). t181 (22 points : installation nue, projet 4.75, page Modules, liste des objets, module inconnu, module déposé dans le dossier de données par la vraie passerelle, tentative de sortie du dossier). t177 à t180, t166, t172, t173, t175, t89, t147 repassés.
 - **Conséquence pour Benjamin** : après installation, **l'onglet LED n'est plus là d'office** : Outils → Modules → Charger (ou ouvrir un projet qui contient des barres).
 - **Pas vérifié / limites** : la suite complète ; le dossier des modules dans la vraie application installée (essai avec la passerelle seule, sans la fenêtre Electron) ; un module chargé ne se retire qu'au redémarrage ; un module chargé crée un sac vide dans chaque projet (`ext.gc` sans barres, sans conséquence) ; pas de garde-fou contre un module malveillant (c'est du code) ; l'outil de l'assistant ajouté par un module n'apparaît au connecteur Claude qu'après rechargement de sa liste.
+
+## 151. 4.76.1 — halo des barres LED plus naturel (1.12.2026, 12 h 40)
+
+Benjamin (capture) : « le glow est un peu trop carré, ça ne fait pas naturel ». C'était un rectangle plat, collé à la face de la barre, aux bouts francs.
+- `gcled.js` : le halo est un plan plus large (20 cm de chaque côté avec diffuseur, 10 cm sans) dont le fondu est une cloche (cœur serré + traîne large) **arrondie aux deux bouts** (`glowMask(L, hw)`, une texture par longueur, lue par le second jeu d'UV `uv1`). Il **tourne autour de la barre pour faire face à la caméra** à chaque image, et **faiblit vu de dos ou par la tranche** (les LED éclairent vers l'avant).
+- Piège : `-(x) ** 2` est refusé par le navigateur (« unary operator before exponentiation ») alors que `node --check` le laissait passer ici ; le module ne se chargeait plus, sans erreur visible ailleurs que dans la page Modules.
+- Pas vérifié : en mouvement (captures fixes), sur sa carte ; le coût avec plusieurs centaines de barres (une conversion de repère par barre et par image).
