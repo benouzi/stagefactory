@@ -1,5 +1,6 @@
 # Atelier élargi, détaché, fermé, ancré : jamais rogné par le bord de l'écran.
 import sys; sys.path.insert(0,'/home/claude/tools')
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 from h import *
 with sync_playwright() as p:
     b,pg,errs=open_app(p,1400,860,'basse'); ev=pg.evaluate

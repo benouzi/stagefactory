@@ -19,7 +19,8 @@ with sync_playwright() as p:
     pg.mouse.click(*P(-4,1)); pg.mouse.click(*P(-2,2)); pg.wait_for_timeout(120)
     pg.keyboard.press('c'); pg.wait_for_timeout(120); ok(ev("DRAW.tl.k")=='circle','touche C : outil Cercle'); pg.mouse.click(*P(2,2)); pg.mouse.click(*P(3,2)); pg.wait_for_timeout(120)
     pg.keyboard.press('l'); pg.wait_for_timeout(100); ok(ev("DRAW.tl.k")=='poly','touche L : outil Tracé')
-    # aimants : sommet, milieu, centre, perpendiculaire
+    # aimants : sommet, milieu, centre, perpendiculaire. La portée d'un aimant se compte en points d'écran : on fixe l'échelle du plan, sinon le résultat dépend de la taille de la fenêtre.
+    ev("PLAN.P.s=60")
     q=ev("DRAW.snap(-3.97,1.03)"); lab=ev("DRAW.D.snapLab"); ok(q[:2]==[-4,1] and lab=='sommet','aimant sur un sommet',[q,lab])
     q=ev("DRAW.snap(-3.03,1.04)"); lab=ev("DRAW.D.snapLab"); ok(q[:2]==[-3,1] and lab=='milieu','aimant sur le milieu d\'un côté',[q,lab])
     q=ev("DRAW.snap(2.03,1.97)"); lab=ev("DRAW.D.snapLab"); ok(q[:2]==[2,2] and lab=='centre','aimant sur le centre du cercle',[q,lab])

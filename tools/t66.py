@@ -58,7 +58,7 @@ with sync_playwright() as p:
     pg.check('#drBody [data-sf=check][data-id=poids]'); pg.wait_for_timeout(300); ok(ev("STAGE.S.safety.checklist.poids===true") and '(1/12)' in ev("document.querySelector('#drBody').innerText"),'contrôle coché et retenu')
     ev("DRAWER.open('patch')"); pg.wait_for_timeout(200); ok(ev("document.querySelectorAll('#drBody [data-dp=addr]').length")==4,'volet Patch : 4 projecteurs')
     ev("DRAWER.open('warn')"); pg.wait_for_timeout(200); ok('capacité' in ev("document.querySelector('#drBody').innerText"),'volet Avertissements : le dépassement y figure',ev("document.querySelector('#drBody').innerText")[:200])
-    ev("DRAWER.open('lib')"); pg.wait_for_timeout(200); ok(ev("document.querySelectorAll('#drBody .lib button').length")>5,'volet Bibliothèque dans le tiroir')
+    ev("DRAWER.open('lib')"); pg.wait_for_timeout(200); ok(ev("document.querySelectorAll('#drBody .lib button, #libWin .lib button').length")>5,'volet Bibliothèque (tiroir, ou panneau Bibliothèque dans la disposition panneaux)')
     # ---- structure toute faite : gril sur quatre tours
     ev("PONTS.structOpen()"); pg.wait_for_timeout(200); pg.click('#modal [data-pa=stype][data-id=gril]'); pg.wait_for_timeout(150); pg.fill('#modal [data-sp=lengthMm]','10'); pg.keyboard.press('Tab'); pg.wait_for_timeout(150); pg.click('#modal [data-pa=sok]'); pg.wait_for_timeout(400)
     g=ev("STAGE.S.sups.filter(s=>s.name.startsWith('Gril')).map(s=>({n:s.name,L:Math.hypot(s.b.x-s.a.x,s.b.y-s.a.y),legs:s.points.filter(p=>p.leg).length,k:s.kgPerM}))")

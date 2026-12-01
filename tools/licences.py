@@ -28,7 +28,7 @@ o.write('STAGEFACTORY — LICENCES DES COMPOSANTS EMBARQUÉS\n==================
 o.write('StageFactory © 2026 Benjamin Ducrot. Version d\'essai fournie telle quelle, sans garantie.\n')
 o.write('Le logiciel embarque les composants libres ci-dessous. Chacun reste sous sa propre licence, reproduite plus bas.\n')
 o.write('Personnages 3D : modèles MakeHuman, placés sous CC0. Polices Inter et JetBrains Mono : SIL Open Font License 1.1.\n')
-o.write('Le lecteur de plans DWG (LibreDWG, GPL-3.0) ne fait pas partie du logiciel : c\'est un module à part, avec sa propre licence.\n\n')
+o.write('Le lecteur de plans DWG est un module livré à part, dans son propre dossier (plugins/dwg-libredwg) : lui et la bibliothèque LibreDWG\nqu\'il contient sont sous licence GNU GPL version 3 (fichier COPYING de ce dossier). Le retirer : supprimer ce dossier.\n\n')
 o.write('Marques : NDI® est une marque déposée de Vizrt NDI AB. Art-Net™ Designed by and Copyright Artistic Licence.\n')
 o.write('GDTF et MVR sont des formats ouverts. Les autres noms de logiciels et de matériel appartiennent à leurs propriétaires ;\nStageFactory n\'est affilié à aucun d\'eux.\n\n')
 for n, r, l, f, d in C: o.write(f'- {n} ({l}) : {r}\n')

@@ -3,7 +3,7 @@
  "name": "Lecteur DWG (LibreDWG)",
  "version": "1.0.0",
  "author": "StageFactory · LibreDWG (GNU), libredwg-web (mlightcad)",
- "description": "Lit les plans DWG pour « Créer un environnement depuis des plans » et pour les fonds de plan. Module à part, sous licence GNU GPL version 3 : il ne fait pas partie du logiciel.",
+ "description": "Lit les plans DWG pour « Créer un environnement depuis des plans » et pour les fonds de plan. Se charge tout seul au premier plan DWG. Module livré à part, sous licence GNU GPL version 3.",
  "entry": "index.js",
  "adds": [
   "la lecture des fichiers .dwg"

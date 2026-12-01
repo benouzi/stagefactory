@@ -14,8 +14,8 @@ with sync_playwright() as p:
     # ---- décor : bibliothèque, pose, modèle détaillé
     n=ev("STAGE.LIBALL().filter(t=>t.kind==='sprop').length"); ok(n==73,'73 modèles de décor et personnages dans la bibliothèque',n)
     ev("document.querySelector('[data-dom=sce]').click()"); pg.click('#rail [data-t=prop]'); pg.wait_for_function("DECOR.ready",timeout=90000); pg.wait_for_timeout(1500)
-    g=ev("[...document.querySelectorAll('#drBody h2')].map(h=>h.textContent)"); ok(sorted(x[2:].rsplit(' ',1)[0] for x in g[:6])==sorted(['Mobilier','Musique','Décor','Tissus','Technique','Personnages']),'tiroir : bibliothèque Décor par groupes',g)
-    ok(ev("document.querySelectorAll('#drBody .lib.dec img').length")>=50,'vignettes des modèles',ev("document.querySelectorAll('#drBody .lib.dec img').length"))
+    g=ev("[...document.querySelectorAll('#drBody h2, #libWin h2')].map(h=>h.textContent)"); ok(sorted(x[2:].rsplit(' ',1)[0] for x in g[:6])==sorted(['Mobilier','Musique','Décor','Tissus','Technique','Personnages']),'tiroir : bibliothèque Décor par groupes',g)
+    ok(ev("document.querySelectorAll('#drBody .lib.dec img, #libWin .lib.dec img').length")>=50,'vignettes des modèles',ev("document.querySelectorAll('#drBody .lib.dec img, #libWin .lib.dec img').length"))
     ev("STAGE.place('sf-batterie',STAGE.hitAt(0,-3));STAGE.place('sf-chanteuse',STAGE.hitAt(0,-1));STAGE.place('sf-frise',STAGE.hitAt(0,-5))"); pg.wait_for_timeout(2500)
     o=ev("STAGE.S.objs.map(o=>({t:o.type,y:o.pos[1],h:o.hang,m:(()=>{let n=0;STAGE.RT.get(o.id).root.traverse(q=>{if(q.isMesh)n++});return n})()}))")
     ok(o[0]['m']>=4 and o[1]['m']>=1 and o[2]['y']==6 and o[2]['h']=='fixe','batterie détaillée, chanteuse, frise accrochée à 6 m',o)

@@ -4,7 +4,7 @@
 // version 3 (GPL-3.0) : voir le fichier COPYING. Tu peux le redistribuer et le modifier selon cette licence. Il est fourni SANS AUCUNE GARANTIE.
 // Sources : ce fichier est sa propre source ; LibreDWG : https://www.gnu.org/software/libredwg/ ; sa version WebAssembly : https://github.com/mlightcad/libredwg-web
 //
-// Il ne fait pas partie de StageFactory : il se dépose dans le dossier des modules (Outils → Modules…) et pose window.SF_DWG.read(bytes, kind),
+// Il est livré avec StageFactory, rangé à part dans son dossier (plugins/dwg-libredwg) ; le logiciel le charge au premier plan DWG. Il pose window.SF_DWG.read(bytes, kind),
 // qui lit un plan DWG (ou DXF binaire) et rend le format simple que StageFactory sait dessiner : { units, entities, blocks, layers, skipped }.
 let moteur = null;
 const PT = (p) => [p?.x ?? 0, p?.y ?? 0];

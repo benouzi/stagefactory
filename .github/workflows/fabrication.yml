@@ -1,6 +1,6 @@
 # Fabrication automatique de StageFactory (4.79.0).
 # - À la main (onglet Actions → « Essais et fabrication » → Run workflow) : fabrique le logiciel et lance toute la suite d'essais, répartie sur six machines.
-# - Sur une étiquette de version (v4.79.0, alpha-1…) : en plus, fabrique les installeurs Windows et Mac, la version web et le module DWG,
+# - Sur une étiquette de version (v4.79.0, alpha-1…) : en plus, fabrique les installeurs Windows et Mac, et la version web,
 #   et les range dans une « Release » du dépôt, d'où on les télécharge.
 # Jamais lancé à chaque envoi de code : les minutes de calcul d'un dépôt privé sont comptées.
 name: Essais et fabrication
@@ -27,8 +27,8 @@ jobs:
         with: { python-version: '3.12' }
       - name: Disposition et dépendances
         run: bash local/ci.sh layout && bash local/ci.sh deps
-      - name: Fabrication (logiciel, module DWG, version web)
-        run: bash local/build.sh && bash local/build-modules.sh && SF_ALPHA_URL=https://exemple.test/alpha bash local/build-web.sh
+      - name: Fabrication (logiciel, version web)
+        run: bash local/build.sh && SF_ALPHA_URL=https://exemple.test/alpha bash local/build-web.sh
       - name: Essais
         run: python3 tools/suite.py --part ${{ matrix.part }}/6 --log /tmp/sf-suite
       - name: Journaux des essais
@@ -51,11 +51,11 @@ jobs:
         run: bash local/ci.sh layout && bash local/ci.sh deps && bash local/ci.sh deps-pack
       - name: Fabrication
         run: |
-          bash local/build.sh && bash local/build-modules.sh
+          bash local/build.sh
           bash pack/pack.sh
           bash local/build-web.sh
       - name: Publication
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release create "${GITHUB_REF_NAME}" --title "StageFactory ${GITHUB_REF_NAME}" --notes "Installeurs Windows et Mac, version web, module DWG. Version d'essai sur invitation." \
-            pack/out/* local/dist-web/stagefactory-web.zip local/dist-modules/module-*.zip
+          gh release create "${GITHUB_REF_NAME}" --title "StageFactory ${GITHUB_REF_NAME}" --notes "Installeurs Windows et Mac, version web. Version d'essai sur invitation." \
+            pack/out/* local/dist-web/stagefactory-web.zip

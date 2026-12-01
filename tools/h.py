@@ -7,6 +7,8 @@ def route(r):
     m=re.match(r'https://cdn\.jsdelivr\.net/npm/((?:@[\w\-]+/)?[\w\-]+)@[^/]+/(.*)',u)
     if m: return r.fulfill(path=os.path.join(NM,m.group(1),m.group(2)),content_type='application/wasm' if u.endswith('.wasm') else 'application/javascript',headers={'Access-Control-Allow-Origin':'*'})
     if u.startswith('https://fonts.'): return r.fulfill(body='',content_type='text/css')
+    m=re.match(re.escape(BASE)+r'plugins/dwg-libredwg/(dist|wasm)/([\w.\-]+)$',u.split('?')[0])          # 4.79 : la bibliothèque du module DWG n'est copiée dans son dossier qu'à la fabrication
+    if m: return r.fulfill(path=os.path.join(NM,'@mlightcad/libredwg-web',m.group(1),m.group(2)),content_type='application/wasm' if u.endswith('.wasm') else 'application/javascript')
     if os.environ.get('SF_API') and u.startswith(BASE+'api/'):
         try: return r.fulfill(response=r.fetch(url=os.environ['SF_API']+u[len(BASE)-1:]))
         except Exception as e: return r.abort()
@@ -20,7 +22,8 @@ def open_app(p, w=900, h=560, quality='basse'):
     pg=b.new_page(viewport={'width':w,'height':h}); errs=[]
     pg.on('console',lambda m: m.type in ('error',) and errs.append(m.text)); pg.on('pageerror',lambda e: errs.append('PAGEERROR '+str(e)))
     pg.route('**/*',route); pg.set_default_timeout(240000);
-    if not os.environ.get('SF_DV'): pg.add_init_script("try{if(localStorage.getItem('onex.dv')===null){localStorage.setItem('onex.dv','false');localStorage.setItem('onex.dvMig','453')}}catch(e){}")          # les anciens essais tournent avec les anciennes fenêtres ; SF_DV=1 : panneaux Dockview
+    # 4.79 : les essais tournent dans la disposition de l'utilisateur, les panneaux (Dockview). SF_OLD=1 : anciennes fenêtres, pour les essais qui portent sur elles (SF_DV=1 l'emporte).
+    if os.environ.get('SF_OLD') and not os.environ.get('SF_DV'): pg.add_init_script("try{if(localStorage.getItem('onex.dv')===null){localStorage.setItem('onex.dv','false');localStorage.setItem('onex.dvMig','453')}}catch(e){}")
     if not os.environ.get('SF_NOPLUG'): pg.add_init_script("try{if(localStorage.getItem('onex.plugins')===null)localStorage.setItem('onex.plugins','[\"led-garagecube\"]')}catch(e){}")          # 4.76 : les essais de l'outil LED tournent avec son module chargé ; SF_NOPLUG=1 : aucun module, comme à l'installation
     if not os.environ.get('SF_DEPART'): pg.add_init_script("try{if(localStorage.getItem('onex.depart')===null)localStorage.setItem('onex.depart','false')}catch(e){}")          # 4.79 : la carte de départ couvrirait la vue ; SF_DEPART=1 : comme au vrai premier lancement
     if os.environ.get('SF_INIT'): pg.add_init_script(os.environ['SF_INIT'])

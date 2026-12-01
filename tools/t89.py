@@ -1,4 +1,5 @@
 # hiérarchie d'une structure : Structure › pièces. Ce qui est boulonné bouge ensemble ; retirer une pièce laisse un trou ; deux structures seulement si plus rien ne les relie.
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 import sys,os,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 os.environ['SF_BLANK']='1'   # 4.74.2 : projet vide — dans la démo, le clic tombait sur une forme dessinée du décor (prioritaire sur la pièce de pont), d'où l'échec depuis que la démo a des formes
 from h import *

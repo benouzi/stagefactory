@@ -1,4 +1,5 @@
 # Vignettes 3D de la bibliothèque, grand aperçu dans la fiche, modèle 3D d'une fiche GDTF (fichier d'essai fabriqué ici, volumes simples).
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 import os, sys, io, zipfile, base64
 os.environ['SF_BLANK']='1'
 sys.path.insert(0,'/home/claude/tools'); from h import open_app, OUT

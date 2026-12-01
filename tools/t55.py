@@ -1,5 +1,6 @@
 # Fenêtres détachables et redimensionnables ; vue 3D dans une fenêtre externe.
 import sys,json; sys.path.insert(0,'/home/claude/tools')
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 from h import *
 bad=[]
 def ok(c,msg,extra=''):
