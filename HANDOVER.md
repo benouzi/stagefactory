@@ -1391,3 +1391,15 @@ Ses mots : « quand pas de diffuseur on doit voir les dots des LED. Le dessin et
 - **Essais** : t180 (22 points, tout à la souris et au clavier), t177 et t179 repassés.
 - **Pas vérifié** : le cadre 3D sur les objets avec les calques ; sur écran tactile ; l'aspect des pastilles sur sa carte (vues ici en capture rapprochée seulement) ; pas de relance de la suite complète après ces retouches de `dock.js` (seulement t177, t179, t180).
 - **Reste de sa demande, pas fait** : il parle d'un outil « encore à revoir ». À lui demander ce qui manque après essai — voir les questions de la réponse.
+
+## 145. 4.75.3 — barre de gauche étoffée dans tous les onglets ; l'onglet LED se manie comme un logiciel de dessin (1.12.2026, 3 h 40)
+
+Réponses de Benjamin : cadre 3D sur les ponts et les formes aussi ; « comme dans un logiciel de dessin » ; plus d'outils (étoile, grille, barre seule, miroir, répéter, formes 3D) ; poignées ; « il faut enrichir cette barre pour toutes les sections, certaines fonctions se trouvent ailleurs alors qu'elles devraient être là ».
+
+- **Onglet LED, souris** : bouton gauche = choisir, déplacer, et **glisser dans le vide trace le cadre** (Maj : ajouter ; clic dans le vide : désélection). **Clic droit glissé = tourner la vue**, bouton du milieu = la déplacer, Alt + glisser = tourner aussi (`mouse(on)` change `mouseButtons` de `A.orbit` et `A.orthoCtl` en entrant dans l'onglet, les rend en sortant). Dans les outils de tracé, glisser tourne toujours la vue (un clic sans glisser pose le point).
+- **Poignées** (`TransformControls` sur un objet relais `PX`, `setGizmo`, touches G et R, outils `gcmove` / `gcrot`) : pas de 5 cm et de 15°. **Éteintes par défaut** : allumées d'office, elles se posaient sur les barres et prenaient le glisser (vu aux essais).
+- **Nouveaux outils LED** : barre seule (`bar`, une barre de la longueur choisie par clic, bout à bout), étoile (`star`), grille (`grid`), volume (`solid`, pose le solide de l'onglet Formes d'un clic), dupliquer, miroir, répéter. `shapePts` rend `{ pts, segs, txt }`.
+- **Barre de gauche des autres onglets** (`dock.js`, fabrique `K(id, …)` qui appelle une commande des menus par `A.cmd`, exposé par `app.js`) : poignées déplacer / tourner partout ; Scène, Lumière, Son, Vidéo : dupliquer, miroir, aligner (axe, profondeur), répartir ; Lumière : patch automatique, pupitre, DMX ; Son : carte de pression, couverture ; Rigging : plan de charge ; Vidéo : configurateur du mur LED.
+- **Cadre 3D** : s'il ne prend aucun objet, il prend les formes dessinées (`DRAW.selectMany`), sinon un pont (un seul : les ponts n'ont pas de sélection multiple).
+- **Essais** : t180 étendu (39 points), t177, t179, t166, t173, t89, t174 repassés.
+- **Pas vérifié** : la suite complète ; les poignées tirées à la vraie souris (essai par événements) ; clic droit glissé contre le menu du clic droit (le menu ne s'ouvre que sans glisser : logique gardée, pas rejouée dans l'onglet LED) ; pavé tactile sans bouton du milieu (déplacer la vue : pas d'autre geste dans l'onglet LED) ; lisibilité de 16 outils sur un petit écran (la barre défile).
