@@ -7,7 +7,13 @@ let port = 0;
 const req = (p, method, body, timeout = 4000, pt = port) => new Promise((ok, ko) => { const data = body ? Buffer.from(JSON.stringify(body)) : null;
   const r = http.request({ host: '127.0.0.1', port: pt, path: p, method, timeout, headers: data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {} }, q => { const ch = []; q.on('data', c => ch.push(c)); q.on('end', () => ok({ code: q.statusCode, text: Buffer.concat(ch).toString() })); });
   r.on('timeout', () => r.destroy(new Error('délai'))); r.on('error', ko); if (data) r.write(data); r.end(); });
-async function findPort(){ if (port){ try { if ((await req('/__onex', 'GET', null, 800)).text === 'onex') return port; } catch (_){ } port = 0; } for (const p of PORTS){ try { if ((await req('/__onex', 'GET', null, 800, p)).text === 'onex') return port = p; } catch (_){ } } return 0; }
+// 4.79 : la passerelle peut mettre plus de 0,8 s à répondre quand l'ordinateur est très occupé (chargement d'un gros projet, passage en mode spectacle) :
+// avant de dire « StageFactory n'est pas ouvert », on redemande une fois, en laissant 2,5 s, au port connu puis au premier port de la liste.
+async function findPort(){ const voir = async (p, t) => { try { return (await req('/__onex', 'GET', null, t, p)).text === 'onex'; } catch (_){ return false; } };
+  if (port){ if (await voir(undefined, 800) || await voir(undefined, 2500)) return port; port = 0; }
+  for (const p of PORTS){ if (await voir(p, 800)) return port = p; }
+  if (PORTS.length && await voir(PORTS[0], 2500)) return port = PORTS[0];
+  return 0; }
 const readJson = f => { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return Array.isArray(j) && j.length ? j : null; } catch (_){ return null; } };
 async function tools(){ if (await findPort()){ try { const j = JSON.parse((await req('/api/mcp/tools', 'GET')).text); if (Array.isArray(j.tools) && j.tools.length) return j.tools; } catch (_){ } } return readJson(CACHE) || readJson(STATIC) || []; }
 const CLOSED = 'StageFactory n\'est pas ouvert (ou sa fenêtre est fermée). Demande à l\'utilisateur de lancer StageFactory, puis réessaie.';

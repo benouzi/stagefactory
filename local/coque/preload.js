@@ -4,7 +4,9 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 let info = {}; try { info = ipcRenderer.sendSync('sf-coque-info') || {}; } catch (_){ }
-contextBridge.exposeInMainWorld('SF_COQUE', Object.freeze({ fenetre: 'StageFactory', version: info.version || '', chromium: process.versions.chrome || '', electron: process.versions.electron || '', plateforme: process.platform, moteur: info.moteur || '', setMoteur: v => { ipcRenderer.send('sf-moteur', String(v || '')); } }));
+contextBridge.exposeInMainWorld('SF_COQUE', Object.freeze({ fenetre: 'StageFactory', version: info.version || '', chromium: process.versions.chrome || '', electron: process.versions.electron || '', plateforme: process.platform, moteur: info.moteur || '', setMoteur: v => { ipcRenderer.send('sf-moteur', String(v || '')); },
+  /* 4.79 : la page s'abonne aux projets ouverts par double-clic ; elle reçoit { nom, b64 } et rien d'autre */
+  onOuvrir: cb => { if (typeof cb !== 'function') return; ipcRenderer.on('sf-ouvrir', (e, d) => { try { cb({ nom: String(d && d.nom || ''), b64: String(d && d.b64 || '') }); } catch (_){ } }); ipcRenderer.send('sf-pret'); } }));
 if (process.platform === 'darwin'){
   const CMD = { c: 'copy', v: 'paste', x: 'cut', a: 'selectAll', z: 'undo' };
   const editable = t => !!t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(button|checkbox|radio|range|color|file|submit|reset|image)$/i.test(t.type || 'text')));

@@ -111,10 +111,21 @@ ipcMain.on('sf-coque-info', e => { e.returnValue = { version: app.getVersion(), 
 ipcMain.on('sf-moteur', (e, v) => { if (!MOTEURS.includes(v)) return; try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(MOTF(), JSON.stringify({ angle: v })); } catch (err){ console.error(err); return; } if (process.env.SF_NORELANCE) return; quitting = true; app.relaunch(); app.exit(0); });
 ipcMain.on('sf-edit', (e, c) => { if (['copy', 'paste', 'cut', 'selectAll', 'undo', 'redo'].includes(c)) try { e.sender[c](); } catch (_){ } });
 
+// ---------------------------------------------------------------- ouvrir un projet par double-clic (4.79)
+// Un fichier .sfproj peut arriver de trois façons : en argument au lancement (double-clic sous Windows), en argument d'un second lancement
+// (le logiciel tourne déjà : on reçoit ses arguments ici), ou par l'événement « open-file » de macOS. On le lit ici et on le remet à la page,
+// qui l'ouvre comme un fichier déposé. La page dit quand elle est prête (« sf-pret ») ; un fichier arrivé avant attend.
+const fichierDe = argv => (argv || []).slice(1).find(a => typeof a === 'string' && !a.startsWith('-') && /\.sfproj$/i.test(a)) || '';
+let aOuvrir = fichierDe(process.argv), pagePrete = false;
+function donner(){ if (!aOuvrir || !win || !pagePrete) return; const f = aOuvrir; aOuvrir = '';
+  try { const st = fs.statSync(f); if (!st.isFile() || st.size > 400e6) return; win.webContents.send('sf-ouvrir', { nom: path.basename(f), b64: fs.readFileSync(f).toString('base64') }); } catch (_){ } }
+ipcMain.on('sf-pret', e => { if (win && e.sender === win.webContents){ pagePrete = true; donner(); } });
+app.on('open-file', (e, f) => { e.preventDefault(); if (/\.sfproj$/i.test(f || '')){ aOuvrir = f; donner(); } });
+
 // ---------------------------------------------------------------- démarrage
 if (!app.requestSingleInstanceLock()){ app.quit(); }
 else {
-  app.on('second-instance', () => { if (win){ if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  app.on('second-instance', (e, argv) => { if (win){ if (win.isMinimized()) win.restore(); win.show(); win.focus(); } const f = fichierDe(argv); if (f){ aOuvrir = f; donner(); } });
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { quitting = true; app.quit(); });
   app.on('quit', stopGateway);
