@@ -1,4 +1,5 @@
 # fenêtre « Objets » : bouton permanent, touche O, flottante, compacte ou tableau selon la largeur, centrer au clic
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 os.environ['SF_BLANK']='1'
 from h import open_app, OUT

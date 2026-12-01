@@ -1,5 +1,5 @@
 // Plans de CAO (DXF, DWG) : des entités du dessin à un plan vectoriel à l'échelle. Repris de ScenoFactory (cad.ts, cad.mjs).
-// Deux lecteurs alimentent le même format simple : dxf-parser pour le DXF (dans le logiciel) et, pour le DWG, le module à part « Lecteur DWG (LibreDWG) ».
+// Deux lecteurs alimentent le même format simple : dxf-parser pour le DXF et, pour le DWG, le module livré « Lecteur DWG (LibreDWG) » (app/plugins/dwg-libredwg/).
 // Les courbes sont découpées en segments ; les blocs sont déroulés à leur place.
 async function readDxf(text) {
   const { default: DxfParser } = await import((window.ONEX_LIBS && window.ONEX_LIBS.dxf) || "./vendor/dxf-parser.js");
@@ -206,16 +206,14 @@ function drawingToVector(d) {
 }
 
 
-// ---------- Plans DWG : lus par un module à part (4.79) ----------
-// Le lecteur DWG repose sur LibreDWG, une bibliothèque sous licence GPL : il ne fait donc pas partie du logiciel. Le module « Lecteur DWG (LibreDWG) »,
-// fourni à côté sous sa propre licence, se dépose dans le dossier des modules ; il pose window.SF_DWG.read(bytes, kind), qui rend le même format simple que readDxf.
-// S'il est installé, on le charge à la première demande. Sinon : un message qui dit quoi faire (le module, ou un export DXF).
+// ---------- Plans DWG : lus par le module livré « Lecteur DWG (LibreDWG) » (4.79) ----------
+// Le lecteur DWG repose sur LibreDWG, une bibliothèque sous licence GPL. Il est livré avec le logiciel, mais rangé à part : app/plugins/dwg-libredwg/,
+// avec sa licence. Il se charge tout seul au premier plan DWG et pose window.SF_DWG.read(bytes, kind), qui rend le même format simple que readDxf.
+// Le logiciel lui-même ne contient aucun code propre à LibreDWG : le jour où il faudra un autre lecteur, on remplace ce dossier.
 async function readDwg(bytes, kind = "dwg") {
   const P = window.PLUGINS, ID = "dwg-libredwg";
   if (!(window.SF_DWG && window.SF_DWG.read) && P) { try { if (!P.L.has(ID)) await P.discover(); if (P.L.has(ID)) await P.load(ID); } catch { /* le message ci-dessous dit quoi faire */ } }
-  if (!(window.SF_DWG && window.SF_DWG.read)) throw new Error(window.SF_WEB
-    ? "La version web ne lit pas les plans DWG. Exporte le plan en DXF depuis ton logiciel de dessin, ou utilise la version installée avec le module DWG."
-    : "Les plans DWG sont lus par un module à part, « Lecteur DWG (LibreDWG) », qui n'est pas installé sur ce poste. Dépose son dossier dans le dossier des modules (Outils → Modules…), ou exporte le plan en DXF depuis ton logiciel de dessin.");
+  if (!(window.SF_DWG && window.SF_DWG.read)) throw new Error("Le lecteur de plans DWG n'a pas pu être chargé. Exporte le plan en DXF depuis ton logiciel de dessin, et signale le problème (Aide → Signaler un problème).");
   return window.SF_DWG.read(bytes, kind);
 }
 export { readDxf, readDwg, drawingToVector };

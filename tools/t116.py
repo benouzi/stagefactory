@@ -1,4 +1,5 @@
 # Alt + clic : ajouter un point sur un trait (et le tirer aussitôt), retirer un point ; dans le plan et en coupe
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 import sys,os,math; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 os.environ['SF_BLANK']='1'
 from h import open_app, OUT

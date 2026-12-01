@@ -1,4 +1,5 @@
 # bibliothèque : catégorie + constructeur, menu Affichage (vues, groupes, tri), favoris, récents, « dans ce projet », fiche à la demande, fenêtre détachable, glisser dans la vue
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 os.environ['SF_BLANK']='1'
 from h import open_app, OUT

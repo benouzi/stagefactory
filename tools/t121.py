@@ -1,4 +1,5 @@
 # liste des objets : groupes par calque, colonnes, tri, filtres, identiques regroupés, modification dans la ligne, actions groupées, clic droit, glisser vers un calque
+import os; os.environ['SF_OLD']='1'          # essai de l'ancienne disposition (fenêtres flottantes, tiroir du bas) : il ne vaut que là
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 os.environ['SF_BLANK']='1'
 from h import open_app, OUT
