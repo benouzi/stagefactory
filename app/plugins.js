@@ -4,7 +4,7 @@
 // servis par la passerelle locale). Un module n'est chargé que si l'utilisateur l'a demandé (page « Modules », ou à l'ouverture d'un projet qui en a besoin).
 // Les données d'un module vivent dans le projet sous S.ext[<data>] : le cœur les garde et les réécrit telles quelles, que le module soit chargé ou non.
 export function initPlugins(A, ST){
-  const L = new Map(), H = { lit: [], busy: [], used: [], videoSrc: [], summary: [], key: [], list: [] }, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = new Map(), H = { lit: [], busy: [], used: [], videoSrc: [], summary: [], key: [], list: [], planLines: [] }, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const wanted = () => new Set(A.store.get('plugins', [])), setWanted = s => A.store.set('plugins', [...s]);
   const safe = (list, d) => { const out = []; for (const h of list){ try { out.push(h.fn()); } catch (e){ console.error('module ' + h.id, e); } } return d ? out : out; };
   // ce que le cœur demande aux modules
@@ -41,7 +41,7 @@ export function initPlugins(A, ST){
   async function open(){ P.page = true; if (LOCAL){ const n = L.size; await discover(); if (L.size !== n) ST.toast('Nouveau module trouvé.'); } ST.modal(html()); }
   addEventListener('click', async e => { const rw = e.target.closest && e.target.closest('[data-plgrow]'); if (rw){ const r = ROWS[+rw.dataset.plgrow]; try { r && r.open && r.open(); } catch (err){ console.error(err); } return; } const b = e.target.closest('[data-plg]'); if (!b) return; const a = b.dataset.plg, id = b.dataset.id; if (a === 'close'){ P.page = false; document.querySelector('#modal').style.display = 'none'; return; } if (a === 'on'){ const p = L.get(id); if (p && p.off){ p.off = false; const w = wanted(); w.add(id); setWanted(w); return render(); } await enable(id); return; } if (a === 'off') return disable(id);
     if (a === 'needs'){ document.querySelector('#modal').style.display = 'none'; for (const q of P.pending || []) await enable(q); P.pending = null; } });
-  const P = { listRows, L, H, lit, busy, videoSrc, summary, needs, check, load, enable, disable, open, discover, ready: false, dir: '', get list(){ return [...L.values()].map(p => ({ id: p.m.id, name: p.m.name, state: p.state, src: p.src })); } };
+  const P = { planLines: () => safe(H.planLines).flat().filter(Boolean), listRows, L, H, lit, busy, videoSrc, summary, needs, check, load, enable, disable, open, discover, ready: false, dir: '', get list(){ return [...L.values()].map(p => ({ id: p.m.id, name: p.m.name, state: p.state, src: p.src })); } };
   addEventListener('keydown', e => { for (const h of H.key){ try { h.fn(e); } catch (err){ console.error('module ' + h.id, err); } } }, true);          /* posé dès le démarrage, donc avant les raccourcis du logiciel */
   window.PLUGINS = P;
   // on attend que la barre de gauche, l'assistant et le plan existent : un module s'y branche dès son chargement

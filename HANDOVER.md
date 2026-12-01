@@ -1480,3 +1480,16 @@ Benjamin : « la copie miroir doit avoir des options, miroir × 4 par exemple, e
 - Module LED : `G.mirror()` lit le même réglage ; pour des barres tracées de face, le second axe est une hauteur (miroir haut / bas), à plat une profondeur.
 - Pas fait : le miroir de l'onglet Dessin (il retourne la forme sur elle-même, sans copie ni axe).
 - Essais : t180 (64 points), t177, t179, t181, t166.
+
+## 155. 4.78.0 — fichiers de projet : format .sfproj, projets récents, exports Vectorworks, toujours un projet vide (1.12.2026, 14 h 45)
+
+Benjamin : « Le logiciel doit toujours s'ouvrir avec un projet vide. On doit pouvoir sauvegarder un projet complet avec un format propriétaire. Des fonctions d'export pour Vectorworks. Des fonctions ouvrir récent, etc. »
+
+- **Projet vide** : c'était déjà la règle du logiciel ; seule la version web y dérogeait (redirection vers `?demo`, posée par moi à la 4.77.0). Retirée. L'accueil web propose « Ouvrir la démonstration » ou « Partir d'un projet vide ».
+- **`app/files.js`** (`initFiles`, `window.FILES`), dans la liste de `build.sh`.
+- **Format `.sfproj`** : une archive (`fflate`) avec `manifest.json` (`format: 'stagefactory-project'`, `formatVersion: 1`, logiciel, nom, date, modules réclamés, compte du contenu) et `projet.json` (le projet complet de `projFile()` : fiches GDTF et plan de salle compris). `FILES.saveProj()`, `FILES.unpack()` (refuse un autre fichier, et un `formatVersion` plus grand avec « mets le logiciel à jour »). `importFiles` ouvre les `.sfproj`. Menu Fichier : « Enregistrer une copie dans un fichier (.sfproj)… » (Ctrl+Maj+S). **Sans dossier de données (version web), Ctrl+S enregistre un `.sfproj`** au lieu de dire « indisponible ». L'export JSON reste, renommé « (échange) ».
+- **Projets récents** : liste dans `onex.recents` (8 au plus), contenu dans IndexedDB `stagefactory-recents`. Notés à l'enregistrement (fichier ou dossier de données) et à l'ouverture d'un fichier de projet. Menu Fichier : jusqu'à six lignes « Récent : nom — date », et « Vider la liste ».
+- **Vectorworks** (menu Fichier) : MVR (existait), **plan en DXF** (`FILES.dxf()` : DXF R12 en millimètres, vue de dessus, calques `SF-SALLE`, `SF-LUMIERE`, `SF-SON`, `SF-VIDEO`, `SF-SCENE`, `SF-STRUCTURES`, `SF-ACCROCHES`, `SF-DESSIN`, `SF-LED`, textes sur `…-TEXTE` sans accents), **données des appareils pour Spotlight** (`FILES.spot()` : texte tabulé, 17 colonnes, positions en mm). Prise de module `planLines` pour le DXF (le module LED y met ses barres).
+- `A.version` posé dans `app.js` (suit le numéro de version).
+- **Essais** : t183 (17 points : fichier téléchargé et relu en Python, rouverture, refus, récents, menu, DXF, Spotlight), t182 mis à jour (14 points), t181, t180, t177, t179, t166, t173.
+- **Pas vérifié** : **rien dans Vectorworks** (je n'ai pas le logiciel : le DXF est écrit selon la norme R12, les colonnes Spotlight sont les noms de champs habituels, à faire correspondre à l'import) ; les perches et les gradins ne sont pas dans le DXF ; pas d'export 3D autre que le MVR ; les médias (vidéos, images des écrans) ne sont pas dans le `.sfproj` ; un projet récent est une copie gardée dans le navigateur, pas un lien vers le fichier (si le fichier est modifié ailleurs, le récent ne le sait pas) ; l'association du `.sfproj` à StageFactory dans Windows et macOS (double-clic) n'est pas faite.

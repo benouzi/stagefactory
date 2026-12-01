@@ -66,6 +66,7 @@ export function activate(api){
 | `api.hook('used', fn)` | Le projet a besoin du module. |
 | `api.hook('list', fn)` | Des lignes dans la liste des objets : `{ label, sub, head, open }`. |
 | `api.hook('summary', fn)` | Une ligne dans le résumé du projet. |
+| `api.hook('planLines', fn)` | Des traits pour l'export DXF du plan : `{ a: [x, z], b: [x, z], layer }`. |
 | `api.hook('videoSrc', fn)` | Les sources vidéo dont le module lit l'image. |
 | `api.data(clé)` | Les données du module dans le projet. |
 | `api.setDomain(clé)`, `api.toast(texte)` | Ouvrir un onglet, afficher un message. |

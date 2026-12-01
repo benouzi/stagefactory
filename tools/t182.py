@@ -16,10 +16,12 @@ def route(r):
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); pg=b.new_page(viewport={'width':1500,'height':900}); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.route('**/*',route); pg.set_default_timeout(240000)
     pg.goto(BASE); pg.wait_for_function("window.STAGE && document.querySelector('#loader').style.display==='none'"); ev=pg.evaluate
-    chk('première visite : la démonstration s\'ouvre', '?demo' in pg.url and ev("STAGE.S.objs.length")>20, [pg.url, ev("STAGE.S.objs.length")])
+    chk('première visite : un projet vide, pas de redirection', '?demo' not in pg.url and ev("STAGE.S.objs.length")==0, [pg.url, ev("STAGE.S.objs.length")])
     pg.wait_for_function("document.querySelector('#modal').style.display!=='none' && /version web/i.test(document.querySelector('#modal').innerText)", timeout=30000)
     t=ev("document.querySelector('#modal').innerText"); chk('accueil : ce que la version installée apporte, et le bouton pour devenir testeur', 'DMX' in t and 'testeur' in t.lower() and ev("document.querySelector('#modal a[data-web=go]').href")=='https://exemple.test/alpha', t[:150])
-    pg.click('#modal [data-web="close"]'); chk('« Essayer tout de suite » ferme l\'accueil', ev("document.querySelector('#modal').style.display")=='none')
+    pg.click('#modal [data-web="demo"]'); pg.wait_for_function("STAGE.S.objs.length>20", timeout=60000); chk('« Ouvrir la démonstration » ferme l\'accueil et charge la démo', ev("document.querySelector('#modal').style.display")=='none')
+    with pg.expect_download() as dl: pg.keyboard.press('Control+s')
+    chk('Ctrl+S sur le web : un fichier .sfproj', dl.value.suggested_filename.endswith('.sfproj'), dl.value.suggested_filename)
     chk('rappel discret dans la barre du bas', ev("document.querySelector('#webPill').textContent")=="Version web · obtenir l'alpha"); pg.click('#webPill'); chk('il rouvre l\'accueil', ev("document.querySelector('#modal').style.display")!='none'); pg.click('#modal [data-web="close"]')
     ev("STAGE.setLive(true)"); pg.wait_for_timeout(4000); chk('le mode spectacle tourne', ev("APP.live")==True); ev("STAGE.setLive(false)")
     pg.wait_for_function('window.PLUGINS && PLUGINS.ready'); ev("PLUGINS.enable('led-garagecube')"); pg.wait_for_function('window.GCLED', timeout=30000); chk('le module d\'exemple se charge aussi sur le web', ev("!!document.querySelector('#doms [data-dom=\"led\"]')"))
