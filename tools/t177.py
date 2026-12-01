@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b,pg,errs=open_app(p,1500,900); ev=pg.evaluate
     pg.wait_for_function('window.DOCK && window.GCLED && window.PLAN && window.DMX'); ev("try{PLAN.P.on&&PLAN.toggle(false)}catch(e){}"); ev("DOCK.setDomain('led')"); pg.wait_for_timeout(600)
     chk('onglet LED : le panneau s\'ouvre', ev("getComputedStyle(document.querySelector('#gcPanel')).display")=='block')
-    chk('trois outils dans la barre', ev("[...document.querySelectorAll('#rail [data-t]')].map(b=>b.dataset.t).filter(t=>t.startsWith('gc')).length")==3)
+    chk('six outils LED dans la barre', ev("[...document.querySelectorAll('#rail [data-t]')].map(b=>b.dataset.t).filter(t=>t.startsWith('gc')).length")==6)
     # --- tracé à la souris dans la vue 3D, sur le plan de face
     ev("(()=>{APP.camera.position.set(0,2,9);APP.orbit.target.set(0,2,-2);APP.orbit.update()})()"); pg.wait_for_timeout(300)
     pg.click('#rail [data-t="gcdraw"]'); chk('outil de tracé armé', ev("GCLED.mode")=='draw')

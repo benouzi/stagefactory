@@ -1198,7 +1198,7 @@ function bindCanvas(){
   // double-clic sur un objet : l'Atelier s'ouvre sur tous ses réglages
   cv.addEventListener('dblclick', e => { if (A.mode === 'walk' || A.measuring || UI.placing || UI.aiming) return; const id = pickObj(e), cu = A.pickCurtain ? A.pickCurtain(e) : null; if (cu && cu.d < pickObj.d) return void A.selectCurtain(cu.slot); if (!id) return; UI.tab = 'prop'; select([id]); A.toggleConsole(true); const pn = document.querySelector('#console .body, #console'); if (pn) pn.scrollTop = 0; });
   cv.addEventListener('pointerup', e => {
-    if (!down || down.b !== 0 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || A.mode === 'walk' || A.measuring || gizmo.dragging || gizmoR.dragging || window.PONTS?.tl || window.GCLED?.mode) return;
+    if (!down || down.b !== 0 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || A.mode === 'walk' || A.measuring || gizmo.dragging || gizmoR.dragging || window.PONTS?.tl || window.GCLED?.mode || window.DOCK?.cadre) return;
     if (UI.placing){ const h = pickScene(e, false); if (h){ place(UI.placing, h); if (!e.shiftKey){ UI.placing = null; render(); } } return; }
     if (UI.aiming){ const h = pickScene(e, true); if (h) aimAt(h.point); UI.aiming = false; render(); return; }
     let id = pickObj(e); const cu = A.pickCurtain ? A.pickCurtain(e) : null;          // un rideau devant l'objet visé se sélectionne à sa place

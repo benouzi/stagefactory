@@ -1375,3 +1375,19 @@ Benjamin : « tu peux pousser tous les lots de l'outil LED, je veux un outil pou
 - **Documents** : `docs/etat-des-lieux-2026-12-01.md` (état par métier, jamais vérifié, idées numérotées, doutes) ; `docs/site-alpha/textes.md` et `docs/site-alpha/captures/` (14 images) pour le site de l'alpha. Captures manquantes : vidéo (aucune démo avec vidéoprojecteur), structures.
 - **Pas vérifié** : tout ce qui est au point 5 de l'état des lieux ; la lueur d'ambiance sur une vraie carte ; `led_garagecube` appelé par le vrai connecteur (seulement par `AI.TOOLS` dans la page) ; le pivot et le cadre de sélection sur écran tactile.
 - L'environnement de travail a redémarré une fois vers 2 h 10 : rien de perdu.
+
+## 144. 4.75.2 — retours de Benjamin sur l'outil LED, à 3 h du matin (1.12.2026)
+
+Ses mots : « quand pas de diffuseur on doit voir les dots des LED. Le dessin et la sélection ne sont pas du tout intuitifs, il faut plus d'outils dans la barre de gauche, qui doit agir un peu comme la section Dessin. On ne peut pas sélectionner à la souris, Ctrl+D, copier-coller, rectangle de sélection en 2D et 3D — fonction importante à ajouter pour tout le reste. La fenêtre LED passe sous les autres. La base est posée. »
+
+- **Cause du « on ne peut pas sélectionner »** : il fallait d'abord armer l'outil « Sélectionner », et sans outil armé aucune touche ne répondait. Maintenant **dans l'onglet LED il y a toujours un outil** : la flèche par défaut (`tool(null)` → `'sel'` tant que `DOCK.D.dom === 'led'`). Fermer le panneau ne rend plus l'outil. Échap : retour à la flèche, puis désélection.
+- **Barre de gauche de l'onglet LED** : flèche, cadre de sélection, tracé, cadre de barres (deux coins), polygone (centre puis sommet, nombre de côtés du panneau Formes), circuit à la main, panneau. Mêmes boutons en haut de l'onglet Dessin du panneau.
+- **Cadre de sélection dans la vue 3D** (`dock.js`, outil `cadre`, état `CAD`, `DOCK.cadre`) : dans TOUS les onglets, à côté de la flèche. Objets du projet (position de la tête projetée à l'écran, objets cachés ou verrouillés écartés) ; dans l'onglet LED : `GCLED.boxSel`. Maj : ajouter. Échap : rendre l'outil. `stage.js` ignore le clic quand le cadre est armé. Ne prend pas les ponts ni les formes dessinées.
+- **Plan et vue de face, onglet LED** : glisser dans le vide trace un cadre (`U.pb`), comme le plan le fait déjà pour les objets.
+- **Copier, couper, coller** : Ctrl+C, Ctrl+X, Ctrl+V (`U.clip`, des barres indépendantes ; collé sous le curseur si la souris a bougé dans la vue depuis moins de 4 s, sinon décalé). Ctrl+D marchait déjà mais demandait l'outil armé.
+- **Sans diffuseur** : ruban sombre + une pastille ronde par LED (60 par mètre) par `alphaMap` répétée (`dotMask`), la couleur restant une texture de `np` pixels. En RVB trois pastilles voisines ont la même couleur. Avant : une texture en plus proche voisin, illisible.
+- **Panneau** : `z-index` 25 (au-dessus des autres fenêtres, sous les boîtes de dialogue).
+- **Bogues trouvés en chemin** : `ST.select(null)` lève une erreur (il faut `[]`) — il était avalé par un `try` dans `tool()` ; `BufferGeometry.setFromPoints` de three 0.170 relit l'ancien nombre de points (ligne élastique : géométrie neuve à chaque fois).
+- **Essais** : t180 (22 points, tout à la souris et au clavier), t177 et t179 repassés.
+- **Pas vérifié** : le cadre 3D sur les objets avec les calques ; sur écran tactile ; l'aspect des pastilles sur sa carte (vues ici en capture rapprochée seulement) ; pas de relance de la suite complète après ces retouches de `dock.js` (seulement t177, t179, t180).
+- **Reste de sa demande, pas fait** : il parle d'un outil « encore à revoir ». À lui demander ce qui manque après essai — voir les questions de la réponse.
