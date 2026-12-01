@@ -107,7 +107,7 @@ function setupSession(){
     item.once('done', (ev, state) => { if (state === 'completed'){ const f = item.getSavePath(); lastDir = path.dirname(f); toast('Enregistré : ' + f); } else if (state === 'interrupted') toast('L\'enregistrement a échoué.', true); });
   });
 }
-ipcMain.on('sf-coque-info', e => { e.returnValue = { version: app.getVersion(), moteur: MOTEUR }; });
+ipcMain.on('sf-coque-info', e => { e.returnValue = { version: app.getVersion(), moteur: MOTEUR, essai: process.argv.some(a => /^--remote-debugging-port/.test(String(a))) }; });          /* essai : fenêtre pilotée par un outil d'essai (pas de carte de départ par défaut) */
 ipcMain.on('sf-moteur', (e, v) => { if (!MOTEURS.includes(v)) return; try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(MOTF(), JSON.stringify({ angle: v })); } catch (err){ console.error(err); return; } if (process.env.SF_NORELANCE) return; quitting = true; app.relaunch(); app.exit(0); });
 ipcMain.on('sf-edit', (e, c) => { if (['copy', 'paste', 'cut', 'selectAll', 'undo', 'redo'].includes(c)) try { e.sender[c](); } catch (_){ } });
 

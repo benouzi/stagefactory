@@ -17,7 +17,7 @@ A_PART = {
     't52': 'plans réels (DXF, DWG, PDF) déposés à la main', 't53': 'plan DXF réel', 't54': 'plans réels et fausse IA',
     't60': 'fiche technique réelle de la salle communale', 't75': 'catalogue complet déposé à la main', 't110': 'modèles 3D déposés à la main', 't112': 'fausse bibliothèque NDI à compiler',
 }
-ECRAN = {'t158', 't168'}                                    # fenêtre installée (Electron) : demandent un écran, donc xvfb-run
+ECRAN = {'t158', 't168', 't187'}                                    # fenêtre installée (Electron) : demandent un écran, donc xvfb-run
 ECHEC = re.compile(r'^(ÉCHEC|ECHEC) |(ÉCHECS|ECHECS)\s*:\s*(?!aucun)\S', re.M)
 def cle(f): return [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', os.path.basename(f))]
 def liste(): return sorted(glob.glob(os.path.join(ICI, 't[0-9]*.py')), key=cle)

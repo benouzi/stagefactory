@@ -307,8 +307,10 @@ export function initWS(A, ST){
     $('#stPos').textContent = o ? `X ${f2(o.pos[0])}  Z ${f2(o.pos[2])}  H ${f2(ST.posOf(o).y)}` : '';
     $('#stSnap').textContent = 'Pas : ' + (pref.snap ? (pref.snap < 1 ? Math.round(pref.snap * 100) + ' cm' : pref.snap + ' m') : 'libre');
     $('#stCfg').textContent = (A.venue.type === 'param' ? A.venue.name : A.config ? A.CONFIGS[A.config].label : 'Config. personnalisée') + ' · ' + S.objs.length + ' objets';
-    const sv = $('#stSave'); sv.classList.toggle('dirty', !!UI.dirty && ST.hasCloud()); sv.textContent = !ST.hasCloud() ? 'Sauvegarde locale auto' : UI.dirty ? '● Non enregistré en ligne' : UI.savedAt ? 'Enregistré en ligne' : 'Sauvegarde locale auto';
-    sv.title = S.name; }); }
+    const sv = $('#stSave'); const mod = (UI.rev || 0) !== (UI.savedRev || 0), hh = t => new Date(t).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' });          /* 4.79 : l'état du projet se lit dans la barre du bas, dans tous les cas */
+      sv.classList.toggle('dirty', ST.hasCloud() ? !!UI.dirty : mod);
+      sv.textContent = ST.hasCloud() ? (UI.dirty ? '● Non enregistré en ligne' : UI.savedAt ? 'Enregistré en ligne' : 'Sauvegarde locale auto') : UI.savedAt ? (mod ? '● Modifié depuis ' + hh(UI.savedAt) : 'Enregistré à ' + hh(UI.savedAt)) : mod ? '● Pas encore enregistré' : 'Sauvegarde locale auto';
+    sv.title = S.name + (ST.hasCloud() ? '' : mod ? ' — Ctrl+S pour enregistrer. Une copie de secours est gardée automatiquement (Fichier → Reprendre le dernier projet).' : UI.savedAt ? ' — enregistré' : ''); }); }
   $('#stSnap').onclick = () => { const st = [0, .01, .05, .1, .25, .5, 1]; pref.snap = st[(st.indexOf(pref.snap) + 1) % st.length]; applySnap(); };
   $('#stSave').style.cursor = 'pointer'; $('#stSave').onclick = () => run('save');
   setInterval(status, 600);

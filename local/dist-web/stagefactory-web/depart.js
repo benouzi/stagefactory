@@ -5,7 +5,9 @@
 // Les réglages de l'alpha (nom de l'édition, adresse de contact, page « devenir testeur », adresse de vérification des versions) sont dans alpha.json.
 export function initDepart(A, ST){
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), $ = s => document.querySelector(s);
-  const cfg = () => window.SF_ALPHA || {}, veut = () => A.store.get('depart', true) !== false;
+  const cfg = () => window.SF_ALPHA || {};
+  // la carte s'affiche au démarrage tant qu'on ne l'a pas décochée — sauf dans un navigateur ou une fenêtre pilotés par un outil d'essai, où elle couvrirait les clics (là, il faut la demander : onex.depart = true)
+  const veut = () => A.store.get('depart', !(navigator.webdriver || (window.SF_COQUE && window.SF_COQUE.essai))) !== false;
   let el = null, maj = null;
   const charge = fetch('alpha.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(c => { window.SF_ALPHA = Object.assign({}, c && typeof c === 'object' ? c : {}, window.SF_ALPHA || {}); return window.SF_ALPHA; });
   const pret = async () => { for (let i = 0; i < 1500 && !(window.STAGE && window.WS && $('#loader') && $('#loader').style.display === 'none'); i++) await new Promise(r => setTimeout(r, 100)); };

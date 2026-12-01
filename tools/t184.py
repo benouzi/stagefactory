@@ -39,7 +39,7 @@ with sync_playwright() as p:
     chk('rapport.txt lisible', 'CE QUE DIT LE TESTEUR' in T and 'Le pont ne se pose pas' in T and '1 objet (lumière 1)' in T and 'Le projet est joint' in T, T[:600])
     pz=zipfile.ZipFile(io.BytesIO(z.read('projet.sfproj'))); chk('le projet joint est un .sfproj complet', 'Spot essai' in pz.read('projet.json').decode() and json.loads(pz.read('manifest.json'))['format']=='stagefactory-project')
     chk('image de la vue jointe (PNG)', z.read('vue.png')[:8]==b'\x89PNG\r\n\x1a\n' and len(z.read('vue.png'))>2000)
-    pg.wait_for_function("document.querySelector('#modal h1') && document.querySelector('#modal h1').textContent==='Fichier prêt'"); chk('fenêtre « fichier prêt »', 'personne qui t\'a invité' in ev("document.querySelector('#modal').innerText"))
+    pg.wait_for_function("document.querySelector('#modal h1') && document.querySelector('#modal h1').textContent==='Fichier prêt'"); t=ev("document.querySelector('#modal').innerText"); chk('fenêtre « fichier prêt » : dit à qui l\'envoyer', 'personne qui t\'a invité' in t or '@' in t, t[:200])
     pg.click('#modal [data-rt="fermer"]')
     r=ev("RETOURS.fichier({message:'x', projet:false, image:false}).then(async f=>{const z=await STAGE.zipLib(); return Object.keys(z.unzipSync(f.bytes)).sort()})")
     chk('sans projet ni image : deux fichiers', r==['rapport.json','rapport.txt'], r)
@@ -74,6 +74,7 @@ with sync_playwright() as p:
     pg.uncheck('#dpAuto'); chk('« afficher au démarrage » se décoche', ev("APP.store.get('depart')") is False); pg.click('#depart [data-dp="x"]')
     recharger(); pg.wait_for_timeout(2200); chk('décochée : plus de carte au démarrage', ev("!document.querySelector('#depart')"))
     # ---- nouvelle version et réglages d'alpha.json
+    pg.add_init_script("window.SF_MAJ_ESSAI=true")          # la vérification ne se fait que derrière la passerelle locale ; ici on la force
     pg.route('**/alpha.json', lambda r: r.fulfill(body=json.dumps({'nom':'Alpha 1','contact':'retours@exemple.test','testeur':'https://exemple.test/testeur','maj':'https://exemple.test/version.json'}), content_type='application/json'))
     VER={'v':'1.0.0'}; pg.route('**/api/maj', lambda r: r.fulfill(body=json.dumps({'version':VER['v'],'nom':'Alpha 2','url':'https://exemple.test/telecharger','notes':'Corrections.'}), content_type='application/json'))
     recharger(); pg.wait_for_timeout(4000); chk('version plus ancienne en ligne : rien n\'est annoncé', ev("!document.querySelector('#majPill') && !DEPART.maj"))

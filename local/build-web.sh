@@ -14,7 +14,7 @@ al = json.load(open(D + '/alpha.json', encoding='utf-8')); url = url or al.get('
 if url != al.get('testeur', ''): al['testeur'] = url; json.dump(al, open(D + '/alpha.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 ver = re.search(r"A\.version = '([\d.]+)'", open(D + '/app.js', encoding='utf-8').read()).group(1)
 # version.json : ce que la version installée lit pour annoncer « nouvelle version disponible » (adresse « maj » d'alpha.json)
-json.dump({'version': ver, 'nom': al.get('nom', ''), 'url': url, 'notes': ''}, open(D + '/version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+json.dump({'version': ver, 'nom': al.get('nom', ''), 'url': al.get('telechargement', '') or (url if url.startswith('http') else ''), 'notes': ''}, open(D + '/version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 head = '<meta name="description" content="StageFactory : prépare ton spectacle en 3D — salle, lumière, son, vidéo, structures — et vois le résultat avant le montage. Version web de l\'alpha.">\n' + ('' if idx else '<meta name="robots" content="noindex">\n')
 boot = '<script>window.SF_WEB = ' + json.dumps({'url': url, 'contact': ('écris à ' + al['contact']) if al.get('contact') else 'contacte Benjamin Ducrot'}, ensure_ascii=False) + ';</script>\n<script type="module" src="web.js"></script>\n'
 assert '<title>StageFactory</title>' in s and '</head>' in s

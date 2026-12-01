@@ -1,6 +1,7 @@
 {
   "nom": "Alpha 1",
-  "contact": "",
-  "testeur": "",
-  "maj": ""
+  "contact": "alpha@stagefactory.app",
+  "testeur": "mailto:alpha@stagefactory.app?subject=Devenir%20testeur%20de%20StageFactory",
+  "telechargement": "",
+  "maj": "https://stagefactory.app/web/version.json"
 }

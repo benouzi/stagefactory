@@ -15,6 +15,7 @@ def route(r):
     return r.fulfill(path=f,content_type=CT.get(os.path.splitext(f)[1],'application/octet-stream'))
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); pg=b.new_page(viewport={'width':1500,'height':900}); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.route('**/*',route); pg.set_default_timeout(240000)
+    pg.add_init_script("try{if(localStorage.getItem('onex.depart')===null)localStorage.setItem('onex.depart','true')}catch(e){}")          # 4.79 : comme un vrai visiteur (dans un navigateur piloté, la carte de départ ne s'affiche pas d'elle-même)
     pg.goto(BASE); pg.wait_for_function("window.STAGE && document.querySelector('#loader').style.display==='none'"); ev=pg.evaluate
     chk('première visite : un projet vide, pas de redirection', '?demo' not in pg.url and ev("STAGE.S.objs.length")==0, [pg.url, ev("STAGE.S.objs.length")])
     pg.wait_for_selector('#depart', timeout=30000)          # 4.79 : la carte de départ fait l'accueil, avec son encart « version web »

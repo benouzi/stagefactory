@@ -25,7 +25,7 @@ def open_app(p, w=900, h=560, quality='basse'):
     # 4.79 : les essais tournent dans la disposition de l'utilisateur, les panneaux (Dockview). SF_OLD=1 : anciennes fenêtres, pour les essais qui portent sur elles (SF_DV=1 l'emporte).
     if os.environ.get('SF_OLD') and not os.environ.get('SF_DV'): pg.add_init_script("try{if(localStorage.getItem('onex.dv')===null){localStorage.setItem('onex.dv','false');localStorage.setItem('onex.dvMig','453')}}catch(e){}")
     if not os.environ.get('SF_NOPLUG'): pg.add_init_script("try{if(localStorage.getItem('onex.plugins')===null)localStorage.setItem('onex.plugins','[\"led-garagecube\"]')}catch(e){}")          # 4.76 : les essais de l'outil LED tournent avec son module chargé ; SF_NOPLUG=1 : aucun module, comme à l'installation
-    if not os.environ.get('SF_DEPART'): pg.add_init_script("try{if(localStorage.getItem('onex.depart')===null)localStorage.setItem('onex.depart','false')}catch(e){}")          # 4.79 : la carte de départ couvrirait la vue ; SF_DEPART=1 : comme au vrai premier lancement
+    if os.environ.get('SF_DEPART'): pg.add_init_script("try{if(localStorage.getItem('onex.depart')===null)localStorage.setItem('onex.depart','true')}catch(e){}")          # 4.79 : dans un navigateur piloté, la carte de départ ne s'affiche pas d'elle-même (elle couvrirait la vue) ; SF_DEPART=1 : comme au vrai premier lancement
     if os.environ.get('SF_INIT'): pg.add_init_script(os.environ['SF_INIT'])
     pg.goto(BASE+'index.html'+('' if os.environ.get('SF_BLANK') else '?demo'))
     pg.wait_for_function("window.STAGE && document.querySelector('#loader').style.display==='none'",timeout=240000)

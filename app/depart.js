@@ -5,7 +5,9 @@
 // Les réglages de l'alpha (nom de l'édition, adresse de contact, page « devenir testeur », adresse de vérification des versions) sont dans alpha.json.
 export function initDepart(A, ST){
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), $ = s => document.querySelector(s);
-  const cfg = () => window.SF_ALPHA || {}, veut = () => A.store.get('depart', true) !== false;
+  const cfg = () => window.SF_ALPHA || {};
+  // la carte s'affiche au démarrage tant qu'on ne l'a pas décochée — sauf dans un navigateur ou une fenêtre pilotés par un outil d'essai, où elle couvrirait les clics (là, il faut la demander : onex.depart = true)
+  const veut = () => A.store.get('depart', !(navigator.webdriver || (window.SF_COQUE && window.SF_COQUE.essai))) !== false;
   let el = null, maj = null;
   const charge = fetch('alpha.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(c => { window.SF_ALPHA = Object.assign({}, c && typeof c === 'object' ? c : {}, window.SF_ALPHA || {}); return window.SF_ALPHA; });
   const pret = async () => { for (let i = 0; i < 1500 && !(window.STAGE && window.WS && $('#loader') && $('#loader').style.display === 'none'); i++) await new Promise(r => setTimeout(r, 100)); };
@@ -57,7 +59,7 @@ export function initDepart(A, ST){
     else if (a === 'web') window.SFWEB && SFWEB.welcome(); });
 
   // nouvelle version : seulement dans la version installée (la version web est toujours la dernière). La passerelle lit l'adresse donnée dans alpha.json.
-  async function verifier(){ try { if (window.SF_WEB || !cfg().maj) return null; const r = await fetch('/api/maj', { cache: 'no-store' }); if (!r.ok) return null; const j = await r.json();
+  async function verifier(){ try { if (window.SF_WEB || !cfg().maj || !(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || window.SF_MAJ_ESSAI)) return null;          /* seulement derrière la passerelle locale */ const r = await fetch('/api/maj', { cache: 'no-store' }); if (!r.ok) return null; const j = await r.json();
       if (!j || !j.version || !plus(j.version, A.version)) return null; maj = { version: String(j.version).slice(0, 20), nom: String(j.nom || '').slice(0, 40), url: /^https?:\/\//.test(j.url || '') ? j.url : '', notes: String(j.notes || '').slice(0, 200) };
       const st = $('#status'); if (st && !$('#majPill')){ css(); const p = document.createElement('span'); p.id = 'majPill'; p.textContent = 'Nouvelle version ' + maj.version; p.title = 'Une version plus récente de StageFactory est disponible'; p.onclick = show; st.insertBefore(p, $('#stSel') || null); }
       if (el) show(); return maj; } catch (_){ return null; } }

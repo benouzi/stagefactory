@@ -22,13 +22,13 @@ with sync_playwright() as p:
     chk('aucune erreur', not errs, errs[:3]); b.close()
     # le dossier du module a été retiré : message clair, pas d'erreur muette
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); pg=b.new_page(viewport={'width':1100,'height':700}); pg.route('**/*',route); pg.route('**/plugins/dwg-libredwg/**', lambda r: r.fulfill(status=404,body=''))
-    pg.add_init_script("try{localStorage.setItem('onex.depart','false')}catch(e){}"); pg.set_default_timeout(240000); pg.goto(BASE+'index.html'); pg.wait_for_function("window.PLUGINS && PLUGINS.ready && window.FILES && document.querySelector('#loader').style.display==='none'")
+    pg.set_default_timeout(240000); pg.goto(BASE+'index.html'); pg.wait_for_function("window.PLUGINS && PLUGINS.ready && window.FILES && document.querySelector('#loader').style.display==='none'")
     r=pg.evaluate(LIRE); chk('module absent : message qui dit quoi faire', 'err' in r and "n'a pas pu être chargé" in r['err'] and 'DXF' in r['err'], r); b.close()
     # la version fabriquée, servie par la passerelle
     env=dict(os.environ,APPDATA='/tmp/appdata185',PORT='8796',ARTNET_PORT='16473',SACN_PORT='15581',SF_DATA='off'); g=subprocess.Popen(['node',D+'/serveur.js','--no-open'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT); time.sleep(2.5)
     try:
         b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); pg=b.new_page(viewport={'width':1300,'height':800}); er=[]; pg.on('pageerror',lambda e: er.append(str(e))); pg.on('console',lambda m: m.type=='error' and er.append(m.text)); pg.set_default_timeout(240000)
-        pg.add_init_script("try{localStorage.setItem('onex.depart','false')}catch(e){}"); pg.goto('http://localhost:8796/'); ev=pg.evaluate
+        pg.goto('http://localhost:8796/'); ev=pg.evaluate
         pg.wait_for_function("window.PLUGINS && PLUGINS.ready && window.FILES && document.querySelector('#loader').style.display==='none'"); ev(POSER); r=ev(LIRE)
         chk('version fabriquée : le dessin est lu par le module livré', 'n' in r and r['n']>=3 and ev("PLUGINS.list").count and any(x['id']=='dwg-libredwg' and x['state']=='on' for x in ev("PLUGINS.list")), r)
         chk('version fabriquée : aucune erreur de page', not [e for e in er if 'favicon' not in e], er[:3]); b.close()

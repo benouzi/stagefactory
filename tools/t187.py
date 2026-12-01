@@ -23,6 +23,7 @@ def wait(f,t=40,step=.25):
     return None
 ENV=dict(os.environ, APPDATA=T+'/appdata', SF_ROOT=ROOT, SF_NODE=shutil.which('node'), SF_USERDATA=T+'/coque', SF_DATA=T+'/donnees', SF_NO_OPEN='1', SF_ARGS=' '.join(GL), ARTNET_PORT='16464', SACN_PORT='15578')
 assert not port_open(), 'le port 8765 est déjà pris'
+os.makedirs(T+'/appdata/OnexPreviz'); json.dump({'coque':{'migr':'essai'}},open(T+'/appdata/OnexPreviz/config.json','w'))          # pas de page de reprise des anciens réglages : elle a son essai (t158)
 READY="window.STAGE && window.FILES && window.WS && document.querySelector('#loader').style.display==='none'"
 with sync_playwright() as p:
     def lancer(*fichiers):
@@ -39,7 +40,7 @@ with sync_playwright() as p:
     # 1. premier lancement, sans fichier : on y fabrique deux projets .sfproj
     e,b,pg=lancer(); ev=pg.evaluate
     chk('la fenêtre démarre ; elle sait recevoir un projet (onOuvrir)', ev("!!(window.SF_COQUE && typeof SF_COQUE.onOuvrir==='function')"))
-    pg.wait_for_timeout(1500); chk('au premier lancement : carte de départ sur un projet vide', ev("!!document.querySelector('#depart') && STAGE.S.objs.length===0")); ev("DEPART.hide()")
+    pg.wait_for_timeout(1500); chk('premier lancement : projet vide (fenêtre pilotée par l\'essai : pas de carte de départ devant)', ev("!document.querySelector('#depart') && STAGE.S.objs.length===0 && SF_COQUE.essai===true"))
     def fabriquer(nom,n,path):
         b64=ev("""async ([nom,n])=>{ STAGE.newProject ? 0 : 0; STAGE.S.objs.slice().forEach(o=>STAGE.unbuild&&0); STAGE.S.name=nom; const t=STAGE.LIBALL().find(t=>t.id==='spot'); STAGE.S.objs.length=0;
             for(let i=0;i<n;i++){const o=STAGE.defaults(t); o.pos=[i-2,5,0]; STAGE.S.objs.push(o);} const p=await FILES.pack(); let s=''; for(let i=0;i<p.bytes.length;i+=8192) s+=String.fromCharCode.apply(null,p.bytes.subarray(i,i+8192)); return btoa(s); }""",[nom,n]); open(path,'wb').write(base64.b64decode(b64))
