@@ -1,7 +1,7 @@
 # 4.75.0 — LED by garageCube : calculs seuls (node) — découpe, formes, câblage automatique, sens dessiné, regroupement, matériel.
 import subprocess, sys
 js=r'''
-import { gcSplit, gcShape, gcWire, gcBom, GC_SHAPES } from '/home/claude/app/gccalc.js';
+import { gcSplit, gcShape, gcWire, gcBom, GC_SHAPES } from '/home/claude/app/plugins/led-garagecube/gccalc.js';
 let ok=true; const chk=(n,c,i)=>{console.log((c?'ok  ':'ÉCHEC ')+n, c?'':JSON.stringify(i)); ok=ok&&!!c;}, D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 chk('découpe 2,75 m', gcSplit(2.75).join()==='1,1,0.5,0.25'); chk('découpe sans 25 cm', gcSplit(2.75,[1,.5]).join()==='1,1,0.5'); chk('trop court', gcSplit(.2).length===0);
 const E={ligne:1,cadre:4,poly:5,etoile:10,zigzag:5,eventail:5,grille:17,spirale:5,paralleles:5,tetra:6,cube:12,octa:12,dodeca:30,icosa:30,pyramide:8,prisme:15,tunnel:20};

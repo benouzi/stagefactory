@@ -19,7 +19,7 @@ try:
     chk('connecteur 1.4.0, consigne à jour', r['result']['serverInfo']['version'] == '1.4.0' and 'capture_vue' in r['result']['instructions'])
     rpc(m, {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, False)
     T = rpc(m, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'})['result']['tools']; names = [t['name'] for t in T]
-    chk('39 outils publiés, les nouveaux compris', len(T) == 39 and 'led_garagecube' in names and 'regler_camera' in names and 'capture_vue' in names, len(T))
+    chk('38 outils publiés (les modules ajoutent les leurs quand ils sont chargés)', len(T) == 38 and 'regler_camera' in names and 'capture_vue' in names, len(T))
     json.dump(T, open('/home/claude/local/mcp-tools.json', 'w'), ensure_ascii=False)          # liste de secours (logiciel fermé)
     call = lambda i, n, a: rpc(m, {'jsonrpc': '2.0', 'id': i, 'method': 'tools/call', 'params': {'name': n, 'arguments': a}})['result']
     r = call(3, 'regler_camera', {'cadrer': {'category': 'lum'}, 'azimut': 25, 'elevation': 20, 'enregistrer': 'Plan de feu'}); print(r['content'][0]['text'][:300]); j = json.loads(r['content'][0]['text'])
