@@ -99,3 +99,15 @@ StageFactory est construit par Benjamin Ducrot, régisseur général audiovisuel
 3. L'assistant : dire « Claude » sur la page, ou seulement « un assistant » ?
 4. Accès à l'alpha : formulaire, courriel, ou téléchargement libre ?
 5. Une vidéo courte en tête de page plutôt qu'une image fixe ?
+
+## Captures « l'outil en action » (ajoutées le 1.12 à 4 h, demandées par Benjamin)
+
+Faites dans un projet vide, pas dans la démonstration : on voit l'outil, son panneau et ce qu'il produit.
+
+- `05-son-line-array.jpg` : deux line arrays posés d'un clic ; à droite la coupe, avec la ligne de profil en gros plan et ses angles ; l'inspecteur donne le poids et le niveau à 10 et 20 m.
+- `10-structures.jpg` : un gril sur quatre tours posé d'un coup ; le plan le cote, l'inspecteur liste les pièces du fabricant.
+- `08-led-outil.jpg` : l'onglet LED — étoile, hexagone, cadre et icosaèdre, les circuits en couleur sur la vue de face, le tableau des univers.
+- `06-video.jpg` : un vidéoprojecteur et son écran ; le gabarit de projection sur le plan, la taille d'image et la luminosité dans l'inspecteur.
+- `03-lumiere-outil.jpg` : cinq lyres avec gobos et couleurs dans la fumée, en mode spectacle.
+
+À refaire de plus près si on veut de vraies images de promotion : chaque capture montre toute la fenêtre ; un recadrage sur l'outil serait plus parlant sur le site.
