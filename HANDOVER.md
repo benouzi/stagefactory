@@ -1413,3 +1413,7 @@ Réponses de Benjamin : cadre 3D sur les ponts et les formes aussi ; « comme da
 - **Ponts** : `PONTS.selectMany(ids, add)` (`ponts.js`, corps de `selectBox` sorti dans `selMany`). Le cadre 3D prend tous les ponts du cadre. Deux pièges : la profondeur d'un pont est `-a.y / 1000` ; la sélection est posée 40 ms après le relâcher, sinon le « clic » qui suit la vide.
 - **Essais** : t180 (55 points), t177, t179, t166, t173, t89, t147, t148.
 - **Pas vérifié** : la suite complète ; le menu d'options quand la barre est à droite (code prévu, pas rejoué) ; la lisibilité des titres en 7 px sur son écran.
+
+## 147. 4.75.5 — icônes en double dans la barre de gauche (1.12.2026, 10 h 10)
+
+Benjamin (capture) : « les 2 icônes se ressemblent trop » — Enceinte et Line array avaient le MÊME dessin. Vérifié par script dans les sept onglets : trois paires identiques. Corrigé dans `dock.js` : `larr` (quatre boîtes en banane), `kload` (perche avec trois charges), `kledcfg` (dalles et roue de réglage). Plus aucun doublon. Pas vérifié : les icônes proches sans être identiques (aligner / répartir, miroirs) — à son œil.
