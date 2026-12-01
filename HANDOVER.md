@@ -1471,3 +1471,12 @@ Benjamin : « prépare une version web du logiciel : pour tester l'alpha ce sera
 - **Essai** : t182 (12 points) sert le dossier seul sur un nom de domaine fictif, coupe tout le reste, et vérifie : démonstration à la première visite, accueil, bouton, mode spectacle, module LED, seconde visite sans redirection, aucune ressource extérieure, aucun appel à une passerelle.
 - **Pas fait** : la mise en ligne (il faut l'adresse, l'hébergement et l'accord de Benjamin : publier est son geste). Pas de mesure d'audience, pas de formulaire. Les installateurs ne sont pas refaits : ils sont identiques à la 4.76.2, numéro de version à part.
 - **Pas vérifié** : sur un vrai hébergeur (compression, types de fichiers `.wasm` et `.mjs`) ; sur téléphone et tablette ; dans Safari et Firefox (essais sous Chromium seulement) ; le temps de chargement sur une connexion ordinaire (38 Mo au total, mais seuls les fichiers utiles sont demandés).
+
+## 154. 4.77.1 — copie miroir avec options : sens, × 4, axes déplacés (1.12.2026, 13 h 50)
+
+Benjamin : « la copie miroir doit avoir des options, miroir × 4 par exemple, et le décalage de l'axe ».
+- `app.js` : réglage commun `A.mir = { mode: 'x' | 'z' | 'x4', ax, b }` gardé dans `onex.mirror`. `mirror(mode)` : cour / jardin (axe X = `ax`), lointain / face (second axe à `b`, ou au milieu de la sélection si vide), × 4 (trois copies, une par quadrant). Pan et orientation retournés selon le miroir. Les originaux et les copies restent sélectionnés. Fenêtre « Axes du miroir… » (`mirDialog`). Menu Édition : quatre entrées.
+- Barre de gauche : clic droit ou appui long sur Miroir → les trois sortes et « Axes du miroir… » (`A.mirOpts`).
+- Module LED : `G.mirror()` lit le même réglage ; pour des barres tracées de face, le second axe est une hauteur (miroir haut / bas), à plat une profondeur.
+- Pas fait : le miroir de l'onglet Dessin (il retourne la forme sur elle-même, sans copie ni axe).
+- Essais : t180 (64 points), t177, t179, t181, t166.
