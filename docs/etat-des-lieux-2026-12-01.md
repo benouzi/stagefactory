@@ -4,7 +4,7 @@ Fait par Claude pendant la nuit du 30.11 au 1.12, à la demande de Benjamin. Ce 
 
 ## 1. En bref
 
-- Le logiciel tient debout : **118 essais automatiques relancés cette nuit, 117 passent**. Le seul qui échoue (t142, ombres) échoue à cause d'un choix fait le 30.11 (nombre d'ombres fixe), pas d'une casse de cette nuit. Voir le point 4.
+- Le logiciel tient debout : **123 essais automatiques relancés cette nuit, 122 passent**. Le seul qui échoue (t142, ombres) échoue à cause d'un choix fait le 30.11 (nombre d'ombres fixe), pas d'une casse de cette nuit. Voir le point 4.
 - L'outil LED by garageCube est neuf : complet sur le papier, essayé à la souris ici, **jamais sur du vrai matériel**.
 - Le plus gros risque reste le même qu'avant : presque rien n'a été vu sur une vraie carte graphique ni sur le PC de Benjamin. La liste est au point 5.
 
