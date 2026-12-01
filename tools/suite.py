@@ -16,6 +16,7 @@ A_PART = {
     't45': 'fiches Titan (.d4) déposées à la main', 't46': 'bibliothèque Titan installée', 't47': 'bibliothèque Titan installée',
     't52': 'plans réels (DXF, DWG, PDF) déposés à la main', 't53': 'plan DXF réel', 't54': 'plans réels et fausse IA',
     't60': 'fiche technique réelle de la salle communale', 't75': 'catalogue complet déposé à la main', 't110': 'modèles 3D déposés à la main', 't112': 'fausse bibliothèque NDI à compiler',
+    't142': 'ombres : il attend 144 ombres, or leur nombre est fixe depuis le 30.11 (vitesse du mode spectacle, confirmée par Benjamin le 1.12) — à réécrire',
 }
 ECRAN = {'t158', 't168', 't187'}                                    # fenêtre installée (Electron) : demandent un écran, donc xvfb-run
 ECHEC = re.compile(r'^(ÉCHEC|ECHEC) |(ÉCHECS|ECHECS)\s*:\s*(?!aucun)\S', re.M)

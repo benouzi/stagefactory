@@ -1,13 +1,13 @@
 # Fabrication automatique de StageFactory (4.79.0).
 # - À la main (onglet Actions → « Essais et fabrication » → Run workflow) : fabrique le logiciel et lance toute la suite d'essais, répartie sur six machines.
-# - Sur une étiquette de version (v4.79.0, alpha-1…) : en plus, fabrique les installeurs Windows et Mac, et la version web,
+# - Sur une étiquette de version qui commence par v (v4.79.0…) : en plus, fabrique les installeurs Windows et Mac, et la version web,
 #   et les range dans une « Release » du dépôt, d'où on les télécharge.
 # Jamais lancé à chaque envoi de code : les minutes de calcul d'un dépôt privé sont comptées.
 name: Essais et fabrication
 on:
   workflow_dispatch:
   push:
-    tags: ['v*', 'alpha-*']
+    tags: ['v*']
 permissions:
   contents: write
 jobs:

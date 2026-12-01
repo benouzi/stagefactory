@@ -9,7 +9,7 @@ PROJ={'name':'Ancien projet LED','objs':[],'cues':[],'gc':{'bars':[{'id':'a1','a
 with sync_playwright() as p:
     b,pg,errs=open_app(p,1500,900); ev=pg.evaluate
     pg.wait_for_function('window.PLUGINS && PLUGINS.ready && window.DOCK')
-    chk('à l\'installation : aucun module chargé, pas d\'onglet LED', ev("typeof window.GCLED")=='undefined' and ev("!document.querySelector('#doms [data-dom=\"led\"]')") and ev("PLUGINS.list")==[{'id':'led-garagecube','name':'LED by garageCube','state':'off','src':'livré'}], ev("PLUGINS.list"))
+    chk('à l\'installation : aucun module chargé, pas d\'onglet LED', ev("typeof window.GCLED")=='undefined' and ev("!document.querySelector('#doms [data-dom=\"led\"]')") and sorted((x['id'],x['state'],x['src']) for x in ev("PLUGINS.list"))==[('dwg-libredwg','off','livré'),('led-garagecube','off','livré')], ev("PLUGINS.list"))          # 4.79 : deux modules livrés, aucun chargé
     chk('l\'assistant n\'a pas l\'outil LED', ev("AI.TOOLS.some(t=>t.name==='led_garagecube')")==False)
     # un projet de la 4.75 (barres à la racine) : ses données sont gardées, le logiciel propose le module
     ev("(d)=>STAGE.loadShow(d)",PROJ); pg.wait_for_function("document.querySelector('#modal').style.display!=='none' && document.querySelector('#modal').innerText.length>20", timeout=15000)
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     try:
         b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); pg=b.new_page(viewport={'width':1300,'height':800}); er=[]; pg.on('pageerror',lambda e: er.append(str(e))); pg.set_default_timeout(240000); pg.goto('http://localhost:8799/'); ev=pg.evaluate
         pg.wait_for_function("window.PLUGINS && PLUGINS.ready && window.DOCK && document.querySelector('#loader').style.display==='none'")
-        L=ev("PLUGINS.list"); chk('passerelle : le module livré et le module déposé sont trouvés', sorted((x['id'],x['src']) for x in L)==[('exemple-min','ajouté'),('led-garagecube','livré')], L)
+        L=ev("PLUGINS.list"); chk('passerelle : le module livré et le module déposé sont trouvés', sorted((x['id'],x['src']) for x in L)==[('dwg-libredwg','livré'),('exemple-min','ajouté'),('led-garagecube','livré')], L)          # 4.79 : le lecteur DWG est lui aussi un module livré
         chk('le dossier des modules est créé, avec son LISEZMOI', os.path.exists(data+'/plugins/LISEZMOI.txt') and ev("PLUGINS.dir").endswith('plugins'))
         ev("PLUGINS.enable('exemple-min')"); pg.wait_for_function('window.EXMIN===1', timeout=20000); pg.wait_for_timeout(400)
         chk('module déposé chargé : son onglet et son outil', ev("!!document.querySelector('#doms [data-dom=\"exmin\"]')")); pg.click('#doms [data-dom="exmin"]'); pg.wait_for_timeout(300); pg.click('#rail [data-t="exhello"]'); chk('son outil répond', 'Bonjour depuis un module' in ev("document.querySelector('#toast').textContent") and ev("document.querySelector('#rail .rt').textContent")=='Essai')

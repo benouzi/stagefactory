@@ -94,6 +94,6 @@ with sync_playwright() as p:
     # ---- 6. sans dossier de données (essais, version « zip ») : rien ne change
     g=gw(None); c=p.chromium.launch_persistent_context(T+'/nav3',args=GL,viewport={'width':1200,'height':800}); pg,e4=page(c)
     ok(pg.evaluate("SF_DISQUE.on") is False,'passerelle lancée sans dossier de données : la page reste sur le navigateur seul')
-    lab=pg.evaluate("(()=>{document.querySelector('#menus .mn').click();return [...document.querySelectorAll('#menuPop .mi')].map(x=>x.innerText).join('|')})()"); ok('Enregistrer en ligne' in lab and 'dossier de données' not in lab,'… et le menu garde ses anciens libellés')
+    lab=pg.evaluate("(()=>{document.querySelector('#menus .mn').click();return [...document.querySelectorAll('#menuPop .mi')].map(x=>x.innerText).join('|')})()"); ok('Enregistrer le projet (.sfproj)' in lab and 'dossier de données' not in lab,'… et le menu ne parle pas du dossier de données (depuis la 4.78.0, Ctrl+S y enregistre un fichier .sfproj)',lab[:200])
     c.close(); g.terminate(); g.wait()
 print('t160 :', 'RATÉ '+str(bad) if bad else 'tout passe'); sys.exit(1 if bad else 0)

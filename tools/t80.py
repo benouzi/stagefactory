@@ -20,12 +20,13 @@ with sync_playwright() as p:
     pg.keyboard.press('c'); pg.wait_for_timeout(120); ok(ev("DRAW.tl.k")=='circle','touche C : outil Cercle'); pg.mouse.click(*P(2,2)); pg.mouse.click(*P(3,2)); pg.wait_for_timeout(120)
     pg.keyboard.press('l'); pg.wait_for_timeout(100); ok(ev("DRAW.tl.k")=='poly','touche L : outil Tracé')
     # aimants : sommet, milieu, centre, perpendiculaire. La portée d'un aimant se compte en points d'écran : on fixe l'échelle du plan, sinon le résultat dépend de la taille de la fenêtre.
-    ev("PLAN.P.s=60")
+    s0=ev("PLAN.P.s"); ev("PLAN.P.s=60")
     q=ev("DRAW.snap(-3.97,1.03)"); lab=ev("DRAW.D.snapLab"); ok(q[:2]==[-4,1] and lab=='sommet','aimant sur un sommet',[q,lab])
     q=ev("DRAW.snap(-3.03,1.04)"); lab=ev("DRAW.D.snapLab"); ok(q[:2]==[-3,1] and lab=='milieu','aimant sur le milieu d\'un côté',[q,lab])
     q=ev("DRAW.snap(2.03,1.97)"); lab=ev("DRAW.D.snapLab"); ok(q[:2]==[2,2] and lab=='centre','aimant sur le centre du cercle',[q,lab])
     q=ev("DRAW.snap(-3.62,2.03,null,[-3.6,3.5])"); lab=ev("DRAW.D.snapLab"); ok(q[:2]==[-3.6,2] and lab=='perpendiculaire','aimant perpendiculaire à un côté',[q,lab])
     q=ev("DRAW.snap(-3.33,1.02)"); lab=ev("DRAW.D.snapLab"); ok(q[1]==1 and lab=='sur le trait','aimant sur le trait',[q,lab])
+    ev("PLAN.P.s=%s"%s0)          # on rend au plan son échelle : la suite de l'essai clique dedans
     q=ev("DRAW.snap(0.02,-0.03)"); ok(q[:2]==[0,-0.05] or q[:2]==[0,0] or q[:2]==[0,-.05],'hors aimant : grille',q)
     # tracé accroché au milieu puis perpendiculaire, à la souris
     pg.mouse.click(*P(-3.02,1.03)); pg.mouse.move(*P(-3,0)); pg.mouse.click(*P(-3,0)); pg.keyboard.press('Enter'); pg.wait_for_timeout(150)

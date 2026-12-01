@@ -96,7 +96,7 @@ export function initWS(A, ST){
     scene: { l: 'Scène en praticables…', run: () => ST.runAct('scene') },
     venuePipes: { l: 'Perches de l’environnement…', run: () => window.VENUE?.ui('pipes'), on: () => A.venue.type === 'param' },
     open: { l: 'Ouvrir un fichier…', k: 'Ctrl+O', run: () => ST.runAct('import') },
-    save: { l: () => DQ() ? 'Enregistrer le projet' : 'Enregistrer le projet (.sfproj)', k: 'Ctrl+S', run: () => ST.cloudSave() },
+    save: { l: () => DQ() ? 'Enregistrer le projet' : ST.hasCloud() ? 'Enregistrer en ligne' : 'Enregistrer le projet (.sfproj)', k: 'Ctrl+S', run: () => ST.cloudSave() },          /* 4.79 : en ligne (artefact), le libellé redit ce que fait Ctrl+S — il s'était perdu en 4.78.0 (t160) */
     reload: { l: () => DQ() ? 'Revenir au dernier enregistrement' : 'Revenir à la version en ligne', run: () => ST.cloudLoad() },
     dqList: { l: 'Projets enregistrés et sauvegardes…', run: () => DQ() ? dqList() : ST.toast('Le dossier de données n’existe que dans la version installée.', true) }, dqDir: { l: 'Ouvrir le dossier de données', run: () => DQ() ? dqDir('') : ST.toast('Le dossier de données n’existe que dans la version installée.', true) },
     migr: { l: 'Reprendre les réglages de l’ancienne fenêtre…', run: migrAsk },

@@ -56,6 +56,12 @@ Section "StageFactory"
   CreateShortCut "$SMPROGRAMS\StageFactory\Lisez-moi.lnk" "$INSTDIR\LISEZMOI.txt"
   CreateShortCut "$DESKTOP\StageFactory.lnk" "$INSTDIR\coque\StageFactory.exe" "" "$INSTDIR\icon.ico" 0
   WriteRegStr HKCU "Software\OnexPreviz" "InstallDir" "$INSTDIR"
+  ; 4.79 : un double-clic sur un projet .sfproj ouvre StageFactory (association pour cet utilisateur seulement)
+  WriteRegStr HKCU "Software\Classes\.sfproj" "" "StageFactory.Projet"
+  WriteRegStr HKCU "Software\Classes\StageFactory.Projet" "" "Projet StageFactory"
+  WriteRegStr HKCU "Software\Classes\StageFactory.Projet\DefaultIcon" "" "$INSTDIR\icon.ico"
+  WriteRegStr HKCU "Software\Classes\StageFactory.Projet\shell\open\command" "" '"$INSTDIR\coque\StageFactory.exe" "%1"'
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayName" "StageFactory"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayVersion" "4.79.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "Publisher" "Benjamin Ducrot"
@@ -75,4 +81,6 @@ Section "Uninstall"
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz"
   DeleteRegKey HKCU "Software\OnexPreviz"
+  DeleteRegKey HKCU "Software\Classes\StageFactory.Projet"
+  DeleteRegValue HKCU "Software\Classes\.sfproj" ""
 SectionEnd

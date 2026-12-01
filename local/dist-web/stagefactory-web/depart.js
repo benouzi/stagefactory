@@ -59,7 +59,7 @@ export function initDepart(A, ST){
     else if (a === 'web') window.SFWEB && SFWEB.welcome(); });
 
   // nouvelle version : seulement dans la version installée (la version web est toujours la dernière). La passerelle lit l'adresse donnée dans alpha.json.
-  async function verifier(){ try { if (window.SF_WEB || !cfg().maj) return null; const r = await fetch('/api/maj', { cache: 'no-store' }); if (!r.ok) return null; const j = await r.json();
+  async function verifier(){ try { if (window.SF_WEB || !cfg().maj || !(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || window.SF_MAJ_ESSAI)) return null;          /* seulement derrière la passerelle locale */ const r = await fetch('/api/maj', { cache: 'no-store' }); if (!r.ok) return null; const j = await r.json();
       if (!j || !j.version || !plus(j.version, A.version)) return null; maj = { version: String(j.version).slice(0, 20), nom: String(j.nom || '').slice(0, 40), url: /^https?:\/\//.test(j.url || '') ? j.url : '', notes: String(j.notes || '').slice(0, 200) };
       const st = $('#status'); if (st && !$('#majPill')){ css(); const p = document.createElement('span'); p.id = 'majPill'; p.textContent = 'Nouvelle version ' + maj.version; p.title = 'Une version plus récente de StageFactory est disponible'; p.onclick = show; st.insertBefore(p, $('#stSel') || null); }
       if (el) show(); return maj; } catch (_){ return null; } }
