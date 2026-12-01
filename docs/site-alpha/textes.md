@@ -19,7 +19,7 @@ Proposition à relire par Benjamin. Les textes décrivent ce que le logiciel fai
 
 **Bouton** : Demander l'accès à l'alpha
 
-Capture : `01-concert.jpg`
+Capture : `01-concert-3.jpg` (refrain) ou `01-concert-1.jpg` (couplet), image seule sans interface
 
 ## 2. Trois promesses
 
@@ -37,7 +37,7 @@ Capture : `02-salle-plan.jpg`
 ### La lumière
 Une bibliothèque de projecteurs génériques et de références de fabricants, les fiches GDTF avec leurs vrais modes, gobos et roues. Le rendu montre les faisceaux dans la fumée, les ombres, l'iris, les couteaux, le prisme. Un bouton fait passer de la vue de travail au mode spectacle.
 
-Capture : `03-lumiere.jpg`
+Capture : `03-lumiere-1.jpg` ou `03-lumiere-2.jpg` (à refaire de plus près : le plateau est petit dans l'image)
 
 ### Le pupitre et le DMX
 Un pupitre intégré pour les mémoires, les groupes et les effets. Ou ta vraie console : StageFactory reçoit l'Art-Net et le sACN, et vérifie le patch (adresses, chevauchements, univers reçus).
@@ -52,22 +52,22 @@ Capture : `05-son.jpg`
 ### La vidéo
 Des vidéoprojecteurs réels avec leurs optiques : distance, décalage, quatre coins. Jusqu'à seize projecteurs en même temps, raccord avec fondu de bord, mapping sur des volumes. Les sources arrivent en direct : fichier, caméra, écran, NDI.
 
-Capture : `06-video.jpg`
+Capture : à faire (aucune des démonstrations ne contient de vidéoprojecteur : il faut un projet d'exemple)
 
 ### Le mur LED
 Choisis la dalle du fabricant, donne la taille du mur : StageFactory compte les dalles, trace le câblage du signal et de l'alimentation, sort la liste de matériel et les plans à imprimer.
 
-Capture : `07-mur-led.jpg`
+Captures : `07-mur-led.jpg` (dalles), `07-mur-led-signal.jpg` (câblage du signal)
 
 ### Les barres LED by garageCube
 Un outil à part pour les barres sfx-01. Tu traces une ligne, elle se découpe en barres de 1 m, 50 cm et 25 cm. Formes toutes faites, solides, motifs répétés. L'outil câble les circuits, compte le matériel et allume les barres : contenu d'essai, vidéo, ou l'Art-Net de MadMapper.
 
-Captures : `08-led-garagecube.jpg`, `09-led-cablage.jpg`
+Captures : `08-led-scene-1.jpg` (barres sur le plateau du concert, image seule), `08-led-garagecube.jpg` (l'outil et ses formes), `09-led-cablage.jpg` (circuits en couleur sur la vue de face)
 
 ### Les structures et le rigging
 Ponts découpés en éléments du fabricant, points d'accroche, moteurs. Les charges se calculent par perche et par point, avec des alertes quand on dépasse.
 
-Capture : `10-structures.jpg`
+Capture : à faire
 
 ### Les plans et les documents
 Plan, coupe et vue de face à l'échelle, cotes, cartouche. Publication en PDF, listes de matériel, patch, export MVR pour les autres logiciels.

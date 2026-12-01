@@ -1,4 +1,4 @@
-// Outil « LED by garageCube » — 4.75.0. Cahier des charges : docs/outil-led-garagecube.md. Les calculs (découpe, formes, câblage, matériel) sont dans gccalc.js.
+// Outil « LED by garageCube » — 4.75.1. Cahier des charges : docs/outil-led-garagecube.md. Les calculs (découpe, formes, câblage, matériel) sont dans gccalc.js.
 // Une installation = des barres sfx-01 (1 m, 50 cm, 25 cm), chacune avec un sens (entrée en a, sortie en b), un type (RVB : 20 pixels par mètre ; blanc pur : 60 points par mètre),
 // un diffuseur (blanc, capot transparent, nu) et une orientation de sa face lumineuse. On les trace en ligne brisée, on pose des formes toutes faites, on répète des motifs (instances),
 // puis l'outil câble (circuits de 8 m, un univers chacun), compte le matériel et allume les barres : contenu d'essai, image d'une source vidéo, ou Art-Net reçu (MadMapper).
