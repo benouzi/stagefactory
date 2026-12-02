@@ -38,7 +38,7 @@ with sync_playwright() as p:
     # vue 3D externe
     with pg.expect_popup() as pop: ev("WINS.ext3d()")
     w=pop.value; w.wait_for_selector('video'); pg.wait_for_timeout(600)
-    ok(ev("WINS.extOpen()") and ev("document.body.classList.contains('ext3d')") and ev("[VW(),VH()]")==[1400,860],'fenêtre externe ouverte, vue 3D en plein cadre',w.title())
+    ok(ev("WINS.extOpen()") and ev("document.body.classList.contains('ext3d')") and ev("[VW(),VH()]")==w.evaluate("[innerWidth,innerHeight]"),'fenêtre externe ouverte, la vue 3D prend sa taille (4.85)',(w.title(),ev("[VW(),VH()]"),w.evaluate("[innerWidth,innerHeight]")))
     ev("APP.renderer.render(APP.scene,APP.persp)"); ok(w.evaluate("!!document.querySelector('video').srcObject && document.querySelector('video').srcObject.getVideoTracks().length")==1,'image de la vue 3D envoyée')
     c0=ev("APP.persp.position.toArray().map(v=>+v.toFixed(2))"); w.set_viewport_size({'width':1000,'height':600}); w.mouse.move(500,300); w.mouse.down(); w.mouse.move(640,340,steps=5); w.mouse.up(); ev("APP.orbit.update()")
     c1=ev("APP.persp.position.toArray().map(v=>+v.toFixed(2))"); ok(c0!=c1,'souris relayée : la caméra tourne depuis la fenêtre externe',[c0,c1])

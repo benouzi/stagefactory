@@ -1640,6 +1640,17 @@ Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'insta
 
 La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
 
+## 161. La vue 3D sur un autre écran — 4.85.0 (2.12.2026, 21 h 58 : « la prochaine fonction c'est séparer la vue 3D. Il faut pouvoir l'enlever et la mettre sur un 2e écran »)
+
+- La fonction existait (`WINS.ext3d`, menu Affichage) mais faisait l'inverse : 3D en plein cadre dans la fenêtre principale (`body.ext3d{--vw:100vw;--vhh:100vh}`), panneaux cachés, copie vidéo ailleurs. Refaite dans `app/wins.js`.
+- Principe gardé : le canevas WebGL ne change pas de document (trop d'écouteurs sur `window` / `document`) ; l'autre fenêtre (`window.open`, nom `stagefactory3d`) montre `canvas.captureStream(60)` dans une `<video>`. Mesuré dans t199 : les images continuent d'arriver alors que le canevas est entièrement couvert ici.
+- Nouveau : le canevas prend la taille de l'autre fenêtre (`--ew`, `--eh` posés sur `body`, `body.ext3d` les recopie dans `--vw` / `--vhh` ; `VW()` / `VH()` = taille de l'autre fenêtre) ; un fond (`body.ext3d::before`) le cache ici ; `#extNote` au milieu. `PANELS.ext3d(true)` (panels.js) : mémorise la disposition, ferme le panneau `v3d` (le « trou »), `reconcile` ne le remet pas, `valid()` l'accepte, la disposition n'est PAS enregistrée pendant ce temps ; `PANELS.ext3d(false)` : `fromJSON` de la disposition d'avant, puis `reconcile`. `PANELS.extOn()` (une fonction : un accesseur passé par `Object.assign` est figé à sa valeur du moment).
+- Relais : pointeurs, molette, double-clic, clic droit → `canvas.dispatchEvent` ; clavier → `document.body.dispatchEvent(new KeyboardEvent…)` (F11 et Échap en plein écran restent à l'autre fenêtre) ; étiquettes : `MutationObserver` sur `#labels`, recopié dans le `#labels` de l'autre fenêtre (mêmes coordonnées puisque même taille).
+- Barre de la vue (`view.js`) : bouton `data-vx` « ⇱ Autre écran » / « ⇲ Ramener la 3D ici » ; événement `ext3d` sur `window` à chaque bascule. `#dvRoot` descend à 86 px pendant ce temps. Les règles `body.ext3d #drawer / #libWin / #olWin {display:none}` sont retirées ; `DOCK.layout()` ne s'arrête plus sur `ext3d` quand Dockview est là.
+- Essais : `t199` (Dockview), `t55` adapté (anciennes fenêtres : la vue prend la taille de l'autre fenêtre). Suite complète : 144 essais, 141 bons en deux moitiés parallèles ; t61 et t169 (sensibles à la charge) repassés seuls : bons ; t182 avec la version web d'essai : bon. Livrée le 2.12.2026 à 23 h 55.
+- **Non essayé** : deux vrais écrans, la coque Electron (ouverture de la fenêtre, plein écran), un Mac. Avec les anciennes fenêtres (`dv` à faux), les panneaux ne se replacent pas.
+- **Idée de Benjamin pour la suite (22 h 01), à proposer en points avant tout travail** : « créer la salle avec son téléphone en filmant ».
+
 ## 160. FAIT (4.82, 4.83 et 4.84 livrées le 2.12.2026) — structures : cercles des catalogues, création procédurale, pendrillons (ouvert le 2.12.2026 à 13 h 26)
 
 Demande de Benjamin : « améliorer le module de construction de structure. Structure circulaire. Améliorer / ajouter des fonctions à la création procédurale. L'accroche de pendrillon aux structures. »

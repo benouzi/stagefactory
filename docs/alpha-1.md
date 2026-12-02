@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.84.0, 2 décembre 2026)
+# StageFactory — Alpha 1 (version 4.85.0, 2 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,20 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveauté de la 4.85.0 (2 décembre) : la vue 3D sur un autre écran
+
+Demande de Benjamin : « il faut pouvoir l'enlever et la mettre sur un 2e écran ».
+
+- **Comment** : bouton « ⇱ Autre écran » à droite de la barre de la vue 3D, ou menu Affichage → « Vue 3D sur un autre écran ». Une fenêtre s'ouvre : on la glisse sur l'autre écran, puis « Plein écran » (ou F11).
+- **Ce qui change** : la vue 3D QUITTE la fenêtre principale. Le plan, les listes, le patch, l'inspecteur prennent toute la place ; la barre de la vue (point de vue, Rendu, Étiquettes, Grille) reste en haut.
+  Avant la 4.85, c'était l'inverse : la 3D restait en grand dans la fenêtre principale, l'autre fenêtre n'en était qu'une copie, et les panneaux étaient cachés.
+- **Sur l'autre écran** : l'image en direct, à la taille exacte de la fenêtre (nette, sans bandes noires). La souris, la molette, le clic, le double-clic et le clavier y marchent
+  (tourner, zoomer, sélectionner, déplacer, Suppr, Ctrl + Z…). Les étiquettes y sont affichées.
+- **Revenir** : « ⇲ Ramener la 3D ici » (barre de la vue, ou milieu de la fenêtre principale), « Ramener » dans l'autre fenêtre, ou simplement la fermer. La disposition d'avant revient ;
+  un panneau ouvert ou fermé entre-temps le reste. La disposition enregistrée garde la 3D : au lancement suivant, tout est normal.
+- **Limites** : les menus qui s'ouvrent au clic droit dans la 3D et les bulles d'aide s'affichent dans la fenêtre principale, pas sur l'autre écran ; si la fenêtre principale est réduite
+  dans la barre des tâches, l'image de l'autre écran se fige (le navigateur met alors le logiciel en veille) ; un seul autre écran à la fois.
 
 ## Nouveautés et corrections de la 4.84.0 (2 décembre) : rideaux, pendrillons, frises
 

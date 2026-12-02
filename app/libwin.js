@@ -22,7 +22,7 @@ export function initLibWin(A, ST){
   #libWin.on{display:flex}#libWin .lw-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);cursor:move;user-select:none;font-weight:600}#libWin .lw-bar span{flex:1}#libWin .lw-bar a{cursor:pointer;color:var(--mute);font-weight:400}#libWin .lw-bar a:hover{color:var(--ink)}
   #libWin .lw-body{flex:1;overflow:auto;padding:8px 12px 12px}#libWin .lw-body .lib{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}#libWin h2{margin:10px 0 4px}#libWin .pf{max-width:560px}
   #libWin .lw-rs{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,var(--mute) 50%,var(--mute) 60%,transparent 60%,transparent 72%,var(--mute) 72%,var(--mute) 82%,transparent 82%)}
-  body.cine #libWin,body.ext3d #libWin{display:none!important}
+  body.cine #libWin{display:none!important}
   .lib-drop{outline:2px dashed var(--accent2,#f2a93b)!important;outline-offset:-3px}`; document.head.appendChild(css);
   // ---------------------------------------------------------------- fenêtre
   const win = document.createElement('div'); win.id = 'libWin'; win.innerHTML = '<div class="lw-bar"><span>Bibliothèque</span><a data-lw="dock" title="Remettre la bibliothèque dans le tiroir du bas">⇲ Ancrer</a></div><div class="lw-body"></div><div class="lw-rs" title="Redimensionner"></div>'; document.body.appendChild(win);

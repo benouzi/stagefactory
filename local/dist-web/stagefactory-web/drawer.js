@@ -15,7 +15,7 @@ export function initDrawer(A, ST){
   #drawer h2{margin:10px 0 4px} #drawer h2:first-child{margin-top:0} #drawer .pf{max-width:560px}
   #drawer table.t{width:100%;border-collapse:collapse} #drawer table.t th{position:sticky;top:-8px;background:var(--panel);z-index:1} .pa-t td:nth-child(3){white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
   .pa-t input,.pa-t select{background:var(--bg,#15171c);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:2px 4px;font:inherit;width:100%;box-sizing:border-box} .pa-t input[type=number]{width:64px} .pa-t tr.bad td{color:#ff8f8f} .pa-t tr.sel td{background:rgba(242,169,59,.10)} .pa-t td{cursor:default}
-  body.desk #drawer,body.cine #drawer,body.ext3d #drawer{display:none}
+  body.desk #drawer,body.cine #drawer{display:none}
   body.drw:not(.desk) #planWin:not(.fl){bottom:calc(var(--drh,30px) + 30px)!important} body.drw:not(.desk) #hud,body.drw:not(.desk) #aiPanel,body.drw:not(.desk) #audPanel{bottom:calc(var(--drh,30px) + 34px)!important} body.drw:not(.desk) #toast{bottom:calc(var(--drh,30px) + 44px)!important}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'drawer'; el.innerHTML = '<div id="drGrip"></div><div class="dr-tabs"></div><div id="drBody"></div>'; document.body.appendChild(el); document.body.classList.add('drw');
