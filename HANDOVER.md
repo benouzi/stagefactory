@@ -1640,6 +1640,24 @@ Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'insta
 
 La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
 
+## 160. EN COURS — structures : cercles des catalogues, création procédurale, pendrillons (ouvert le 2.12.2026 à 13 h 26)
+
+Demande de Benjamin : « améliorer le module de construction de structure. Structure circulaire. Améliorer / ajouter des fonctions à la création procédurale. L'accroche de pendrillon aux structures. »
+
+**Onze points proposés ; il a validé les points 3 à 11 et refusé 1 et 2** (« on n'invente pas des objets non existants, il faut se référer au catalogue des marques ») : pas de cercle ni d'arc dessiné librement, pas d'accroche placée librement sur un cercle.
+
+3. Données des cercles prises aux catalogues. 4. Nouvelles structures toutes faites : cercle suspendu, cercle sur tours, gril à plusieurs travées, pont en U, en carré, en croix. 5. Réglages en plus : ponts intermédiaires, porte-à-faux, hauteur par pont. 6. Une structure posée reste modifiable (on la rouvre, on change ses cotes). 7. Répéter (ligne, cercle) et miroir. 8. Créer une structure par l'assistant. 9. Pendrillon, frise ou cyclo accroché à un pont ou à un cercle : dessous, suit le pont, pèse dans ses charges. 10. Rideau le long d'un pont ou d'un cercle : lés de largeur réelle, ampleur, nombre de lés et métrage au matériel. 11. Rideau sur patience : ouverture réglable, pilotable par la conduite.
+
+**Ses deux décisions (13 h 35)** : (a) les cercles Prolyte « à la découpe » comptent comme objets existants, **à condition d'afficher la règle Prolyte à la création** ; (b) un poids absent du catalogue s'affiche « inconnu » (le cercle reste proposé).
+
+**Fait** : `app/truss-data.js` — `CIRCLES` (par gamme : cercles « pieces » à éléments fixes et cercles « decoupe »), `CIRCLE_RULE`, `CIRCLE_LOAD_NOTE`, `circleCuts(dMm)` ; tableau des charges admissibles du cercle Prolyte H30V (Ø 4 à 14 m, 3/4/6/8/10 points de suspension), lu deux fois sur prolyte.com. Global Truss F34 : références d'éléments seulement (poids vus chez un revendeur, non repris). Eurotruss FD34 : pas dans la bibliothèque, donc pas proposé.
+
+**Lecture du refus du point 2, dite à Benjamin sans objection** : l'accroche d'un cercle suit le catalogue — 3, 4, 6, 8 ou 10 points régulièrement espacés, rien d'autre.
+
+**Plan de livraison annoncé** : d'abord cercles et création procédurale (3 à 8), puis pendrillons (9 à 11). Ordre de travail prévu : (i) le cercle comme support `kind: 'circle'` dans `S.sups` (centre, diamètre, gamme, découpe, points, hauteur) : 3D, plan, matériel, charges du catalogue ; (ii) structures toutes faites en plus dans `sceno-core.js` (`planStructure`) ; (iii) structure modifiable, répéter, miroir, assistant ; (iv) pendrillons.
+
+**À ne pas oublier** : poids des éléments Global Truss et tableau de charges X30D à relever aux catalogues des fabricants ; Eurotruss FD34 demande d'abord la gamme droite.
+
 ## À faire à la prochaine mise à jour (liste tenue à jour ; ouverte le 1.12.2026, 19 h 41)
 
 - **Affichage du nom** : mettre « Alpha 1 » en grand et « fabrication 4.79.x » en petit (carte de départ, À propos, rapport de problème). Le numéro 4.x reste le numéro de fabrication ; les noms publics seront Alpha 1, Alpha 2, Bêta, puis 1.0. Benjamin a demandé de ne pas le faire maintenant.
