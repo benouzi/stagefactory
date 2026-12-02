@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.80.0, 1er décembre 2026)
+# StageFactory — Alpha 1 (version 4.81.0, 2 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,18 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveautés et corrections de la 4.81.0 (2 décembre)
+
+- **Barres LED, un effet par groupe** : sélectionner des barres, « + Groupe » dans l'onglet Image ; le groupe joue son propre réglage, étalé sur ses barres à lui.
+  Les mémoires d'effets gardent le réglage général et celui de chaque groupe.
+- **Mémoires d'effets au clavier** : Maj + 1 à 9, dans tous les onglets.
+- **Enchaînement** : les mémoires d'effets se suivent toutes seules, toutes les n secondes ou tous les n temps de la musique, à la suite ou au hasard.
+- **Conduite** : « Enregistrer l'état » d'une mémoire de la conduite garde aussi les effets des barres ; lancer la mémoire les rappelle, avec son temps de fondu.
+  Une case de l'onglet Image permet de s'en passer.
+- **Murs LED de même nom** : dans les listes, leur numéro d'objet les distingue.
+- **Connecteur Claude avec deux fenêtres StageFactory** : la commande attend la fenêtre utilisée en dernier quand elle est occupée
+  (avant : après 4 secondes sans nouvelles, elle partait dans l'autre fenêtre).
 
 ## Nouveautés et corrections de la 4.80.0 (1er décembre, suite des essais de Benjamin)
 

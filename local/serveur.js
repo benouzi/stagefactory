@@ -72,7 +72,13 @@ function imgRoute(p, req, res){
 }
 // ---------------------------------------------------------------- connecteur Claude (MCP) : mcp.js dépose des appels d'outils, la fenêtre les exécute
 const MCP = { q: [], wait: null, pend: new Map(), n: 0, lastPoll: 0, tools: null }, MCP_CACHE = path.join(path.dirname(CFG_FILE), 'mcp-tools.json');
-function mcpOwner(){ const now = Date.now(); let best = null, bf = -1; for (const [k, v] of (MCP.wins || new Map())){ if (!v.res && !(v.busy && now - v.seen < 90000) && now - v.seen > 4000) continue;          /* fenêtre fermée : plus d'attente en cours, ni commande en train de s'exécuter */ if (v.focus > bf || (v.focus === bf && v.res && !(best && MCP.wins.get(best).res))){ bf = v.focus; best = k; } } return best; }
+const MCP_ATTENTE = +process.env.MCP_ATTENTE_MS || 25000;          /* durée d'une attente de travail ; MCP_ATTENTE_MS pour les essais (tools/t193.py) */
+// une commande en file part dès que la fenêtre qui doit la recevoir attend du travail (elle vient de redemander, ou une autre fenêtre a pris le relais d'une fenêtre fermée)
+function mcpServe(){ while (MCP.q && MCP.q.length){ const own = mcpOwner(), w = own && MCP.wins.get(own); if (!w || !w.res) return; const r = w.res; w.res = null; clearTimeout(w.t); w.seen = Date.now(); w.busy = true; jsonOut(r, 200, MCP.q.shift()); } }
+setInterval(() => { try { mcpServe(); } catch (_){ } }, 1000).unref?.();
+function mcpOwner(){ const now = Date.now(); let best = null, bf = -1; for (const [k, v] of (MCP.wins || new Map())){ if (v.gone || (!v.res && now - v.seen > (v.busy ? 90000 : 40000))) continue;          /* fenêtre fermée : sa connexion s'est coupée (gone), ou plus aucun signe depuis longtemps.
+       4.81 : avant, une fenêtre sans attente en cours depuis 4 s passait pour fermée. Or une page occupée (gros projet, premier passage en mode spectacle, machine lente) met parfois plus de 4 s à redemander du travail :
+       la commande partait alors dans l'autre fenêtre. Maintenant la fenêtre utilisée en dernier garde la commande tant que sa connexion n'a pas été coupée ; la commande l'attend. */ if (v.focus > bf || (v.focus === bf && v.res && !(best && MCP.wins.get(best).res))){ bf = v.focus; best = k; } } return best; }
 function mcpRoute(p, req, res){
   const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
   if (p === '/api/mcp/info') return jsonOut(res, 200, { node: process.execPath, script: path.join(__dirname, 'mcp.js'), window: Date.now() - MCP.lastPoll < 40000, tools: (MCP.tools || []).length, platform: process.platform });
@@ -83,7 +89,7 @@ function mcpRoute(p, req, res){
   if (p === '/api/mcp/next'){ const q = new URL(req.url, 'http://x').searchParams, now = Date.now(), wid = q.get('w') || '_', foc = Math.max(+q.get('f') || 0, (MCP.foc && MCP.foc.get(wid)) || 0); MCP.lastPoll = now; if (!MCP.wins) MCP.wins = new Map(); for (const [k, v] of MCP.wins) if (now - v.seen > 40000 && !v.res) MCP.wins.delete(k);
     const old = MCP.wins.get(wid); if (old && old.res){ try { jsonOut(old.res, 200, {}); } catch (_){ } clearTimeout(old.t); } const w = { seen: now, focus: foc, res: null, t: null }; MCP.wins.set(wid, w);
     if (MCP.q.length && (mcpOwner() || wid) === wid){ w.busy = true; return jsonOut(res, 200, MCP.q.shift()); }
-    w.res = res; w.t = setTimeout(() => { if (w.res === res){ w.res = null; w.seen = Date.now(); MCP.lastPoll = Date.now(); jsonOut(res, 200, {}); } }, 25000); req.on('close', () => { if (w.res === res){ clearTimeout(w.t); w.res = null; } }); return; }
+    w.res = res; w.t = setTimeout(() => { if (w.res === res){ w.res = null; w.seen = Date.now(); MCP.lastPoll = Date.now(); jsonOut(res, 200, {}); } }, MCP_ATTENTE); const parti = () => { if (w.res === res){ clearTimeout(w.t); w.res = null; w.gone = Date.now(); mcpServe(); } }; req.on('close', parti); res.on('close', parti); return; }          /* parti : la page a coupé pendant l'attente (fenêtre fermée ou rechargée) */
   if (p === '/api/mcp/result' && req.method === 'POST') return void bodyOf(req).then(b => { const h = MCP.pend.get(b.id); if (h){ MCP.pend.delete(b.id); clearTimeout(h.t); jsonOut(h.res, 200, b.error ? { error: String(b.error) } : { result: b.result }); } jsonOut(res, 200, { ok: true }); });
   if (p === '/api/mcp/call' && req.method === 'POST') return void bodyOf(req).then(async b => { let own = mcpOwner();
     /* aucune fenêtre à l'écoute : si le logiciel vient d'être lancé (la page met quelques secondes à se brancher) ou si une fenêtre répondait il y a peu (page rechargée), on l'attend jusqu'à 10 s au lieu de répondre « fenêtre fermée » */

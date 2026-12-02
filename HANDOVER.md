@@ -1608,10 +1608,43 @@ Méthode : des suites d'opérations au hasard, à graine fixe, avec des invarian
 
 Le NDI d'un vrai émetteur sur un mur LED (fausse passerelle NDI dans l'essai) ; le sACN entre deux postes d'un vrai réseau (vraies trames, mais un seul poste) ; les effets sur de vraies barres ; les installeurs Windows et Mac (fabriqués, pas lancés).
 
+## 159. 4.81.0 — les cinq idées proposées après la 4.80.0 (2.12.2026, 9 h 55 – midi)
+
+Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'instant avec le module LED », puis à 9 h 54 : « en fait fais de 1 à 5 car ce sont de bonnes choses à faire, et on passera à la suite après ». Les cinq points de la liste « À faire » sont donc faits ; le détail est dans `docs/outil-led-garagecube.md` (section « Depuis la 4.81.0 »).
+
+1. **Mémoires d'effets rappelées par la conduite et au clavier.** Deux prises nouvelles pour les modules (`plugins.js`) : `cueRec(cue)`, appelée par `ENG.store(…, { look: true })` (`prog.js`, « Enregistrer l'état »), et `cueGo(cue, o)`, appelée par `ENG.go`. Le module LED range l'état complet des effets dans `cue.ext.gc` et le rappelle avec le fondu de la mémoire ; case « La conduite garde et rappelle les effets » (`S.ext.gc.cue`). Clavier : Maj + 1 à 9 (`onKey`, avant tout le reste, hors saisie), ajouté à la fenêtre des raccourcis.
+2. **Un effet par groupe de barres.** `S.ext.gc.zones`. `fxPrep()` range les barres par groupe et appelle `fxPrepSet()` pour chacun : chaque réglage s'étale sur ses propres barres. `paint()` prend pour chaque barre le réglage de son groupe (`zsOf`), avec son propre fondu (`U.zfd`). `setLook(k, fondu, idDuGroupe)`. Le groupe réglé dans le panneau est `U.zid` (attention : `U.zone` existait déjà, c'est la zone de plaquage de l'image). Les mémoires gardent `z` en plus de `look`.
+3. **Enchaînement des mémoires.** `S.ext.gc.seq`, `seqTick(dt)` dans la boucle. En secondes ou en temps de la musique (sans musique : 120 à la minute, le faux tempo des effets).
+4. **Murs LED de même nom** : `LEDX.label(o)` ajoute « · n° … » quand le nom n'est pas unique ; utilisé dans la liste du panneau Mur LED et dans la liste des sources des barres.
+5. **Connecteur à deux fenêtres** (`local/serveur.js`) : `mcpOwner()` ne tient plus pour fermée une fenêtre muette depuis 4 s. Une fenêtre est fermée quand sa connexion en attente se coupe (`gone`, posé par `close` sur la requête ou la réponse) ou après 40 s sans signe (90 s si elle exécutait une commande). La commande destinée à une fenêtre occupée reste en file ; `mcpServe()` la remet dès que cette fenêtre redemande du travail, ou à celle qui prend le relais (aussi appelée chaque seconde). `MCP_ATTENTE_MS` raccourcit l'attente de 25 s pour les essais.
+
+### Essais
+
+- `tools/t193.py` : le connecteur, directement sur la passerelle, sans page (fenêtre à l'écoute, fenêtre occupée 6 s, deux commandes de suite, fenêtre fermée). 14 secondes.
+- `tools/t194.py` : groupes, clavier, enchaînement, conduite, noms des murs, assistant, réouverture, projet de la 4.80.
+- `tools/t192.py` : les opérations au hasard créent, remplacent et suppriment aussi des groupes.
+- t157 (le vrai essai à deux fenêtres) passe seul au premier coup après la correction.
+
+### Suite complète (2.12, 10 h 20 – 11 h 40), copie figée, disposition panneaux
+
+139 essais en deux moitiés lancées ensemble : 134 passent pendant la suite. Les cinq tombés :
+
+- **t61, t111, t138, t169** : passent seuls (sensibles à la charge, déjà connus).
+- **t179** (boutons du module LED) : **une vraie régression de la 4.81 en cours**, rattrapée ici. Deux noms d'attributs que je venais d'ajouter existaient déjà dans le panneau : `data-gq` (réglages de l'onglet Formes) et `data-gz` (zone de l'image). Le bouton « Poser la forme » ne lisait plus ses réglages. Renommés `data-gy` (enchaînement, conduite) et `data-gg` (groupes) ; t194 garde deux contrôles contre ce piège. Leçon : avant d'ajouter un attribut `data-g…` ou un champ `U.…` dans `gcled.js`, chercher s'il existe (même chose arrivée avec `U.zone`).
+- Après cette correction, limitée à `gcled.js` : les 16 essais du module LED, du mur LED, des modules et de la passerelle repassés (t131, t133, t175, t177, t179, t180, t183, t186, t188 à t194) : tous bons. La suite entière n'a pas été relancée une seconde fois.
+- t182 (version web) : passé dans la suite avec la fabrication d'essai ; la vraie version web a été refabriquée ensuite.
+
+**Livré le 2.12 à 12 h 15** : les trois installeurs et la version web en 4.81.0.
+
+### Pas vérifié ici
+
+La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
+
 ## À faire à la prochaine mise à jour (liste tenue à jour ; ouverte le 1.12.2026, 19 h 41)
 
 - **Affichage du nom** : mettre « Alpha 1 » en grand et « fabrication 4.79.x » en petit (carte de départ, À propos, rapport de problème). Le numéro 4.x reste le numéro de fabrication ; les noms publics seront Alpha 1, Alpha 2, Bêta, puis 1.0. Benjamin a demandé de ne pas le faire maintenant.
 - **Gel des fonctions** : Benjamin essaie lui-même l'Alpha 1 de long en large et fait des captures pour le site. Rien de nouveau tant qu'il ne le demande pas : la fin du point 4 et les points 6, 7 et 8 attendent ses retours.
   Levé par lui le 1.12 au soir pour trois sujets seulement : module LED et mur LED, sACN, outil d'effets (point 158). Le reste est toujours gelé.
-- **Proposé à Benjamin après la 4.80.0, en attente de sa réponse** : (1) rappeler une mémoire d'effet depuis une mémoire de la conduite ou une touche ; (2) un effet par groupe de barres ; (3) des mémoires en séquence, au tempo ; (4) dans les listes, distinguer deux murs LED que l'on a renommés pareil (par leur numéro) ; (5) connecteur avec deux fenêtres ouvertes : attendre la fenêtre utilisée en dernier quand elle est occupée (course vue par t157, point 158).
+- **Les cinq idées proposées après la 4.80.0** : faites dans la 4.81.0 (point 159). Benjamin prépare la suite ; le reste est toujours gelé tant qu'il ne le demande pas.
+- **Idées notées en faisant la 4.81.0, pas proposées encore** : créer un groupe de barres depuis l'assistant ; l'enchaînement lancé ou arrêté par une mémoire de la conduite ; ranger t156 avec les essais tenus à part (il sort « bon » sans rien essayer ici).
 - **Texte du site** : `docs/site-alpha/textes.md` parle encore de « contenu d'essai » pour les barres LED — à reprendre dans le projet Claude « Site web », pas ici.

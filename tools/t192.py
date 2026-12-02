@@ -4,7 +4,7 @@
 #  B. circuits à la main : une instance supprimée emporte ses barres ; une instance détachée reste dans son circuit ;
 #  C. un nouveau mur LED ne prend jamais un nom déjà pris ;
 #  D. mur LED : Ctrl+Z rend la valeur d'avant pour un curseur, une couleur, un texte (avant : rien), en un seul pas ; même chose pour les curseurs de l'outil d'effets ;
-#  E. barres LED : 70 opérations au hasard ;  F. murs LED et sources invisibles : 30 opérations au hasard.
+#  E. barres LED : 70 opérations au hasard (4.81 : groupes de barres compris) ;  F. murs LED et sources invisibles : 30 opérations au hasard.
 import sys, os, json, time, random; sys.path.insert(0,'/home/claude/tools'); os.environ['SF_BLANK']='1'; os.environ['SF_NOLIVE']='1'
 from h import *
 ok=True
@@ -24,6 +24,7 @@ INVB=r"""()=>{ const out=[], G=GCLED, g=G.gc(); G.rebuild(); const E=G.eff(), W=
   for(const id of G.U.sel) if(!ids.has(id)) out.push('sélection fantôme '+id);
   for(const i of g.inst){ if(!g.bars.some(b=>i.of.includes(b.g))) out.push('instance orpheline '+i.id); if(!i.m.every(Number.isFinite)) out.push('matrice non finie'); }
   for(const c of g.wire.man) for(const id of c) if(!ids.has(id)) out.push('circuit à la main : barre inconnue '+id);
+  { const vu=new Set(); for(const z of g.zones) for(const id of z.ids){ if(!ids.has(id)) out.push('groupe : barre inconnue '+id); if(vu.has(id)) out.push('barre dans deux groupes '+id); vu.add(id); } for(const r of G.RTB.values()) if(!r.fx||!(r.fx.bn>=1)) { G.paint(true); if(!r.fx) out.push('barre sans préparation d\'effet'); break; } }
   try{ G.paint(true); for(const r of G.RTB.values()) for(let i=0;i<r.buf.length;i++) if(!(r.buf[i]>=0&&r.buf[i]<=255)){ out.push('canal hors plage'); break; } }catch(e){ out.push('peinture : '+e.message); }
   try{ G.panel(); }catch(e){ out.push('panneau : '+e.message); } try{ const h=G.docHtml(); if(!h||h.length<200) out.push('fiche vide'); }catch(e){ out.push('fiche : '+e.message); }
   return out; }"""
@@ -41,10 +42,11 @@ OPB=r"""([name,r])=>{ const G=GCLED, g=G.gc(), E=G.eff(), ids=E.map(b=>b.id), pi
     case 'effect': G.U.ef={...G.U.ef,r0:r[1]*90,r1:r[2]*360,amp:r[3]*90,cyc:.5+r[4]*2,dx:r[5]-.5,dy:r[6]-.5,dz:r[7]-.5,ang:r[8]*180,ax:F(['x','y','z'],9),k:.5+r[10]*2,wamp:r[11],wax:F(['x','y','z'],1),wal:F(['x','y','z'],2)}; G.effect(F(['prog','rvague','rhas','aim','rzero','esc','vrille','vague','has','eclat'],0)); break;
     case 'copy': G.copy(); break; case 'paste': G.paste(); break;
     case 'kind': G.panel(); setB('kind',F(['rgb','white'],0)); break; case 'diff': G.panel(); setB('diff',F(['blanc','transp','nu'],0)); break; case 'or': G.panel(); setB('or',F(['public','ext','int','haut','bas','libre','pt'],0)); break; case 'roll': G.panel(); setB('roll',String(Math.round(r[0]*360-180))); break;
+    case 'zone': { G.U.tab='img'; G.panel(); const e=document.querySelector('#gcPanel [data-ga='+(r[0]<.6?'zadd':r[0]<.8?'zset':'zdel')+']'); if(e&&!e.disabled) e.click(); G.U.tab='des'; G.panel(); break; }
     case 'man': { const id=ids.length?ids[Math.floor(r[0]*ids.length)]:null; if(r[1]<.3) G.U.man=null; if(id) G.wireClick(id); break; }
     case 'look': G.setLook({a:{fx:F(['arc','chen','pluie','plasma','comete','theatre','vu','flashbar','ordre','rideau'],0),dir:F(['x','y','z','r','ang','trace','fil','circ','bar'],1),quant:r[2]<.5,rev:r[3]<.5,sym:r[4]<.3},b:{on:r[5]<.4,fx:F(['etinc','eclair','strobe','neige'],6),mix:F(['add','max','over','mul'],7)},glitch:r[8]<.3?r[9]:0},0); break;
   } }"""
-OPSB=['shape']*6+['selN']*5+['selGrow']*5+['selAll']+['dup']*3+['mirror']*2+['turn']*2+['move']*3+['repeat']*4+['detach']*2+['del']*3+['effect']*4+['copy','paste','paste','kind','diff','or','roll','man','man','man','look','look','plane']
+OPSB=['shape']*6+['selN']*5+['selGrow']*5+['selAll']+['dup']*3+['mirror']*2+['turn']*2+['move']*3+['repeat']*4+['detach']*2+['del']*3+['effect']*4+['copy','paste','paste','kind','diff','or','roll','man','man','man','look','look','plane','zone','zone','zone']
 SANSB={'selN','selGrow','selAll','copy','look','plane'}; ETATB="()=>JSON.stringify((({rev,...q})=>q)(STAGE.S.ext.gc||{}))"
 # ---- invariants des murs
 INVW=r"""()=>{ const out=[], L=STAGE.LEDX, W=L.walls(), ids=new Set(STAGE.S.objs.map(o=>o.id));

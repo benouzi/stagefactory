@@ -62,4 +62,13 @@ Onglet **Image** du panneau, « Les barres montrent : Des effets lumineux ». Le
 
 Ajouter un effet : une ligne dans `GC_FX` (identifiant, nom, famille, direction, répartition et palette par défaut, aide) et un `case` dans `gcLayerAt` qui rend une intensité de 0 à 1 (et, s'il le faut, une place dans la palette). Les neuf identifiants d'avant la 4.80 ne changent plus. Essais : `tools/t190.py`.
 
-Pas fait, à proposer : rappeler une mémoire depuis une mémoire de la conduite (cue) ou une touche ; régler un effet par groupe de barres ; mémoires en séquence (chenillard de mémoires au tempo).
+### Depuis la 4.81.0 (les trois idées ci-dessus, validées par Benjamin le 2.12.2026)
+
+- **Groupes de barres** (`S.ext.gc.zones = [{ id, n, ids, look }]`) : « + Groupe » avec la sélection ; le groupe joue son réglage, les barres hors groupe jouent `S.ext.gc.look`. Chaque réglage s'étale sur ses propres barres (`fxPrepSet` prépare un jeu de points par groupe). Une barre n'est que dans un groupe ; barres supprimées ou détachées suivies comme pour les circuits à la main. 24 groupes au plus.
+- **Mémoires** : elles gardent `look` et, s'il y a des groupes, `z` (le réglage de chaque groupe, par identifiant). `applyFx(m, fondu)` les rappelle ; un groupe absent de la mémoire garde son réglage.
+- **Clavier** : Maj + 1 à 9 rappelle les mémoires 1 à 9, dans tous les onglets, hors saisie (les chiffres seuls restent aux vues, Alt + chiffre aux panneaux).
+- **Enchaînement** (`S.ext.gc.seq = { on, by: 's' | 'beat', n, order: 'suite' | 'hasard' }`) : `seqTick(dt)`, appelé à chaque image. Les temps sont ceux de la musique jouée dans StageFactory ; sans musique, 120 à la minute. Pas de pas d'annulation : c'est de la restitution.
+- **Conduite** (`S.ext.gc.cue`, vrai par défaut) : deux prises nouvelles pour les modules, `cueRec(cue)` (appelée par « Enregistrer l'état » : le module écrit dans `cue.ext.<clé>`) et `cueGo(cue, o)` (appelée quand la mémoire est lancée). Le module y range l'état complet des effets et le rappelle avec le fondu de la mémoire.
+- **Assistant** : `groupe` (régler l'effet d'un groupe par son nom), `enchainer`, `enchainer_toutes_les`, `enchainer_unite` ; « lire » rend les groupes.
+
+Essais : `tools/t194.py`. Pas fait : créer un groupe depuis l'assistant ; une touche par groupe ; l'enchaînement piloté par la conduite.

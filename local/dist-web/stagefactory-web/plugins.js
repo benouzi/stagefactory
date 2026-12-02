@@ -4,7 +4,7 @@
 // servis par la passerelle locale). Un module n'est chargé que si l'utilisateur l'a demandé (page « Modules », ou à l'ouverture d'un projet qui en a besoin).
 // Les données d'un module vivent dans le projet sous S.ext[<data>] : le cœur les garde et les réécrit telles quelles, que le module soit chargé ou non.
 export function initPlugins(A, ST){
-  const L = new Map(), H = { lit: [], busy: [], used: [], videoSrc: [], summary: [], key: [], list: [], planLines: [], universes: [] }, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = new Map(), H = { lit: [], busy: [], used: [], videoSrc: [], summary: [], key: [], list: [], planLines: [], universes: [], cueRec: [], cueGo: [] }, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const wanted = () => new Set(A.store.get('plugins', [])), setWanted = s => A.store.set('plugins', [...s]);
   const safe = (list, d) => { const out = []; for (const h of list){ try { out.push(h.fn()); } catch (e){ console.error('module ' + h.id, e); } } return d ? out : out; };
   // ce que le cœur demande aux modules
@@ -49,7 +49,8 @@ export function initPlugins(A, ST){
   // ce qu'on écrit dans le fichier du projet : les données des modules, sauf celles d'un module connu qui n'a rien posé (4.79 : un module chargé
   // mais pas utilisé n'ajoute plus ses réglages par défaut à chaque projet ; un projet rechargé se réenregistre donc à l'identique)
   function ext(){ const src = ST.S.ext || {}, out = {}; for (const k of Object.keys(src)){ const p = [...L.values()].find(q => q.m.data === k); if (p && p.m.used && !has(src[k], p.m.used)) continue; out[k] = src[k]; } return out; }
-  const P = { ext, planLines: () => safe(H.planLines).flat().filter(Boolean), universes: () => [...new Set(safe(H.universes).flat().map(Number).filter(u => u >= 1))],          /* 4.80 : les univers DMX qu'un module lit (pour l'écoute sACN) */ listRows, L, H, lit, busy, videoSrc, summary, needs, check, load, enable, disable, open, discover, ready: false, dir: '', get list(){ return [...L.values()].map(p => ({ id: p.m.id, name: p.m.name, state: p.state, src: p.src })); } };
+  const each = (L, ...a) => { for (const h of L){ try { h.fn(...a); } catch (err){ console.error('module ' + h.id, err); } } };
+  const P = { cueRec: cue => each(H.cueRec, cue), cueGo: (cue, o) => each(H.cueGo, cue, o),          /* 4.81 : la conduite — un module ajoute son état à une mémoire qu'on enregistre (cue.ext.<clé>), et le rappelle quand on la lance */ ext, planLines: () => safe(H.planLines).flat().filter(Boolean), universes: () => [...new Set(safe(H.universes).flat().map(Number).filter(u => u >= 1))],          /* 4.80 : les univers DMX qu'un module lit (pour l'écoute sACN) */ listRows, L, H, lit, busy, videoSrc, summary, needs, check, load, enable, disable, open, discover, ready: false, dir: '', get list(){ return [...L.values()].map(p => ({ id: p.m.id, name: p.m.name, state: p.state, src: p.src })); } };
   addEventListener('keydown', e => { for (const h of H.key){ try { h.fn(e); } catch (err){ console.error('module ' + h.id, err); } } }, true);          /* posé dès le démarrage, donc avant les raccourcis du logiciel */
   window.PLUGINS = P;
   // on attend que la barre de gauche, l'assistant et le plan existent : un module s'y branche dès son chargement

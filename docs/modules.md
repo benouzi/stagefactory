@@ -69,6 +69,8 @@ export function activate(api){
 | `api.hook('planLines', fn)` | Des traits pour l'export DXF du plan : `{ a: [x, z], b: [x, z], layer }`. |
 | `api.hook('videoSrc', fn)` | Les sources vidéo dont le module lit l'image. |
 | `api.hook('universes', fn)` | Les univers DMX que le module lit (Art-Net ou sACN reçu) : la passerelle les écoute en sACN. |
+| `api.hook('cueRec', fn)` | 4.81 — `fn(cue)` : appelée quand l'utilisateur enregistre l'état dans une mémoire de la conduite ; le module range ce qu'il veut garder dans `cue.ext.<sa clé>`. |
+| `api.hook('cueGo', fn)` | 4.81 — `fn(cue, o)` : appelée quand cette mémoire est lancée (`o.instant` : sans fondu ; `cue.fade` : son temps de fondu). |
 | `api.data(clé)` | Les données du module dans le projet. |
 | `api.setDomain(clé)`, `api.toast(texte)` | Ouvrir un onglet, afficher un message. |
 
