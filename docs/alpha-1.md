@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.82.0, 2 décembre 2026)
+# StageFactory — Alpha 1 (version 4.83.0, 2 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,37 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveautés et corrections de la 4.83.0 (2 décembre) : structures toutes faites, assistant
+
+### L'assistant (version installée) : il ne dit plus « C'est fait. » sans l'avoir fait
+
+Signalé par Benjamin sur une capture : trois demandes (« une scène extérieure pour un festival rock… »), trois « C'est fait. », rien de posé.
+
+- **Cause principale** : la réponse du modèle était limitée à 2 000 jetons. Une commande qui pose beaucoup d'objets était coupée en route, donc jamais exécutée, et le logiciel
+  affichait « C'est fait. » par défaut. La limite passe à 16 000 ; une réponse coupée n'est plus exécutée à moitié : le modèle est prévenu et reprend en plus petit.
+- **Plus de « C'est fait. » par défaut** : sans texte du modèle, la réponse est le relevé de ce que les outils ont réellement fait (« objets posés : 9 »), ou « Je n'ai rien fait ».
+  Les échecs (type inconnu, pont inconnu, cercle hors catalogue) sont dits.
+- **Plein air** : « nouveau projet » sait créer un espace de plein air (avant : seulement des salles fermées, d'où les rideaux).
+- **Scène** : nouvel outil qui pose une scène en praticables (largeur, profondeur, hauteur, jupe, garde-corps).
+- **Structures** : nouvel outil qui pose une structure toute faite ou un cercle du catalogue en une phrase (voir plus bas).
+- **Accrocher sur un pont** : un projecteur se pose sous un pont, par le nom du pont (avant : seulement sur une perche — et en plein air il n'y en a pas).
+- **Questions** : « où sont les lumières ? » reçoit une réponse (nouvel outil qui lit les ponts et ce qui y est accroché), au lieu d'une action.
+- Le modèle reçoit le lieu (plein air ou salle) et la liste des ponts posés ; il a droit à 30 étapes au lieu de 10.
+
+### Structures toutes faites (Rigging → « Structure toute faite… »)
+
+- **Cinq structures en plus** : gril à plusieurs travées (2 à 8, sur quatre tours ou suspendu), pont en U, pont en carré (suspendu), pont en croix (suspendu ou sur cinq tours),
+  ponts en série (2 à 8 ponts parallèles, **chacun à sa hauteur**, suspendus ou en portiques). Avec les deux cercles du catalogue de la 4.82.
+- **Réglages en plus** : travées (ponts intermédiaires), accroche sur tours ou sur moteurs, porte-à-faux d'un portique, hauteur par pont d'une série.
+- **Une structure posée reste modifiable** : « Modifier la structure… » dans son inspecteur rouvre la fenêtre avec ses cotes. On change une cote, les ponts suivent sur place :
+  ils gardent leur identité, leur charge admissible saisie, la capacité de leurs moteurs, et ce qui y est accroché (à la même proportion du pont).
+  Si la structure a été glissée, tournée ou copiée depuis, elle est modifiée là où elle est.
+- **Répéter…** : des copies en ligne (nombre, pas vers cour, pas vers le lointain) ou en cercle (nombre, centre, angle). **Miroir…** : cour / jardin ou lointain / face, autour d'un axe.
+  Sur la structure entière ou sur un pont. Chaque copie est une structure à part ; les appareils accrochés ne sont pas recopiés.
+- **Limites dites dans la fenêtre** : les ponts intermédiaires d'un gril sur tours s'appuient sur les ponts de face et du lointain par des tés ; le calcul ne reporte pas leur charge
+  (à vérifier à la main). Une croix suspendue reçoit deux moteurs par bras, à ajuster. Rien n'est inventé sur les charges admissibles.
+- Un projet d'avant s'ouvre comme avant ; ses structures n'ont pas « Modifier la structure… » (leurs cotes n'étaient pas gardées), mais se répètent et se copient en miroir.
 
 ## Nouveautés de la 4.82.0 (2 décembre) : le cercle de pont
 

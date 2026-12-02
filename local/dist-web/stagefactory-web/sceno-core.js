@@ -192,8 +192,24 @@ var STRUCTURES = [
   { key: "portique", label: "Portique", note: "Un pont pos\xE9 sur deux tours : face, contre, arche d'entr\xE9e, pont de fond." },
   { key: "gril", label: "Gril sur quatre tours", note: "Un cadre de quatre ponts sur quatre tours d'angle : sc\xE8ne couverte, stand, plateau sans accroche." },
   { key: "suspendu", label: "Pont suspendu", note: "Un pont lev\xE9 par des moteurs r\xE9partis, quand la salle offre des points d'accroche." },
-  { key: "totems", label: "Ligne de totems", note: "Des tours verticales align\xE9es, pour des projecteurs lat\xE9raux ou un fond lumineux." }
+  { key: "totems", label: "Ligne de totems", note: "Des tours verticales align\xE9es, pour des projecteurs lat\xE9raux ou un fond lumineux." },
+  { key: "travees", label: "Gril \xE0 plusieurs trav\xE9es", note: "Un cadre et des ponts interm\xE9diaires, de la face au lointain : sur quatre tours ou suspendu." },
+  { key: "u", label: "Pont en U", note: "Un pont de fond et deux retours vers la face : sur quatre tours ou suspendu." },
+  { key: "cadre", label: "Pont en carr\xE9", note: "Un cadre de quatre ponts suspendu \xE0 des moteurs." },
+  { key: "croix", label: "Pont en croix", note: "Quatre bras qui se rejoignent au centre : suspendu, ou sur cinq tours." },
+  { key: "serie", label: "Ponts en s\xE9rie", note: "Plusieurs ponts parall\xE8les de la face au lointain, chacun \xE0 sa hauteur : suspendus, ou en portiques." }
 ];
+var STRUCT_OPTS = {
+  portique: { over: true },
+  gril: { depth: true },
+  suspendu: { count: "Moteurs" },
+  totems: { count: "Nombre de totems" },
+  travees: { depth: true, bays: true, mode: true },
+  u: { depth: true, mode: true },
+  cadre: { depth: true },
+  croix: { depth: true, mode: true },
+  serie: { depth: true, count: "Nombre de ponts", mode: true, heights: true }
+};
 var SECTIONS = [290, 400, 520];
 var DEFAULT_SPEC = { type: "portique", x: 0, y: 3e3, rotDeg: 0, lengthMm: 8e3, depthMm: 6e3, heightMm: 5e3, sectionMm: 290, kgPerM: 8, count: 4 };
 var rot = (p, c, deg) => {
@@ -203,14 +219,23 @@ var rot = (p, c, deg) => {
 var legs = (L) => [0, L].map((alongMm, i) => ({ id: "leg" + i + Math.random().toString(36).slice(2, 8), alongMm, capacityKg: null, kind: "fixed", leg: true }));
 function planStructure(s) {
   const c = { x: s.x, y: s.y }, L = Math.max(1e3, s.lengthMm), D = Math.max(1e3, s.depthMm), H = Math.max(500, s.heightMm), name = (s.name || "").trim(), out = { supports: [], totems: [], towers: [], notes: [] };
-  const truss = (label, a, b, points) => {
-    const A = rot(a, c, s.rotDeg), B = rot(b, c, s.rotDeg), [p, q] = A.x < B.x || A.x === B.x && A.y <= B.y ? [A, B] : [B, A];
-    return { kind: "truss", name: label, a: p, b: q, zMm: H, houseNo: null, allowableKg: null, kgPerM: Math.max(0, s.kgPerM), points, sectionMm: s.sectionMm, ...seriesOf(s.series) ? seriesFields(s.series, Math.hypot(q.x - p.x, q.y - p.y)) : {} };
+  const truss = (label, a, b, points, zMm = H) => {
+    const A = rot(a, c, s.rotDeg), B = rot(b, c, s.rotDeg), flip = !(A.x < B.x || A.x === B.x && A.y <= B.y), [p, q] = flip ? [B, A] : [A, B];
+    if (flip) {
+      const Lt = Math.hypot(b.x - a.x, b.y - a.y);
+      for (const pt of points) pt.alongMm = Math.round(Lt - pt.alongMm);
+      points.reverse();
+    }
+    return { kind: "truss", name: label, a: p, b: q, zMm, houseNo: null, allowableKg: null, kgPerM: Math.max(0, s.kgPerM), points, sectionMm: s.sectionMm, ...seriesOf(s.series) ? seriesFields(s.series, Math.hypot(q.x - p.x, q.y - p.y)) : {} };
   };
   if (s.type === "portique") {
-    out.supports.push(truss(name || "Portique", { x: c.x - L / 2, y: c.y }, { x: c.x + L / 2, y: c.y }, legs(L)));
-    out.towers.push(rot({ x: c.x - L / 2, y: c.y }, c, s.rotDeg), rot({ x: c.x + L / 2, y: c.y }, c, s.rotDeg));
+    const ov = Math.max(0, Math.min(L / 2 - 500, Math.round(s.overMm || 0))), lg = legs(L);
+    lg[0].alongMm = ov;
+    lg[1].alongMm = L - ov;
+    out.supports.push(truss(name || "Portique", { x: c.x - L / 2, y: c.y }, { x: c.x + L / 2, y: c.y }, lg));
+    out.towers.push(rot({ x: c.x - L / 2 + ov, y: c.y }, c, s.rotDeg), rot({ x: c.x + L / 2 - ov, y: c.y }, c, s.rotDeg));
     out.notes.push("Le pont repose sur ses deux tours : leur capacit\xE9 et la charge admissible du pont sont \xE0 saisir d'apr\xE8s le fabricant.");
+    if (ov) out.notes.push(`Porte-\xE0-faux de ${String(ov / 1e3).replace(".", ",")} m \xE0 chaque bout : une charge au-del\xE0 d'une tour soulage l'autre. \xAB Rigging et charges \xBB le calcule ; la tenue du pont en porte-\xE0-faux reste \xE0 valider d'apr\xE8s le fabricant.`);
   } else if (s.type === "gril") {
     const n = name || "Gril", x0 = c.x - L / 2, x1 = c.x + L / 2, y0 = c.y - D / 2, y1 = c.y + D / 2;
     out.supports.push(truss(n + " \xB7 face", { x: x0, y: y0 }, { x: x1, y: y0 }, legs(L)), truss(n + " \xB7 lointain", { x: x0, y: y1 }, { x: x1, y: y1 }, legs(L)), truss(n + " \xB7 jardin", { x: x0, y: y0 }, { x: x0, y: y1 }, legs(D)), truss(n + " \xB7 cour", { x: x1, y: y0 }, { x: x1, y: y1 }, legs(D)));
@@ -220,6 +245,40 @@ function planStructure(s) {
     const sup = truss(name || "Pont suspendu", { x: c.x - L / 2, y: c.y }, { x: c.x + L / 2, y: c.y }, evenPoints(L, Math.max(2, Math.min(12, Math.round(s.count))), "hoist"));
     out.supports.push(sup);
     out.notes.push("Les moteurs sont r\xE9partis r\xE9guli\xE8rement : r\xE8gle leur position et leur capacit\xE9 dans l'inspecteur du pont.");
+  } else if (s.type === "travees" || s.type === "u" || s.type === "cadre" || s.type === "croix") {
+    const hung = s.type === "cadre" || s.mode === "moteurs", x0 = c.x - L / 2, x1 = c.x + L / 2, y0 = c.y - D / 2, y1 = c.y + D / 2, pts = (len2) => hung ? evenPoints(len2, 2, "hoist") : legs(len2), tw = (p) => {
+      if (!hung) out.towers.push(rot(p, c, s.rotDeg));
+    };
+    if (s.type === "croix") {
+      const n = name || "Croix";
+      out.supports.push(truss(n + " \xB7 jardin", { x: x0, y: c.y }, { x: c.x, y: c.y }, pts(L / 2)), truss(n + " \xB7 cour", { x: c.x, y: c.y }, { x: x1, y: c.y }, pts(L / 2)), truss(n + " \xB7 face", { x: c.x, y: y0 }, { x: c.x, y: c.y }, pts(D / 2)), truss(n + " \xB7 lointain", { x: c.x, y: c.y }, { x: c.x, y: y1 }, pts(D / 2)));
+      for (const p of [{ x: x0, y: c.y }, { x: x1, y: c.y }, { x: c.x, y: y0 }, { x: c.x, y: y1 }, { x: c.x, y: c.y }]) tw(p);
+      out.notes.push(hung ? "Deux moteurs par bras, pour que chaque bras se calcule seul : d\xE9place-les ou retire-en dans l'inspecteur selon ton accroche r\xE9elle." : "Cinq tours : une au bout de chaque bras et une au centre, qui porte les quatre bras.");
+    } else {
+      const n = name || (s.type === "u" ? "Pont en U" : s.type === "cadre" ? "Carr\xE9" : "Gril");
+      if (s.type !== "u") out.supports.push(truss(n + " \xB7 face", { x: x0, y: y0 }, { x: x1, y: y0 }, pts(L)));
+      out.supports.push(truss(n + " \xB7 lointain", { x: x0, y: y1 }, { x: x1, y: y1 }, pts(L)), truss(n + " \xB7 jardin", { x: x0, y: y0 }, { x: x0, y: y1 }, pts(D)), truss(n + " \xB7 cour", { x: x1, y: y0 }, { x: x1, y: y1 }, pts(D)));
+      for (const p of [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }]) tw(p);
+      if (s.type === "travees") {
+        const nb = Math.max(2, Math.min(8, Math.round(s.bays || 2)));
+        for (let i = 1; i < nb; i++) {
+          const x = Math.round(x0 + L * i / nb);
+          out.supports.push(truss(n + " \xB7 trav\xE9e " + i, { x, y: y0 }, { x, y: y1 }, hung ? evenPoints(D, 2, "hoist") : []));
+        }
+        out.notes.push(hung ? "Chaque pont a ses deux moteurs, r\xE9partis r\xE9guli\xE8rement : r\xE8gle leur position et leur capacit\xE9 dans l'inspecteur." : "Les ponts interm\xE9diaires s'appuient sur les ponts de face et du lointain par des t\xE9s : ils n'ont pas d'appui \xE0 eux, et le calcul ne reporte pas leur charge sur ces deux ponts. \xC0 v\xE9rifier \xE0 la main, ou ajoute-leur des pieds ou des moteurs.");
+      } else if (hung) out.notes.push("Deux moteurs par pont, r\xE9partis r\xE9guli\xE8rement : r\xE8gle leur position et leur capacit\xE9 dans l'inspecteur.");
+      if (s.type === "u" && !hung) out.notes.push("Quatre tours : deux aux angles du fond, deux au bout des retours.");
+    }
+    out.notes.push("Le calcul traite chaque pont s\xE9par\xE9ment ; il ne v\xE9rifie ni les angles, ni les tours, ni la tenue au vent ou au renversement.");
+  } else if (s.type === "serie") {
+    const nb = Math.max(2, Math.min(8, Math.round(s.count || 3))), hung = s.mode !== "tours", n = name || (hung ? "Pont" : "Portique");
+    out.loose = true;
+    for (let i = 0; i < nb; i++) {
+      const y = Math.round(c.y - D / 2 + D * i / (nb - 1)), z = Math.max(500, Math.round(s.heights && s.heights[i] || H));
+      out.supports.push(truss(n + " " + (i + 1), { x: c.x - L / 2, y }, { x: c.x + L / 2, y }, hung ? evenPoints(L, Math.max(2, Math.round(L / 3500)), "hoist") : legs(L), z));
+      if (!hung) out.towers.push(rot({ x: c.x - L / 2, y }, c, s.rotDeg), rot({ x: c.x + L / 2, y }, c, s.rotDeg));
+    }
+    out.notes.push("Le pont 1 est le plus pr\xE8s de la face, le dernier le plus au lointain. Chaque pont est ind\xE9pendant : il se r\xE8gle et se d\xE9place seul.", hung ? "Les moteurs sont r\xE9partis r\xE9guli\xE8rement : r\xE8gle leur position et leur capacit\xE9 dans l'inspecteur de chaque pont." : "Chaque pont repose sur ses deux tours : capacit\xE9s et charges admissibles \xE0 saisir d'apr\xE8s le fabricant.");
   } else {
     const n = Math.max(1, Math.min(24, Math.round(s.count)));
     const tsec = seriesOf(s.series)?.sectionMm ?? s.sectionMm;
@@ -683,6 +742,7 @@ export {
   DEFAULT_SPEC,
   SECTIONS,
   STRUCTURES,
+  STRUCT_OPTS,
   TRUSS_LIB,
   TUBES,
   beamPlan,
