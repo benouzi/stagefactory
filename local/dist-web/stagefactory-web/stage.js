@@ -4,6 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLed } from './led.js';
+import { createCercle } from './cercle.js';
 import { initPlugins } from './plugins.js';
 import { initFiles } from './files.js';
 import { initRetours } from './retours.js';
@@ -51,6 +52,7 @@ const LIB = [
   { id: 'sub218', cat: 'son', kind: 'sub', name: 'Sub 2 × 18"', spl: 139, hd: 360, vd: 360, w: 78, p: 2000 },
   { id: 'wedge', cat: 'son', kind: 'wedge', name: 'Retour de scène 12"', spl: 127, hd: 60, vd: 40, w: 16, p: 400 },
   { id: 'mur-led', cat: 'str', kind: 'ledwall', name: 'Mur LED (configurable)', w: 400, p: 0 },
+  { id: 'cercle-pont', cat: 'str', kind: 'circtruss', name: 'Cercle de pont (catalogue)', w: 0, p: 0 },          /* 4.82 : un cercle n'existe que tel qu'un catalogue le propose (cercle.js, truss-data.js) */
   { id: 'ecran', cat: 'str', kind: 'screen', name: 'Écran de projection', size: [6, 3.375], w: 40, p: 0 },
   { id: 'cyclo', cat: 'str', kind: 'drape', col: '#f2f2f0', name: 'Cyclorama', size: [10, 6], w: 25, p: 0 },
   { id: 'frise', cat: 'str', kind: 'drape', name: 'Frise (velours noir)', size: [12, 1.2], w: 8, p: 0 },
@@ -599,6 +601,7 @@ function build(o){
       for (const sx of [-1, 1]) r.head.add(box(.03, h, .03, M.steel, sx * (w / 2 - .015), h / 2, .015)); if (n < 2) r.head.add(box(w, .02, .1, M.deck, 0, .01, .05)); }
     else if (k === 'riser' || k === 'desk'){ const [w, d, h] = o.size || t.size; r.head.add(box(w, .05, d, M.deck, 0, h - .025, 0)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) r.head.add(box(.05, h - .05, .05, M.steel, sx * (w / 2 - .05), (h - .05) / 2, sz * (d / 2 - .05))); if (k === 'desk'){ const cm = A.consoleModel('son', Math.min(1.1, w - .5)); cm.position.set(-.2, h, 0); r.head.add(cm); r.head.add(rbox(.34, .015, .24, M.steel, w / 2 - .3, h + .008, 0, .006)); const ls = box(.33, .21, .008, M.glass, w / 2 - .3, h + .12, -.125); ls.rotation.x = -.2; r.head.add(ls); } }
     else if (k === 'ledwall') LEDW.build(r, o);
+    else if (k === 'circtruss') CERC.build(r, o);
     else if (['mic', 'drums', 'amp', 'keys', 'piano', 'gstand', 'pupitre'].includes(k)) r.head.add(instrument(o, t));
     else if (k === 'person'){ const hd = new THREE.Mesh(new THREE.SphereGeometry(.105, 18, 14), M.person); hd.position.y = 1.645; hd.scale.set(.92, 1.1, 1); const to = caps(.15, .36, M.person, 0, 1.2, 0); to.scale.set(1.15, 1, .72); const hp = caps(.14, .1, M.person, 0, .9, 0); hp.scale.set(1.1, 1, .75);
       r.head.add(human(o, t)); if (0) r.head.add(hd, to, hp, cylAt(.045, .055, .09, M.person, 1.5, 12));  }
@@ -779,7 +782,7 @@ function fxOut(fx, p, sp, ph, o){ o.dp = 0; o.dt = 0; o.dm = 1; o.h = -1;
   else if (fx === 'arc') o.h = (((p * .25 + ph * .5) % 1) + 1) % 1;
   else if (fx === 'strobe') o.dm = (sp % 1) < .18 ? 1 : 0; }
 const AUD = { on: false, mod: () => null };              // rempli par audio.js : réaction des groupes à la musique
-let LEDW = null;
+let LEDW = null, CERC = null;
 const HIL = new Set(), FLS = new Set();                 // remplis par le pupitre : Highlight et Flash
 const DMXIN = { on: false, read: () => null };          // rempli par dmx.js : valeurs reçues des consoles
 // ---- ombres réelles : les projecteurs allumés les plus puissants portent une ombre (limite du nombre de cartes d'ombre que la carte graphique accepte à la fois)
@@ -920,7 +923,7 @@ function shadowPick(){ const c = []; for (const [id, r] of RT){ if (!r.light || 
      compléter, des projecteurs éteints (leur ombre n'est calculée qu'une fois, et ne se voit pas puisqu'ils n'éclairent pas). */
   if (keep.size < SHK) for (const [id, r] of RT){ if (keep.size >= SHK) break; if (!r.light || r.t.cat !== 'lum' || !r.light.visible || String(id).startsWith('__th') || keep.has(r)) continue; keep.add(r); } for (const r of RT.values()) if (r.light && r.t.cat === 'lum' && r.light.castShadow !== keep.has(r)){ r.light.castShadow = keep.has(r); if (r.light.castShadow) r.light.shadow.needsUpdate = true; } }
 function update(dt){
-  UI.t += dt; BEAMT.value = UI.t; occFlush(); vpFlush(); envTick(); if (LEDW) LEDW.update(dt);
+  UI.t += dt; BEAMT.value = UI.t; occFlush(); vpFlush(); envTick(); if (LEDW) LEDW.update(dt); if (CERC) CERC.update();
   if (UI.auto && S.cues.length && window.ENG){ const r0 = ENG.rt(0); if (!(r0.on && r0.k < 1)){ UI.autoT = (UI.autoT || 0) + dt; const c = S.cues[UI.cue]; if (!c || UI.autoT >= (c.hold ?? 6)){ UI.autoT = 0; goCue((UI.cue + 1) % S.cues.length, { keepProg: true }); render(); } } }
   const live = A.live, master = S.black ? 0 : S.master, t = UI.t; if (live !== liveSeen){ liveSeen = live; if (live){ for (const r of RT.values()) if (r.light && r.t.cat === 'lum') r.light.visible = true; shT = -1; } }          /* 4.72.15 : dès la première image du mode spectacle, le bon nombre d'ombres (sinon les programmes d'éclairage sont fabriqués deux fois) */
   if (UI.t - shT > .3 || UI.t < shT){ shT = UI.t; shadowPick(); }
@@ -1072,10 +1075,11 @@ function place(typeId, hit, quiet, init){
   if (t.cat === 'vid' && !o.hang) o.tilt = 90;
   if (t.cat === 'str' && t.kind === 'truss'){ o.hang = o.hang || null; }
   if (t.zoff && !o.hang){ o.pos[1] = Math.round((o.pos[1] + t.zoff) * 100) / 100; o.hang = 'fixe'; }
+  if (t.kind === 'circtruss' && CERC){ o.hang = null; delete o.sid; delete o.pi; if (init && init.circ) o.circ = { ...init.circ }; CERC.cfg(o); o.w = CERC.info(o).kg ?? 0; if (!(o.pos[1] > .05)) o.pos[1] = 4; }          /* 4.82 : un cercle arrive tel que le catalogue le propose, à 4 m ; sa fenêtre s'ouvre (la règle de découpe y est dite) */
   S.objs.push(o); build(o);
   /* 4.72.1 (demande de Benjamin) : poser un appareil n'enclenche PLUS le mode spectacle. Il ne s'allume que par son bouton (barre du haut, menu Affichage, pupitre) ou sur demande explicite à l'assistant. */
   if (quiet) return o;
-  touch(); select([o.id]); return o;
+  touch(); select([o.id]); if (t.kind === 'circtruss' && CERC) CERC.open(o.id); return o;
 }
 // ---------------------------------------------------------------- pose en série : n objets au même écartement le long d'une ligne
 // a, b : [x, z]. n objets de a à b compris ; ou, si pas > 0, un objet tous les « pas » mètres en partant de a.
@@ -1460,9 +1464,9 @@ const slug = n => (n || 'projet').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const csv = rows => rows.map(r => r.map(c => /[;"\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(';')).join('\n');
 function patchRows(){ const rows = [['N°', 'Nom', 'Type', 'Groupe', 'Univers', 'Adresse', 'Mode', 'Canaux', 'X (m)', 'Y (m)', 'Z (m)', 'Accroche']];
   for (const o of [...S.objs].sort((a, b) => a.n - b.n)){ const t = typeOf(o); if (t.cat !== 'lum') continue; rows.push([o.n, o.name, t.name, o.grp || '', o.uni, o.addr || '', t.modes[o.mode || 0]?.[0] || '', modeCh(o), ...o.pos.map(v => fmt(v)), o.hang ? (o.hang === 'perche' ? 'Perche' : o.hang === 'pont' ? 'Pont ' + (window.PONTS ? PONTS.nameOf(o.sid) : '') : 'Fixe') : 'Sol']); } return rows; }
-function gearRows(){ const m = {}; for (const o of S.objs){ if (virt(o)) continue; const t = typeOf(o); const g = m[t.id] = m[t.id] || { t, n: 0, w: 0, p: 0 }; g.n++; g.w += weightOf(o); g.p += powerOf(o); }
+function gearRows(){ const m = {}; for (const o of S.objs){ if (virt(o)) continue; const t = typeOf(o), cg = t.kind === 'circtruss' && CERC ? CERC.gear(o) : null; const g = m[cg ? cg.key : t.id] = m[cg ? cg.key : t.id] || { t, n: 0, w: 0, p: 0, nm: cg ? cg.name : null, unk: !!(cg && cg.kg == null) }; g.n++; g.w += weightOf(o); g.p += powerOf(o); }
   const rows = [['Catégorie', 'Matériel', 'Quantité', 'Poids unitaire (kg)', 'Poids total (kg)', 'Puissance unitaire (W)', 'Puissance totale (W)']];
-  for (const { t, n, w, p } of Object.values(m).sort((a, b) => a.t.cat.localeCompare(b.t.cat))) rows.push([CATS[t.cat], (t.brand ? t.brand + ' ' : '') + t.name, n, fmt(w / n, 1), fmt(w, 1), Math.round(p / n), Math.round(p)]); return rows; }
+  for (const { t, n, w, p, nm, unk } of Object.values(m).sort((a, b) => a.t.cat.localeCompare(b.t.cat))) rows.push([CATS[t.cat], nm || (t.brand ? t.brand + ' ' : '') + t.name, n, unk ? 'inconnu' : fmt(w / n, 1), unk ? 'inconnu' : fmt(w, 1), Math.round(p / n), Math.round(p)]); return rows; }
 async function exportMvr(){
   let Z; try { Z = await zipLib(); } catch (_){ return toast('Impossible de charger le module de compression.', true); }
   const files = {}, enc = new TextEncoder(), g = () => { const h = () => Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'); return `${h()}${h()}-${h()}-4${h().slice(1)}-a${h().slice(1)}-${h()}${h()}${h()}`.toUpperCase(); };
@@ -1639,8 +1643,8 @@ function propHtml(){
   h += `<div class="info"><b>${multi ? sel.length + ' objets · ' : ''}${esc((t.brand ? t.brand + ' ' : '') + t.name)}</b><br>${t.w && !sel.every(virt) ? fmt(t.w, 1) + ' kg' : ''}${t.p ? ' · ' + t.p + ' W' : ''}${t.cat === 'lum' ? ' · ' + t.lumens.toLocaleString('fr') + ' lm' : ''}<span id="photo"></span></div>`;
   h += `<div class="pf">${multi ? '' : `<label>Nom</label><input type="text" data-k="name" value="${esc(o.name)}"><label>Numéro</label><input type="number" data-k="n" value="${o.n}">`}
     <label>Position</label><div class="tri">${[0, 1, 2].map(i => `<input type="number" step="0.05" data-pos="${i}" value="${o.pos[i]}" title="${['X : jardin − / cour +', 'Y : hauteur', 'Z : distance au nez de scène'][i]}">`).join('')}</div>
-    <label>Poids (kg)</label><input type="number" class="inp" data-k="w" min="0" step="0.1" value="${weightOf(o)}" title="Poids utilisé par le plan de charge. Valeur du modèle : ${fmt(t.w || 0, 1)} kg">
-    <label>Accroche</label><select class="inp" data-k="hang"><option value="">Posé au sol</option><option value="fixe" ${o.hang === 'fixe' ? 'selected' : ''}>Accroche fixe</option><option value="perche" ${o.hang === 'perche' ? 'selected' : ''}>Sur perche (suit la hauteur)</option>${window.PONTS && (S.sups || []).some(q => q.kind === 'truss') ? `<option value="pont" ${o.hang === 'pont' ? 'selected' : ''}>Sur pont${o.hang === 'pont' ? ' : ' + esc(PONTS.nameOf(o.sid)) : ' (le plus proche)'}</option>` : ''}</select>${window.LAYERS ? LAYERS.fiche(o) : ''}${window.LARRAY && o.la && !multi ? LARRAY.fiche(o) : ''}`;
+    ${t.kind === 'circtruss' && CERC && !multi ? `<label>Poids</label><input type="text" class="inp" disabled value="${CERC.info(o).kg != null ? fmt(CERC.info(o).kg, 1) + ' kg' : 'inconnu'}" title="Poids du catalogue du fabricant : il ne se saisit pas ici. Absent du catalogue, il reste inconnu.">` : `<label>Poids (kg)</label><input type="number" class="inp" data-k="w" min="0" step="0.1" value="${weightOf(o)}" title="Poids utilisé par le plan de charge. Valeur du modèle : ${fmt(t.w || 0, 1)} kg">
+    <label>Accroche</label><select class="inp" data-k="hang"><option value="">Posé au sol</option><option value="fixe" ${o.hang === 'fixe' ? 'selected' : ''}>Accroche fixe</option><option value="perche" ${o.hang === 'perche' ? 'selected' : ''}>Sur perche (suit la hauteur)</option>${window.PONTS && (S.sups || []).some(q => q.kind === 'truss') ? `<option value="pont" ${o.hang === 'pont' ? 'selected' : ''}>Sur pont${o.hang === 'pont' ? ' : ' + esc(PONTS.nameOf(o.sid)) : ' (le plus proche)'}</option>` : ''}</select>`}${window.LAYERS ? LAYERS.fiche(o) : ''}${window.LARRAY && o.la && !multi ? LARRAY.fiche(o) : ''}`;
     if (o.hang === 'perche' && !multi){ const sm = window.RIG ? RIG.sum(o.pi ?? 0) : null; h += `<label>Perche</label><select class="inp" data-k="pi">${A.PERCHES.map((P, i) => P.off ? '' : `<option value="${i}"${i === o.pi ? ' selected' : ''}>P${i + 1} — à ${fmt(P.z, 2)} m</option>`).join('')}</select>${sm ? `<div class="info" style="margin-top:6px;border:1px solid ${sm.col}">Perche ${o.pi + 1} : <b>${fmt(sm.kg, 0)} kg</b> utiles, taux <b>${fmt(sm.util * 100, 0)} %</b> · <a data-a="rig" style="cursor:pointer;text-decoration:underline">plan de charge</a></div>` : ''}`; }
   if (t.cat === 'lum'){
     h += `<label>Groupe</label><input type="text" data-k="grp" value="${esc(o.grp || '')}" list="grps"><datalist id="grps">${groups().map(g => `<option value="${esc(g)}">`).join('')}</datalist>
@@ -1676,6 +1680,7 @@ function propHtml(){
   } else {
     h += `<label>Rotation</label>${rng('yaw', -180, 180, 1, o.yaw || 0, '°')}`;
     if (t.kind === 'ledwall'){ const I = LEDW.info(o); h += `</div><div class="info">${fmt(I.w, 2)} × ${fmt(I.h, 2)} m · ${I.px} × ${I.py} px${virt(o) ? '<br><b>Source d\'image invisible</b> : elle n\'est ni dessinée dans la salle ou sur le plan, ni comptée dans le matériel. Elle se choisit ici, dans la liste des objets.' : ' · ' + I.kg + ' kg'}</div><div class="btns"><button class="b on" data-a="ledcfg">Configurer le mur LED…</button></div><div class="pf">`; }
+    if (t.kind === 'circtruss' && CERC){ const I = CERC.info(o); h += `</div><div class="info">${esc(I.name)}<br>Poids : ${I.kg != null ? fmt(I.kg, 1) + ' kg' : 'inconnu'}${I.udl != null ? ' · charge répartie admissible ' + I.udl + ' kg/m sur ' + I.c.pts + ' points' : ' · charges admissibles inconnues'}</div><div class="btns"><button class="b on" data-a="cerccfg">Régler le cercle…</button></div><div class="pf">`; }
     if (t.kind === 'drape') h += `<label>Largeur</label>${rng('size0', .5, 30, .05, (o.size || t.size)[0], ' m')}<label>Hauteur</label>${rng('size1', .3, 20, .05, (o.size || t.size)[1], ' m')}`;
     if (t.kind === 'mesh3d'){ const k = o.sc || 1, sz = t.size || [0, 0, 0]; h += `<label title="Agrandit ou réduit le modèle importé. 1 = la taille choisie à l'import.">Échelle</label><input type="number" class="inp" data-k="sc" min="0.01" step="0.05" value="${+(+k).toFixed(3)}"><label>Taille</label><div><b>${fmt(sz[0] * k, 2)} × ${fmt(sz[1] * k, 2)} × ${fmt(sz[2] * k, 2)} m</b> <small style="color:var(--text-muted,#a3abb8)">larg. × prof. × haut. · ${(t.model?.tri || 0).toLocaleString('fr')} triangles · ${esc(t.model?.src?.file || '')}</small></div>`; }
     if (t.kind === 'screen') h += `<label>Largeur</label>${rng('size0', 1, 14, .05, (o.size || t.size)[0], ' m')}<label>Hauteur</label>${rng('size1', .5, 8, .025, (o.size || t.size)[1], ' m')}`;
@@ -1820,7 +1825,7 @@ function onClick(e){
     autopatch: autoPatch, csave: cloudSave, cload: cloudLoad,
     xproj(){ const f = projFile(); if (f.n) setTimeout(() => toast(`Projet exporté avec ${f.n} fiche${f.n > 1 ? 's' : ''} GDTF (${fmt(f.mo, 1)} Mo) : il s'ouvrira complet sur un autre ordinateur.`), 60); saveFile(slug(S.name) + '.json', f.text, f.pd ? undefined : f.text); },
     xpatch(){ const t = csv(patchRows()); saveFile('patch.csv', '﻿' + t, t); }, xgear(){ const t = csv(gearRows()); saveFile('materiel.csv', '﻿' + t, t); }, xmvr: exportMvr,
-    desk(){ window.DESK?.toggle(true); }, ledcfg(){ LEDW.toggle(true, UI.sel[UI.sel.length - 1]); },
+    desk(){ window.DESK?.toggle(true); }, ledcfg(){ LEDW.toggle(true, UI.sel[UI.sel.length - 1]); }, cerccfg(){ CERC.open(UI.sel[UI.sel.length - 1]); },
     demo(){ busy('Ouverture de la démonstration…', () => { pushUndo(0, 'Charger la démo'); loadShow(demoShow()); try { window.VIEW3D?.goView('face'); } catch (_){ } /* 4.72.3 : cadrée depuis le public, au lieu de garder le point de vue du projet vierge */ toast('Projet de démo chargé.'); }); }, clear(){ window.WS ? WS.run('new') : loadShow({ name: 'Nouveau projet', objs: [], cues: [], follow: false }); },
     close(){ $('#modal').style.display = 'none'; }, copy(){ const ta = $('#modal textarea'); navigator.clipboard?.writeText(ta.value).then(() => toast('Copié.'), () => { ta.select(); toast('Sélectionné : Ctrl+C pour copier.'); }); },
   };
@@ -2008,7 +2013,7 @@ export function init(APP){
   // après une saisie, le panneau est redessiné : le champ où l'on vient d'arriver (Tab, clic) garde la main
   A.keepFocus = fn => setTimeout(() => { const a = document.activeElement, host = a && a.closest && a.closest('#console,#drawer,.drp'), d = a && a.dataset, sig = host && d && Object.keys(d).length ? a.tagName + Object.entries(d).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(v)}"]`).join('') : null;
     fn(); if (sig && !document.contains(a)){ const el = host.querySelector(sig); if (el){ el.focus({ preventScroll: true }); if (el.select && /text|number|search/.test(el.type)) el.select(); } } }, 0);
-  LEDW = createLed(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));
+  LEDW = createLed(A, new Proxy({}, { get: (_, k) => window.STAGE[k] })); CERC = createCercle(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));
   initFiles(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));
   initPlugins(A, new Proxy({}, { get: (_, k) => k === 'esc' ? esc : window.STAGE[k] }));          /* 4.76 : les modules (dossier plugins/) se chargent quand la barre de gauche et l'assistant sont prêts */
   initRetours(A, new Proxy({}, { get: (_, k) => window.STAGE[k] })); initDepart(A, new Proxy({}, { get: (_, k) => window.STAGE[k] }));          /* 4.79 (Alpha 1) : signaler un problème, parcours d'essai, carte de départ, nouvelle version */
@@ -2079,5 +2084,5 @@ export function init(APP){
   import('./render.js').then(m => m.initRender(A, window.STAGE)).catch(e => console.error(e));
   setTimeout(() => import('./wins.js').then(m => m.initWins(A, window.STAGE)).catch(e => console.error(e)), 600);
   setTimeout(() => import('./dock.js').then(m => m.initDock(A, window.STAGE)).catch(e => console.error(e)), 900);
-  window.STAGE = { get LEDX(){ return LEDW; }, GOBOS, CWHEEL, PRISMS, LNUM, fxCaps, fxLists, parseGdtf, zipLib, gdtfAttach, gdtfDetach, LIB, pickAt: e => pickScene(e, false), dropAt: (e, id) => { const h = pickScene(e, false); if (!h) return false; place(id, h); render(); return true; }, libHtml, addType, quadMap, triDraw, hitAlong, vpOptics, vpLens, vpThrow, vpShift, shiftFit, shiftZone, MEDIA, mediaDrop, MATS, matFor, boxUV, matTile, matCol: id => MATBY.get(id)?.col, parseD4, LKEYS, HIL, FLS, FXHOOK, sceneShow, dirOf, setDl: x => { dl = x; }, get gizmoR(){ return gizmoR; }, fmt, LED: LEDW, FXS, defaults, recCue, tick: update, weightOf, virt, LIBALL: () => LIB, removeSel, duplicate, cloudSave, cloudLoad, diskOpen, projFile, liveHint, busy, warm, goLive, warmInfo: () => warmLast, runAct, undoTo, hist: () => ({ undo: undoStack, redo: redoStack }), byId, build, unbuild, nextNum, freeAddr, modeCh, modal, esc, gizmo, uid, posOf, setGizmo: m => { UI.gizmo = m; setGizmoMode(); }, hasCloud: () => !!db, histChanged, typeOf, pushUndo, touch, refreshProps, addrStr, saveFile, toast, selObjs, undo, redo, conflicts, S, UI, RT, select, setLive, goCue, place, placeSeries, seriePts, percheNear, hitAt, blkType, blkCells, blkSnap, placeBlock, blkTip, stageEdges, dressStage, importFiles, loadShow, demoShow, blankShow, serialize, exportMvr, parseGdtf, splMap, render, magnet, magState, magSay, supportNear };
+  window.STAGE = { get LEDX(){ return LEDW; }, get CERC(){ return CERC; }, bake, gearRows, GOBOS, CWHEEL, PRISMS, LNUM, fxCaps, fxLists, parseGdtf, zipLib, gdtfAttach, gdtfDetach, LIB, pickAt: e => pickScene(e, false), dropAt: (e, id) => { const h = pickScene(e, false); if (!h) return false; place(id, h); render(); return true; }, libHtml, addType, quadMap, triDraw, hitAlong, vpOptics, vpLens, vpThrow, vpShift, shiftFit, shiftZone, MEDIA, mediaDrop, MATS, matFor, boxUV, matTile, matCol: id => MATBY.get(id)?.col, parseD4, LKEYS, HIL, FLS, FXHOOK, sceneShow, dirOf, setDl: x => { dl = x; }, get gizmoR(){ return gizmoR; }, fmt, LED: LEDW, FXS, defaults, recCue, tick: update, weightOf, virt, LIBALL: () => LIB, removeSel, duplicate, cloudSave, cloudLoad, diskOpen, projFile, liveHint, busy, warm, goLive, warmInfo: () => warmLast, runAct, undoTo, hist: () => ({ undo: undoStack, redo: redoStack }), byId, build, unbuild, nextNum, freeAddr, modeCh, modal, esc, gizmo, uid, posOf, setGizmo: m => { UI.gizmo = m; setGizmoMode(); }, hasCloud: () => !!db, histChanged, typeOf, pushUndo, touch, refreshProps, addrStr, saveFile, toast, selObjs, undo, redo, conflicts, S, UI, RT, select, setLive, goCue, place, placeSeries, seriePts, percheNear, hitAt, blkType, blkCells, blkSnap, placeBlock, blkTip, stageEdges, dressStage, importFiles, loadShow, demoShow, blankShow, serialize, exportMvr, parseGdtf, splMap, render, magnet, magState, magSay, supportNear };
 }

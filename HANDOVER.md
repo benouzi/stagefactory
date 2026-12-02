@@ -1640,7 +1640,7 @@ Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'insta
 
 La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
 
-## 160. EN COURS — structures : cercles des catalogues, création procédurale, pendrillons (ouvert le 2.12.2026 à 13 h 26)
+## 160. EN COURS (4.82 livrée, 4.83 et 4.84 à faire) — structures : cercles des catalogues, création procédurale, pendrillons (ouvert le 2.12.2026 à 13 h 26)
 
 Demande de Benjamin : « améliorer le module de construction de structure. Structure circulaire. Améliorer / ajouter des fonctions à la création procédurale. L'accroche de pendrillon aux structures. »
 
@@ -1654,7 +1654,25 @@ Demande de Benjamin : « améliorer le module de construction de structure. Stru
 
 **Lecture du refus du point 2, dite à Benjamin sans objection** : l'accroche d'un cercle suit le catalogue — 3, 4, 6, 8 ou 10 points régulièrement espacés, rien d'autre.
 
-**Plan de livraison annoncé** : d'abord cercles et création procédurale (3 à 8), puis pendrillons (9 à 11). Ordre de travail prévu : (i) le cercle comme support `kind: 'circle'` dans `S.sups` (centre, diamètre, gamme, découpe, points, hauteur) : 3D, plan, matériel, charges du catalogue ; (ii) structures toutes faites en plus dans `sceno-core.js` (`planStructure`) ; (iii) structure modifiable, répéter, miroir, assistant ; (iv) pendrillons.
+**Plan de livraison annoncé à Benjamin** : 4.82 = le cercle ; 4.83 = le reste de la création procédurale (points 4 à 8) ; 4.84 = les pendrillons (points 9 à 11).
+
+### 4.82.0 — le cercle de pont (livré le 2.12.2026 à 15 h 45)
+
+**Choix de construction** : le cercle n'est PAS un support de `S.sups` (ce qui était prévu d'abord) mais un objet de la scène à réglages, comme le mur LED : type `cercle-pont` (`kind: 'circtruss'`, rayon Structure), réglages dans `o.circ = { series, dMm, mode: 'pieces' | 'decoupe', code?, segDeg, cuts, pts, on: 'moteurs' | 'tours' }`, `o.pos[1]` = hauteur sous le cercle. Il hérite ainsi sans rien réécrire de : poser, sélectionner, déplacer, annuler, enregistrer, liste des objets, calques, plan, matériel. Contrepartie : il n'entre pas dans le calcul des charges de `ponts.js` (voulu : ses charges sont celles du tableau du fabricant, jamais calculées).
+
+- `app/cercle.js` (nouveau, `createCercle(A, ST)`, exposé `STAGE.CERC`) : `cfg(o)` ramène TOUJOURS les réglages à ce que le catalogue propose (un diamètre, une découpe ou un nombre de points hors catalogue ne survit pas, même venu d'un fichier) ; `info(o)`, `label(o)`, `hung(o)` (objets sur l'anneau), `build(r, o)` (pièces simples, fusionnées ensuite par `bake` de stage.js), `update()` (appelé à chaque image : si la hauteur ou la salle change, chaînes et tours suivent, sur place, sans `unbuild` — une poignée en cours de glissement reste attachée ; `bake` est exposé sur `STAGE` pour ça), `plan()`, fenêtre `#cercWin` (attribut `data-cerc`), `gear(o)`.
+- `app/stage.js` : type, `build`, `place()` (le cercle arrive normalisé, à 4 m, sans accroche héritée, sa fenêtre s'ouvre ; `init.circ` accepté), inspecteur (bloc d'infos, bouton « Régler le cercle… » ; le poids et l'accroche ne se saisissent pas pour un cercle), `gearRows()` (une ligne par référence, poids « inconnu »).
+- `app/plan.js` : symbole, encombrement (coupe, face), prise au clic par l'anneau (l'intérieur reste cliquable).
+- `app/ponts.js` : fenêtre « Structure toute faite… » → deux entrées en plus, « Cercle suspendu » et « Cercle sur tours » (`structCercle`), posées au centre et à la hauteur saisis.
+- Essai `tools/t195.py` (une soixantaine de contrôles : données hors de la page, puis dans la page).
+
+**Pièges rencontrés** : (1) `data-ck` était déjà pris par `ponts.js` (poids des coins) → `data-cerc` ; (2) `bake()` fusionne tout `r.head` par matériau après la construction : un `InstancedMesh` y devient UN cube d'un mètre au centre, et les références aux pièces d'origine ne valent plus rien → pièces simples, et pour refaire sur place on retire les enfants de `r.head` qui portent les matériaux du cercle ; (3) `STAGE.serialize()` rend déjà du texte.
+
+**Pas fait, à dire** : poids de tous les cercles « inconnu » (catalogues relevés sans poids) ; tours non comptées au matériel ; un objet posé sur l'anneau ne suit pas le cercle quand on le monte (viendra avec l'accroche des pendrillons, 4.84) ; l'assistant ne sait pas encore poser un cercle (point 8, 4.83).
+
+**Dans la même livraison, signalé par Benjamin à 15 h 03** : « impossible de copier la clé API dans l'assistant IA, le cmd v ne fonctionne pas ». Cause : `local/coque/main.js` posait sur Mac un menu réduit à `appMenu` + `windowMenu` ; or sur macOS, Cmd + C / V / X / A dans un champ n'existent que par les rôles d'un menu Édition. Ajouté : menu « Édition » (undo, redo, cut, copy, paste, selectAll). La page reçoit la touche avant le menu et l'arrête quand elle s'en sert (app.js, stage.js : `preventDefault` hors d'un champ), donc copier / coller d'objets et annuler restent ceux du logiciel. **Non essayé : pas de Mac ici.** Si Cmd + Z ou Cmd + A se mettent à faire double emploi hors d'un champ, retirer les rôles `undo`, `redo`, `selectAll` du menu.
+
+**Essais de la 4.82.0** : 140 essais, 136 bons du premier coup en deux moitiés parallèles ; t111 et t169 (sensibles à la charge) et t182 (demande la version web d'essai) repassés seuls : bons. t193 tombait parce qu'une passerelle d'une suite interrompue à la main tournait encore (« Déjà lancé ») : **après un `pkill` de la suite, tuer aussi `node …/serveur.js`**. t195 passé aussi sur l'application construite (`SF_APP=…/dist/StageFactory/app`) : c'est ce qui a montré que `local/build.sh` copie une LISTE de fichiers — tout nouveau fichier de `app/` doit y être ajouté, sinon le logiciel installé ne démarre pas.
 
 **À ne pas oublier** : poids des éléments Global Truss et tableau de charges X30D à relever aux catalogues des fabricants ; Eurotruss FD34 demande d'abord la gamme droite.
 

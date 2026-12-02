@@ -236,7 +236,8 @@ export function initPlan(A, ST){
       if (kd !== 'sub' && t.hd < 200){ const a = t.hd * Math.PI / 360, d = 4 * P.s; c.setLineDash([2 * K, 3 * K]); c.lineWidth = .6 * K; L(0, .3 * k, -Math.sin(a) * d, Math.cos(a) * d); L(0, .3 * k, Math.sin(a) * d, Math.cos(a) * d); }
     } else {
       const kd = t.kind, s = P.s;
-      if (kd === 'screen' || kd === 'ledwall'){ const w = (kd === 'ledwall' ? ST.LED.info(o).w : (o.size?.[0] || 6)) * s; if (kd === 'ledwall'){ c.fillStyle = INK; c.fillRect(-w / 2, -.06 * s, w, .12 * s); } c.lineWidth = 2.4 * K; L(-w / 2, 0, w / 2, 0); c.lineWidth = .8 * K; L(-w / 2, -.12 * s, -w / 2, .12 * s); L(w / 2, -.12 * s, w / 2, .12 * s); }
+      if (kd === 'circtruss' && ST.CERC){ ST.CERC.plan(c, o, s, K, INK); }
+      else if (kd === 'screen' || kd === 'ledwall'){ const w = (kd === 'ledwall' ? ST.LED.info(o).w : (o.size?.[0] || 6)) * s; if (kd === 'ledwall'){ c.fillStyle = INK; c.fillRect(-w / 2, -.06 * s, w, .12 * s); } c.lineWidth = 2.4 * K; L(-w / 2, 0, w / 2, 0); c.lineWidth = .8 * K; L(-w / 2, -.12 * s, -w / 2, .12 * s); L(w / 2, -.12 * s, w / 2, .12 * s); }
       else if (kd === 'truss'){ const l = (o.len || 3) * s, h = .29 * s; R(-l / 2, -h / 2, l, h); c.lineWidth = .6 * K; c.beginPath(); const n = Math.max(2, Math.round((o.len || 3) / .5)); for (let i = 0; i <= n; i++){ const x = -l / 2 + l * i / n, y = i % 2 ? h / 2 : -h / 2; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
       else if (kd === 'riser' && t.shape){ const w = (o.size?.[0] || 1) * s, d = (o.size?.[1] || 1) * s; c.beginPath(); c.moveTo(-w / 2, -d / 2); if (t.shape === 'tri'){ c.lineTo(w / 2, -d / 2); c.lineTo(-w / 2, d / 2); } else { c.lineTo(w / 2, -d / 2); c.arc(-w / 2, -d / 2, w, 0, Math.PI / 2); } c.closePath(); c.fill(); c.stroke(); }
       else if (kd === 'rail'){ const l = (o.len || 2) * s; c.lineWidth = 2.2 * K; L(-l / 2, 0, l / 2, 0); c.lineWidth = 1 * K; const n = Math.max(1, Math.ceil((o.len || 2) / 1.01)); for (let i = 0; i <= n; i++){ const x = -l / 2 + l * i / n; c.beginPath(); c.arc(x, 0, 2.2 * K, 0, 7); c.fill(); c.stroke(); } }
@@ -311,7 +312,8 @@ export function initPlan(A, ST){
       lw(sel ? 1.8 : 1.1, col); c.beginPath(); c.arc(X(z), V(y - .18), k * .42 * P.s, 0, 7); c.fill(); c.stroke(); lineC(z, y, z, y - .05); return; }
     // cotes réelles de l'objet quand on les connaît ; en coupe, sa largeur est celle qu'on voit depuis le côté, donc elle dépend de son orientation
     let bw = 0, bd = 0, hgt; const sz = o.size || t.size, kd = t.kind;
-    if (kd === 'ledwall' && ST.LED && ST.LED.info){ const I = ST.LED.info(o); bw = I.w; bd = .1; hgt = I.h; }
+    if (kd === 'circtruss' && ST.CERC){ const I = ST.CERC.info(o); bw = bd = I.c.dMm / 1000 + I.sec; hgt = I.sec; }
+    else if (kd === 'ledwall' && ST.LED && ST.LED.info){ const I = ST.LED.info(o); bw = I.w; bd = .1; hgt = I.h; }
     else if ((kd === 'screen' || kd === 'drape') && sz){ bw = sz[0]; bd = .05; hgt = sz[1]; }
     else if ((kd === 'prim' || kd === 'sprop' || kd === 'riser' || kd === 'desk' || kd === 'stairs') && sz && sz.length >= 3){ bw = sz[0]; bd = sz[1]; hgt = Math.max(.02, sz[2]); }
     else { hgt = t.cat === 'son' ? .7 : /pers|human|chant|music|public/.test(t.id + (kd || '')) ? 1.75 : Math.min(2.2, Math.max(.3, (t.h || t.fp && Math.min(t.fp[0], t.fp[1])) || .5)); bw = t.fp ? t.fp[0] : .45; bd = t.fp ? t.fp[1] : .45; if (!t.fp){ bw = bd = Math.max(.25, Math.min(1.6, .45)); } }
@@ -395,7 +397,8 @@ export function initPlan(A, ST){
     const objs = ST.S.objs, R = Math.max(.45, SYM() * .55); let best = null, bd = 1e9;
     for (const o of objs){ if (hidP(o) || lockP(o)) continue; const t = ST.typeOf(o); let d = Math.hypot(o.pos[0] - x, o.pos[2] - z), r = R;
       if (t.cat === 'str' && t.fp){ d = Math.hypot(o.pos[0] - x, o.pos[2] - z); r = Math.max(.3, Math.min(t.fp[0], t.fp[1]) / 2); }
-      if (t.kind === 'prim'){ const z2 = o.size || t.size; r = Math.max(.3, Math.min(z2[0], z2[1]) / 2); }
+      if (t.kind === 'circtruss' && ST.CERC){ const I = ST.CERC.info(o); d = Math.abs(d - I.R); r = I.sec / 2 + .12; }          /* 4.82 : un cercle se prend par son anneau, pas par son centre (ce qui est dedans reste cliquable) */
+      else if (t.kind === 'prim'){ const z2 = o.size || t.size; r = Math.max(.3, Math.min(z2[0], z2[1]) / 2); }
       else if (t.cat === 'str' && (o.size || o.len || t.kind === 'ledwall')){ const a = (o.yaw || 0) * Math.PI / 180, dx = x - o.pos[0], dz = z - o.pos[2], lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), hw = (o.len || (o.size ? o.size[0] : t.kind === 'ledwall' && ST.LED && ST.LED.info ? ST.LED.info(o).w : 1)) / 2          /* 4.79.1 : un mur LED n'a ni longueur ni taille à lui (sa largeur vient de ses dalles) — lire o.size[0] faisait échouer tout clic sur le plan dès qu'un mur LED était dans le projet */, hd = t.kind === 'screen' ? .25 : (o.size ? o.size[1] / 2 : .2); d = Math.max(Math.abs(lx) - hw, Math.abs(lz) - hd, 0); r = .15; }
       if (d <= r && d < bd){ bd = d; best = o; } }
     return best;

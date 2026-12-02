@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.81.0, 2 décembre 2026)
+# StageFactory — Alpha 1 (version 4.82.0, 2 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,32 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveautés de la 4.82.0 (2 décembre) : le cercle de pont
+
+Règle posée par Benjamin : on n'invente pas d'objet qui n'existe pas. Un cercle n'est proposé que tel qu'un catalogue de fabricant le donne.
+
+- **Où le trouver** : bibliothèque, rayon Structure, « Cercle de pont (catalogue) » ; ou Rigging → « Structure toute faite… » → « Cercle suspendu » ou « Cercle sur tours ».
+- **Ce qui se règle** (fenêtre « Cercle de pont », rouverte par « Régler le cercle… » dans l'inspecteur) : la gamme, le cercle du catalogue, la découpe,
+  l'accroche (moteurs ou tours), le nombre de points, la hauteur. Rien d'autre : pas de diamètre libre, pas de point d'accroche placé à la main.
+- **Catalogues relevés** : Prolyte H30V (cercle standard Ø 4 m en quatre éléments H30V-R200-4, et cercles à la découpe de 4 à 14 m), Prolyte H30D, H30L, X30V, X30D
+  (cercle standard Ø 4 m), Global Truss F34 (neuf références d'éléments courbes, Ø 2 à 10 m).
+- **Cercle à la découpe** : fabriqué à la commande. La règle Prolyte est affichée dès qu'on le choisit : aucun segment de plus de 5 m, 3 à 4 m conseillés, nombre pair de segments.
+  Seules les découpes qui respectent la règle sont proposées ; la conseillée est prise d'office.
+- **Points d'accroche** : 3, 4, 6, 8 ou 10, régulièrement espacés (3 à 8 pour Global Truss). C'est la condition du tableau des charges.
+- **Charges** : celles du tableau du fabricant, jamais calculées. Relevées pour le Prolyte H30V (charge répartie et charge ponctuelle admissibles, par diamètre et par nombre de points).
+  Pour les autres cercles : « inconnues ».
+- **Poids** : « inconnu » quand le catalogue relevé ne le donne pas (c'est le cas de tous les cercles pour l'instant) : dans la fenêtre, l'inspecteur et la liste du matériel. Il compte alors pour 0 kg dans les totaux.
+- **Ce qui est accroché au cercle** : la fenêtre compte les objets posés sur l'anneau (à 15 cm près, à la hauteur du cercle ou jusqu'à 1,5 m dessous), leur poids, et le compare aux valeurs du catalogue.
+- **3D, plan, matériel** : membrures, barreaux, plaques aux coupes, moteurs sur chaînes ou tours ; au plan, l'anneau, les coupes et les points ; au matériel, une ligne par référence.
+- **Limites** : les tours sont dessinées mais pas comptées au matériel (à composer en éléments droits) ; un objet posé sur l'anneau ne suit pas le cercle quand on le monte ;
+  le cercle n'entre pas dans le calcul des charges des ponts droits.
+
+### Correction de la 4.82.0 : coller sur Mac
+
+- **Cmd + V ne collait rien dans un champ de saisie** (signalé par Benjamin sur la clé API de l'assistant). Cause : sur Mac, copier, couper, coller et tout sélectionner dans un champ
+  passent par un menu « Édition », que la version installée n'avait pas. Il est ajouté (Annuler, Rétablir, Couper, Copier, Coller, Tout sélectionner).
+  Hors d'un champ, rien ne change : Cmd + C / V copient et collent toujours les objets, Cmd + Z annule dans le projet. Windows et la version web n'étaient pas touchés.
 
 ## Nouveautés et corrections de la 4.81.0 (2 décembre)
 

@@ -132,7 +132,10 @@ else {
   process.on('exit', () => { if (gw) try { gw.kill(); } catch (_){ } });
   app.whenReady().then(async () => {
     if (MAC && ICON && app.dock) try { app.dock.setIcon(ICON); } catch (_){ }
-    Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'windowMenu' }]) : null);   // pas de menu : toutes les touches vont au logiciel (Alt + chiffre, Ctrl + N…)
+    /* 4.82.0 (Benjamin, 2.12.2026 : « impossible de copier la clé API dans l'assistant, le cmd v ne fonctionne pas ») : sur Mac, Cmd + C / V / X / A dans un champ de saisie
+       n'existent QUE par les rôles d'un menu Édition. Sans lui, rien ne se colle nulle part. La page reçoit la touche d'abord : quand elle s'en sert (copier un objet, annuler), elle l'arrête et le menu ne fait rien. */
+    const EDITION = { label: 'Édition', submenu: [{ role: 'undo', label: 'Annuler' }, { role: 'redo', label: 'Rétablir' }, { type: 'separator' }, { role: 'cut', label: 'Couper' }, { role: 'copy', label: 'Copier' }, { role: 'paste', label: 'Coller' }, { role: 'selectAll', label: 'Tout sélectionner' }] };
+    Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, EDITION, { role: 'windowMenu' }]) : null);   // pas de menu : toutes les touches vont au logiciel (Alt + chiffre, Ctrl + N…)
     setupSession();
     try { base = await gateway(); }
     catch (e){ dialog.showMessageBoxSync({ type: 'error', title: 'StageFactory', message: 'StageFactory ne peut pas démarrer.', detail: String(e.message || e) + '\n\nDossier : ' + ROOT + (WIN ? '\n\nEn attendant : menu Démarrer → « StageFactory (dans Chrome) ».' : ''), buttons: ['Fermer'] }); quitting = true; return app.exit(1); }
