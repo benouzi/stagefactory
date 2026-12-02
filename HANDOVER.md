@@ -1640,7 +1640,7 @@ Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'insta
 
 La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
 
-## 160. EN COURS (4.82 et 4.83 livrées, 4.84 à faire) — structures : cercles des catalogues, création procédurale, pendrillons (ouvert le 2.12.2026 à 13 h 26)
+## 160. FAIT (4.82, 4.83 et 4.84 livrées le 2.12.2026) — structures : cercles des catalogues, création procédurale, pendrillons (ouvert le 2.12.2026 à 13 h 26)
 
 Demande de Benjamin : « améliorer le module de construction de structure. Structure circulaire. Améliorer / ajouter des fonctions à la création procédurale. L'accroche de pendrillon aux structures. »
 
@@ -1691,7 +1691,21 @@ Benjamin à 15 h 44 : « ok alors suite pendant que je teste tout ça » → poi
 
 **Essais** : `t196` (structures : calcul hors page, fenêtre, modifier, déplacer, répéter, miroir, projet d'avant), `t197` (assistant). Suite complète : 142 essais, 137 bons en deux moitiés parallèles ; t61, t167, t169, t181 (sensibles à la charge) repassés seuls : bons ; t182 avec la version web d'essai : bon. Livrée le 2.12.2026 à 17 h 55. Ne pas attendre la suite avec `while pgrep -f suite.py` : la boucle se trouve elle-même et ne finit jamais.
 
-**Reste du point 160** : 4.84 = pendrillons (points 9 à 11). Idées notées, pas proposées : tours intermédiaires sous les tés d'un gril à travées ; l'assistant qui répète ou met en miroir une structure ; un objet posé sur l'anneau d'un cercle qui suit le cercle.
+**Idées notées, pas proposées :** tours intermédiaires sous les tés d'un gril à travées ; l'assistant qui répète ou met en miroir une structure ; un objet posé sur l'anneau d'un cercle qui suit le cercle.
+
+### 4.84.0 — rideaux, pendrillons, frises : points 9 à 11 (2.12.2026, « Go » de Benjamin à 18 h 16)
+
+- `app/rideau.js` (nouveau ; `createRideau(A, ST)`, exposé `STAGE.RID` ; **ajouté à la liste de `local/build.sh`**). Données : `TISSUS` (sept velours Gerriets : laize, grammage ; source dans `TISSU_SOURCE`), `AMPLEURS`, `rideauCalc(w, h, ampleur, tissu)` = pur calcul (lés = largeur développée ÷ laize, arrondi au-dessus ; métrage = lés × hauteur ; kg = lés × laize × hauteur × grammage). Les parties avant `export function createRideau` se chargent hors de la page (c'est ce que fait t198).
+- Réglages d'un rideau dans `o.dr = { tissu, laizeMm?, gsm?, pl: 0 | 50 | 100, pat: '' | 'centre' | 'jardin' | 'cour', op: 0…1, stack: % }`. Rideau en arc : `o.hang = 'cercle'`, `o.cid` (le cercle), `o.arc = [de, à]` en degrés, `o.arcR` (rayon, tenu à jour) ; sa position est le centre du cercle.
+- **Défaut corrigé** : dans stage.js, un `drape` était construit du point d'origine vers le HAUT, accroché ou non. `RID.build` le fait pendre dès que `o.hang` est renseigné (perche, pont, fixe, cercle) — comme le faisaient déjà la coupe et la face de plan.js (`down = o.hang ? 1 : 0`). La jupe de scène garde l'ancien code.
+- `build` écrit `o.w` quand le tissu est connu (c'est ce poids que lisent ponts, perches, cercle). `redo(o)` refait la nappe sur place (ouverture animée, cercle qui change) avec `ST.bake`. `update(dt)`, appelé à chaque image depuis stage.js : suit les cercles (cercle supprimé → accroche fixe) et joue les ouvertures.
+- Conduite : `cueRec(cue)` écrit `cue.rid = { id: ouverture }`, `cueGo(cue, o)` anime vers la valeur sur `cue.fade` ; appelés dans prog.js à côté des crochets des modules.
+- Inspecteur : `RID.inspHtml(o)` (attributs `data-rdx`, boutons `data-rdb`), option « Sur cercle » dans Accroche ; l'en-tête de l'inspecteur montre le poids réel de l'objet (avant : celui du type). Boutons : « Habiller d'un rideau… » (inspecteur du pont, ponts.js), « Habiller le cercle d'un rideau… » (fenêtre du cercle, cercle.js). `CERC.hung` compte le rideau qui porte son `cid`.
+- plan.js : `RID.plan` (trait, arc, paquets et passage) ; prise au clic d'un rideau en arc sur son arc. matériel : `RID.gear`. assistant : `ouverture` dans add_objects / update_objects.
+- Essai `tools/t198.py` (45 contrôles). Suite complète : 143 essais, 138 bons en deux moitiés parallèles ; t138, t167, t169 (sensibles à la charge) repassés seuls : bons ; t182 avec la version web d'essai : bon. Livrée le 2.12.2026 à 20 h 30.
+- **t49 tombait une fois sur deux, seul aussi** (« StageFactory n'est pas ouvert » au premier appel du connecteur) : mesuré, la page se branche à la passerelle 10 à 12 s après la fin de son chargement sur cette machine, et la passerelle n'attendait que 10 s une fenêtre qui vient de s'ouvrir. `local/serveur.js` : attente portée à 25 s. t49 : trois fois bon de suite. C'est aussi un gain réel : demander quelque chose à Claude juste après avoir lancé StageFactory ne répond plus « pas ouvert ».
+- `local/mcp-tools.json` est réécrit par t49 et t172 : le laisser tel qu'ils l'écrivent (il contient maintenant `ouverture`).
+- **Pas fait, à dire** : patience non comptée au matériel et sans catalogue ; pas de molleton, tulle, toile de cyclo dans les tissus ; l'assistant ne sait pas « habiller un pont » (il peut poser un rideau avec `pont`, et régler `ouverture`) ; rendu jugé sur des captures en plein air seulement.
 
 **Dans la livraison 4.82.0, signalé par Benjamin à 15 h 03** : « impossible de copier la clé API dans l'assistant IA, le cmd v ne fonctionne pas ». Cause : `local/coque/main.js` posait sur Mac un menu réduit à `appMenu` + `windowMenu` ; or sur macOS, Cmd + C / V / X / A dans un champ n'existent que par les rôles d'un menu Édition. Ajouté : menu « Édition » (undo, redo, cut, copy, paste, selectAll). La page reçoit la touche avant le menu et l'arrête quand elle s'en sert (app.js, stage.js : `preventDefault` hors d'un champ), donc copier / coller d'objets et annuler restent ceux du logiciel. **Non essayé : pas de Mac ici.** Si Cmd + Z ou Cmd + A se mettent à faire double emploi hors d'un champ, retirer les rôles `undo`, `redo`, `selectAll` du menu.
 

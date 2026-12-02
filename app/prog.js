@@ -24,7 +24,7 @@ export function initProg(A, ST){
     for (const id in to){ const ob = ST.byId(id); if (!ob) continue; const L = LAST.get(id) || ob, f = from[id] = {}; for (const a in to[id]) f[a] = (r.on && r.cur[id] && r.cur[id][a] !== undefined ? r.cur[id][a] : L[a]) ?? to[id][a];
       const rr = ST.RT.get(id); if (rr && to[id].fx && f.fx !== to[id].fx){ rr.fxFrom = f.fx || 'fixe'; rr.fxMix = 0; } }
     Object.assign(r, { cue: i, on: true, t0: ++clock, k: 0, dur: o.instant ? 0 : cue.fade ?? 1.5, from, to, cur: from, clean: rel ? clean : null, hazeFrom: S.haze, haze: cue.haze });
-    try { window.PLUGINS?.cueGo?.(cue, o); } catch (_){ } if (si === 0){ UI.cue = i; UI.autoT = 0; } if (S.black) S.black = false; ST.liveHint?.(); /* 4.72.1 : lancer une mémoire n'enclenche plus le mode spectacle */ return true;
+    try { window.PLUGINS?.cueGo?.(cue, o); } catch (_){ } try { ST.RID?.cueGo(cue, o); } catch (_){ }          /* 4.84 : l'ouverture des rideaux sur patience */ if (si === 0){ UI.cue = i; UI.autoT = 0; } if (S.black) S.black = false; ST.liveHint?.(); /* 4.72.1 : lancer une mémoire n'enclenche plus le mode spectacle */ return true;
   }
   function off(si){ const r = RTS[si]; if (!r || !r.on) return; r.on = false; const P = prog();
     for (const id in r.to){ const ob = ST.byId(id); if (!ob || (P[id] && 'dim' in P[id]) || hasSource(id, 'dim', si)) continue; ob.dim = 0; const L = LAST.get(id); if (L) L.dim = 0; const rr = ST.RT.get(id); if (rr) rr.fxFrom = null; }
@@ -52,7 +52,7 @@ export function initProg(A, ST){
     if (cues[i]){ if (o.replace) cues[i].s = content; else { for (const id in content) Object.assign(cues[i].s[id] || (cues[i].s[id] = {}), content[id]); merged = true; } if (o.look) cues[i].haze = S.haze; }
     else cues[i] = { name: o.name || (o.look ? 'Mémoire ' : 'Cue ') + (i + 1), fade: 2, hold: 6, haze: si === 0 ? S.haze : undefined, s: content };
     if (o.name) cues[i].name = String(o.name).slice(0, 40);
-    if (o.look){ try { window.PLUGINS?.cueRec?.(cues[i]); } catch (_){ } }          /* 4.81 : « Enregistrer l'état » garde aussi ce que les modules ont à garder (les effets des barres LED) */
+    if (o.look){ try { window.PLUGINS?.cueRec?.(cues[i]); } catch (_){ } try { ST.RID?.cueRec(cues[i]); } catch (_){ } }          /* 4.81 : « Enregistrer l'état » garde aussi ce que les modules ont à garder (les effets des barres LED) */
     const r = rt(si); Object.assign(r, { cue: i, on: true, t0: ++clock, k: 1, dur: 0, to: tracked(si, i), clean: null }); r.cur = r.from = r.to; if (si === 0) UI.cue = i;       // la mémoire enregistrée devient active
     ST.touch(); return { i, merged, n: Object.keys(content).length, name: cues[i].name };
   }

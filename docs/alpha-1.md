@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.83.0, 2 décembre 2026)
+# StageFactory — Alpha 1 (version 4.84.0, 2 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,26 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveautés et corrections de la 4.84.0 (2 décembre) : rideaux, pendrillons, frises
+
+- **Corrigé : un rideau accroché pend.** Accroché sur une perche ou sur un pont, un rideau, une frise ou un cyclo était dessiné AU-DESSUS de son accroche (de 6 à 12 m pour un rideau de 6 m).
+  Son haut est maintenant au point d'accroche. Posé au sol, rien ne change. La coupe et la face étaient déjà justes.
+- **Tissu** (inspecteur du rideau) : sept velours du catalogue Gerriets, avec leur laize et leur grammage (ASCONA 400 et 570, CLIVIA 450 et 600, ALICANTE, BARCELONA R-TEX, TOLEDO),
+  ou « Autre » : laize et grammage à saisir. Sans tissu choisi : ni lés, ni métrage, et le poids reste celui saisi.
+- **Ampleur** : à plat, 50 % ou 100 %. Les plis se voient en 3D.
+- **Lés, métrage, poids** : nombre de lés (largeur développée ÷ laize, arrondi au lé entier), métrage (lés × hauteur, hors ourlets, têtes et raccords), poids du tissu seul.
+  Le poids calculé devient celui de l'objet : c'est lui que portent le pont, la perche ou le cercle dans les charges. Au matériel : une ligne par rideau, avec tissu, lés et métrage.
+- **Habiller un pont** : bouton « Habiller d'un rideau… » dans l'inspecteur du pont. Un rideau sur toute sa longueur, à la hauteur voulue (jusqu'au sol d'office), accroché à lui : il le suit.
+- **Habiller un cercle** : bouton dans la fenêtre du cercle. Un rideau en rond sous le cercle, sur tout le tour ou une partie (« De » et « À », en degrés) ; il suit le cercle, et son poids
+  compte dans « Accroché au cercle ».
+- **Patience** : ouverture centrale, vers jardin ou vers cour ; ouverture de 0 à 100 % ; place des paquets repliés à régler (15 % d'office, à ajuster d'après le rideau réel).
+  Au plan : les paquets en trait plein, le passage en pointillé.
+- **Conduite** : « Enregistrer l'état » d'une mémoire garde l'ouverture des rideaux sur patience ; lancer la mémoire les ouvre ou les ferme dans son temps de fondu.
+- **Assistant** : il peut régler l'ouverture d'un rideau sur patience.
+- **Connecteur Claude** : juste après le lancement de StageFactory, une demande attend la fenêtre jusqu'à 25 secondes au lieu de 10 avant de répondre « StageFactory n'est pas ouvert ».
+- **Limites** : la patience elle-même (rail, chariots) n'est ni choisie dans un catalogue ni comptée au matériel ; les tissus relevés sont des velours (pas de molleton, de tulle ni de toile de cyclo) ;
+  un rideau en rond n'a pas de patience ; un objet posé à la main sur l'anneau d'un cercle ne suit toujours pas le cercle (seul le rideau qui l'habille le suit).
 
 ## Nouveautés et corrections de la 4.83.0 (2 décembre) : structures toutes faites, assistant
 
