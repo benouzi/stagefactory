@@ -1602,6 +1602,8 @@ Méthode : des suites d'opérations au hasard, à graine fixe, avec des invarian
 - **t188** : un contrôle réécrit — le panneau d'une source invisible n'annonce plus « 0 kg », il ne parle plus de poids du tout.
 - **t182** (version web) : passé avec une fabrication d'essai (`SF_ALPHA_URL=https://exemple.test/alpha`), puis la vraie version web refabriquée.
 
+**Livré le 2.12 à 1 h 40** : les trois installeurs et la version web en 4.80.0 (commit `f5ee431`).
+
 ### Pas vérifié ici
 
 Le NDI d'un vrai émetteur sur un mur LED (fausse passerelle NDI dans l'essai) ; le sACN entre deux postes d'un vrai réseau (vraies trames, mais un seul poste) ; les effets sur de vraies barres ; les installeurs Windows et Mac (fabriqués, pas lancés).
