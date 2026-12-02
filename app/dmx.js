@@ -66,7 +66,12 @@ export function initDmx(A, ST, IN){
 
   // ---------------------------------------------------------------- liaison avec la passerelle
   function apply(){ IN.on = P.on && D.state === 'ok'; A.store.set('dmx', P); for (const o of S.objs){ const r = ST.RT.get(o.id); if (r) r.dirty = true; } }
-  function sendCfg(){ if (D.ws && D.ws.readyState === 1) D.ws.send(JSON.stringify({ t: 'cfg', sacn: P.sacn, artOff: +P.artOff })); }
+  /* 4.80 : en sACN, on n'entend que les univers qu'on demande au réseau. La liste saisie reste, et la passerelle y ajoute d'elle-même les univers dont le projet a besoin :
+     ceux du patch et ceux que lisent les modules (les circuits de barres LED, par exemple). Avant, un appareil patché en univers 5 restait muet en sACN alors qu'il répondait en Art-Net. */
+  function autoUnis(){ const out = new Set(); for (const o of S.objs){ if (!(o.addr > 0)) continue; let t; try { t = ST.typeOf(o); } catch (_){ continue; } if (t.cat === 'lum') out.add(o.uni || 1); } try { for (const u of (window.PLUGINS && PLUGINS.universes ? PLUGINS.universes() : [])) if (u >= 1) out.add(+u); } catch (_){ } return [...out].filter(u => u >= 1 && u <= 63999).sort((a, b) => a - b).slice(0, 64); }
+  let autoSig = '';
+  function sendCfg(){ if (D.ws && D.ws.readyState === 1){ const auto = autoUnis(); autoSig = auto.join(); D.ws.send(JSON.stringify({ t: 'cfg', sacn: P.sacn, auto, artOff: +P.artOff })); } }
+  setInterval(() => { if (D.state === 'ok' && autoUnis().join() !== autoSig) sendCfg(); }, 2500);
   function connect(){
     if (!LOCAL) return; D.state = 'attente'; let ws; try { ws = new WebSocket('ws://' + location.host + '/dmx'); } catch (_){ D.state = 'erreur'; return; }
     ws.binaryType = 'arraybuffer'; D.ws = ws;
@@ -80,11 +85,18 @@ export function initDmx(A, ST, IN){
 
   // ---------------------------------------------------------------- fenêtre « DMX / réseau »
   const lums = () => S.objs.filter(o => ST.typeOf(o).cat === 'lum').sort((a, b) => (a.uni - b.uni) || (a.addr - b.addr));
+  const rng = L => { const out = []; let a = null, b = null; for (const u of [...L].sort((x, y) => x - y)){ if (a === null){ a = b = u; } else if (u === b + 1) b = u; else { out.push(a === b ? '' + a : a + '–' + b); a = b = u; } } if (a !== null) out.push(a === b ? '' + a : a + '–' + b); return out.join(', '); };
+  // la ligne sACN de l'état (passerelles 4.80 et suivantes) : univers écoutés, ce qui arrive, émetteurs annoncés ; et, tant que rien n'arrive, pourquoi le sACN peut manquer là où l'Art-Net passe
+  function sacnLine(i){ const s = i && i.sacn; if (!s || !s.ok || !s.rx) return ''; const rx = s.rx, an = s.annonces || [];
+    return `sACN écouté sur les univers <b>${esc(rng(s.uni || []) || '—')}</b>${s.cartes ? ` (${s.cartes} carte${s.cartes > 1 ? 's' : ''} réseau)` : ' — <span style="color:#f0a23c">aucune carte réseau : seul un émetteur sur ce poste peut être entendu</span>'}${s.refus ? ` · <span style="color:#f0a23c">${s.refus} abonnement(s) refusé(s) par le système</span>` : ''} · reçu : ${rx.data} trame${rx.data > 1 ? 's' : ''}${rx.sync ? `, ${rx.sync} de synchronisation` : ''}${rx.autre ? `, ${rx.autre} illisible${rx.autre > 1 ? 's' : ''}` : ''}<br>
+      ${an.length ? 'Émetteurs sACN annoncés : ' + an.map(a => `<b>${esc(a.name || a.ip)}</b> (${esc(a.ip)}) : univers ${esc(rng(a.unis) || '—')}`).join(' · ') + '<br>' : ''}
+      ${!rx.data ? `<span style="color:var(--mute)">Rien en sACN alors que l'Art-Net arrive ? Le sACN part en multicast, que beaucoup de box ne relaient pas entre le Wi-Fi et le câble. Trois façons d'en sortir : les deux postes en câble ; ou, si ton logiciel le permet, le sACN envoyé directement à l'adresse de ce poste (unicast) ; ou rester en Art-Net.</span><br>` : ''}`; }
   function status(){
     const el = $('#dmxStatus'); if (!el) return; const i = D.info, now = performance.now();
     const us = [...seen.entries()].filter(([, s]) => now - s.last < 3000).sort((a, b) => a[0] - b[0]);
     el.innerHTML = !LOCAL ? '' : D.state !== 'ok' ? `<div class="info" style="border:1px solid #e5484d;color:#ffb4b4">Passerelle introuvable. Lance l'application avec « Lancer-Windows.bat » ou « Lancer-Mac.command » : c'est ce programme qui écoute le réseau.</div>`
       : `<div class="info" style="border:1px solid ${us.length ? '#3fb97a' : 'var(--line)'}">Passerelle connectée${i ? ` · Art-Net : port ${i.artnet.port}${i.artnet.ok ? '' : ' (indisponible : ' + esc(i.artnet.err || '') + ')'} · sACN : port ${i.sacn.port}${i.sacn.ok ? '' : ' (indisponible : ' + esc(i.sacn.err || '') + ')'}` : ''}<br>
+        ${sacnLine(i)}
         ${i && i.ifaces.length ? 'Adresses de ce poste : <b>' + i.ifaces.map(esc).join('</b>, <b>') + '</b><br>' : ''}
         ${i && i.sources.length ? 'Sources : ' + i.sources.map(s => `<b>${esc(s.ip)}</b> (${esc(s.proto)}${s.name ? ', ' + esc(s.name) : ''})`).join(' · ') : 'Aucune trame reçue pour l\'instant.'}<br>
         ${us.length ? 'Univers reçus : ' + us.map(([u, s]) => `<a data-du="${u}" style="cursor:pointer;text-decoration:underline${u === D.view ? ';color:var(--accent2)' : ''}">${u}</a> <span style="color:var(--mute)">(${s.proto}, ${Math.round(s.fps)} img/s)</span>`).join(' · ') : ''}</div>`;

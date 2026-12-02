@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.79.1, 1er décembre 2026)
+# StageFactory — Alpha 1 (version 4.80.0, 1er décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,23 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveautés et corrections de la 4.80.0 (1er décembre, suite des essais de Benjamin)
+
+- **Barres LED, effets lumineux** : les « contenus d'essai » sont devenus un outil. 25 effets (couleurs, mouvements, hasard, musique), la direction de l'effet
+  (de la face au lointain, en tournant, le long du câblage…), « inversé », « du milieu », « par barre », vitesse, taille, netteté, une palette de 1 à 5 couleurs,
+  un second effet par-dessus, du glitch, 16 réglages tout faits, et des mémoires gardées dans le projet, rappelées d'un clic, en fondu.
+  Tout part en Art-Net vers les vraies barres, comme avant.
+- **Mur LED** : il prend les mêmes sources en direct que le vidéoprojecteur — NDI reçu directement, caméra ou carte d'acquisition, écran ou fenêtre.
+  L'état du signal s'affiche et se met à jour tout seul ; la source se retrouve à la réouverture du projet.
+- **Barres LED, onglet Image** : la source, son contenu (NDI compris) et l'état du signal se règlent au même endroit ; une source invisible se crée toute seule
+  quand il n'y en a pas, et se supprime d'un bouton. Le panneau d'une source invisible ne montre plus que ce qui la concerne.
+- **sACN** : l'abonnement au réseau est refait dès que le réseau change et toutes les 30 secondes (avant : une seule fois, au lancement) ; les univers du projet
+  et ceux qu'annoncent les émetteurs sont écoutés tout seuls ; la fenêtre DMX dit ce qui arrive vraiment, et pourquoi le sACN peut manquer quand l'Art-Net passe
+  (le multicast n'est souvent pas relayé entre le Wi-Fi et le câble).
+- **Corrections trouvées en relisant le module LED et le mur LED** : annuler le premier tracé de barres remettait les réglages du module à zéro ;
+  un circuit à la main gardait les barres d'une copie supprimée et perdait celles d'une copie détachée ; deux murs LED pouvaient porter le même nom ;
+  Ctrl+Z ne rendait rien pour un curseur, une couleur ou un texte du mur LED.
 
 ## Corrections de la 4.79.1 (1er décembre, premiers essais de Benjamin)
 
@@ -43,5 +60,6 @@ La version web n'a ni DMX reçu d'une console, ni NDI, ni sortie Art-Net, ni dos
 ## Ce qui n'a pas été vérifié sur du vrai matériel
 
 Voir « Étape 3 » du document de Benjamin : MVR dans grandMA3, DXF et MVR dans Vectorworks, GDTF Share avec un compte, barres LED by garageCube,
-installeur Mac, DMX d'une console. Le double-clic sous Windows et le lien « Écrire le message » ont été essayés ici dans la fenêtre du logiciel
+installeur Mac, DMX d'une console. Pour la 4.80.0 : le NDI d'un vrai émetteur sur un mur LED, le sACN entre deux postes d'un vrai réseau
+(ici : de vraies trames, sur un seul poste), les effets sur de vraies barres. Le double-clic sous Windows et le lien « Écrire le message » ont été essayés ici dans la fenêtre du logiciel
 pour Linux, pas sous Windows.

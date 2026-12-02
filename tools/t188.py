@@ -67,7 +67,8 @@ with sync_playwright() as p:
     chk('C. décochée : il pèse, il est sur le plan, dans la liste de matériel et la légende', w1>w0+100 and c2<200 and ev("(()=>{const h=PLAN.hit(2.2,-8.6);return h?h.id:null})()")==src and len(ev("APP.rows.gear()"))==g0+1 and len(ev("LAYERS.legendRows()"))==len(leg0)+1, [w1,w0,c2])
     ev(coche,True); pg.wait_for_timeout(700); ev("PLAN.P.dirty=true;PLAN.draw()"); pg.wait_for_timeout(300)
     m=ev(MESH,src); chk('C. recochée : plus rien de dessiné, plus de poids, plus sur le plan', m[1]==0 and m[2]==1 and abs(ev(POIDS)-w0)<1e-9 and ev(PIX,[2.2,-8.6])>450 and len(ev("APP.rows.gear()"))==g0, [m,ev(POIDS),ev(PIX,[2.2,-8.6])])
-    chk('C. le panneau du mur annonce 0 kg pour une source invisible', '0 kg' in ev("document.querySelector('#ledPanel .info').innerText"), ev("document.querySelector('#ledPanel .info').innerText"))
+    # 4.80 : le panneau d'une source invisible ne montre plus que ce qui la concerne (avant : celui d'un mur, qui annonçait « 0 kg ») — ni dalles, ni poids, ni accroche
+    t=ev("document.querySelector('#ledPanel').innerText"); chk('C. le panneau d\'une source invisible ne parle ni de poids ni d\'accroche', ' kg' not in t and 'Accroche' not in t and 'invisible' in t and 'FORMAT DE L\'IMAGE' in t.upper(), t[:300])
     ev("STAGE.LEDX.toggle(false)")
     # ---- A (suite). supprimer la source : rien ne reste
     ev("(id)=>{STAGE.select([id]);STAGE.removeSel()}",src); pg.wait_for_timeout(600)

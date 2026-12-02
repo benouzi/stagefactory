@@ -258,7 +258,7 @@ server.on('upgrade', (req, sock) => {
 });
 
 // ------------------------------------------------------------------ réception DMX
-const cfg = { sacn: [1, 2, 3, 4], artOff: 1 }, sources = new Map(), state = { artnet: { port: ART_PORT, ok: false, err: '' }, sacn: { port: SACN_PORT, ok: false, err: '' } };
+const cfg = { sacn: [1, 2, 3, 4], auto: [], artOff: 1 }, sources = new Map(), state = { artnet: { port: ART_PORT, ok: false, err: '' }, sacn: { port: SACN_PORT, ok: false, err: '', uni: [], groupes: 0, refus: 0, cartes: 0, rx: { data: 0, sync: 0, annonce: 0, autre: 0 }, annonces: [] } };
 const last = new Map();
 function push(universe, proto, data, rinfo, name){
   if (universe < 0 || universe > 63999) return; const k = rinfo.address + '/' + proto; let s = sources.get(k); if (!s){ s = { ip: rinfo.address, proto, name: name || '', n: 0 }; sources.set(k, s); log(`Source ${proto} : ${rinfo.address}${name ? ' (' + name + ')' : ''}`); status(); } s.n++; s.t = Date.now(); if (name) s.name = name;
@@ -281,20 +281,43 @@ function pollReply(r){                                                // la cons
 }
 art.bind(ART_PORT, () => { state.artnet.ok = true; try { art.setBroadcast(true); } catch (_){} log('Art-Net à l\'écoute sur le port', ART_PORT); status(); });
 
-const sacn = dgram.createSocket({ type: 'udp4', reuseAddr: true }); let joined = new Set();
+// sACN (E1.31). Les consoles l'envoient presque toujours en multicast : une adresse de groupe par univers (239.255.haut.bas), qu'il faut demander au réseau, carte par carte.
+// 4.80 — ce qui manquait (retour de Benjamin, 1.12 : « je reçois l'Art-Net mais pas le sACN », MadMapper en Wi-Fi vers StageFactory en câble) :
+//  · l'abonnement ne se faisait qu'une fois, au lancement : si le réseau changeait ensuite (veille, Wi-Fi reconnecté, câble branché), plus rien n'arrivait jusqu'au redémarrage ;
+//    il est maintenant refait dès que la liste des cartes change, et rafraîchi toutes les 30 s (certaines box oublient un abonnement que personne ne leur redemande) ;
+//  · les univers écoutés suivent le projet (patch, modules) et les annonces des émetteurs (E1.31-2016, « universe discovery »), en plus de la liste saisie ;
+//  · l'état dit ce qui arrive vraiment : trames de données, de synchronisation, d'annonce, et le reste.
+const sacn = dgram.createSocket({ type: 'udp4', reuseAddr: true }); let joined = new Map(), sacnIf = '', sacnT = 0; const annonces = new Map(), GRP = u => `239.255.${u >> 8}.${u & 255}`, DISC = 64214, MAXU = 64;
 sacn.on('error', e => { state.sacn.ok = false; state.sacn.err = e.code === 'EADDRINUSE' ? 'port déjà utilisé par un autre logiciel sur ce poste' : e.message; log('sACN :', state.sacn.err); status(); });
-sacn.on('message', (m, r) => {
-  if (m.length < 126 || m.toString('latin1', 4, 13) !== 'ASC-E1.17' || m.readUInt32BE(18) !== 4 || m.readUInt32BE(40) !== 2 || m[117] !== 2 || m[125] !== 0) return;
-  const uni = m.readUInt16BE(113), n = Math.min(512, m.readUInt16BE(123) - 1), name = m.toString('utf8', 44, 108).replace(/\0.*$/, ''); push(uni, 'sACN', m.subarray(126, 126 + n), r, name);
+sacn.on('message', (m, r) => { const rx = state.sacn.rx;
+  if (m.length < 49 || m.toString('latin1', 4, 13) !== 'ASC-E1.17'){ rx.autre++; return; } const root = m.readUInt32BE(18), fv = m.readUInt32BE(40);
+  if (root === 8){                                                    // trames « étendues » : synchronisation (rien à faire : on affiche chaque trame dès qu'elle arrive) et annonce des univers d'un émetteur
+    if (fv === 1){ rx.sync++; return; }
+    if (fv === 2 && m.length >= 120 && m.readUInt32BE(114) === 1){ rx.annonce++; const name = m.toString('utf8', 44, 108).replace(/\0.*$/, ''), page = m[118], unis = []; for (let i = 120; i + 1 < m.length && unis.length < 512; i += 2){ const u = m.readUInt16BE(i); if (u >= 1 && u <= 63999) unis.push(u); }
+      let a = annonces.get(r.address); if (!a || page === 0) a = { ip: r.address, name, unis: [] }; a.name = name; a.t = Date.now(); a.unis = [...new Set([...a.unis, ...unis])].sort((x, y) => x - y); const neuf = !annonces.has(r.address) || annonces.get(r.address).unis.join() !== a.unis.join(); annonces.set(r.address, a);
+      if (neuf){ log(`sACN : ${r.address}${name ? ' (' + name + ')' : ''} annonce les univers ${a.unis.join(', ') || '—'}`); joinSacn(true); status(); } return; }
+    rx.autre++; return; }
+  if (m.length < 126 || root !== 4 || fv !== 2 || m[117] !== 2){ rx.autre++; return; } if (m[125] !== 0) return;          /* code de départ non nul : pas des niveaux DMX (RDM, texte…) */
+  rx.data++; const uni = m.readUInt16BE(113), n = Math.min(512, m.readUInt16BE(123) - 1), name = m.toString('utf8', 44, 108).replace(/\0.*$/, ''); push(uni, 'sACN', m.subarray(126, 126 + n), r, name);
 });
-function joinSacn(){ if (!state.sacn.ok) return; const want = new Set(cfg.sacn);
-  for (const u of joined) if (!want.has(u)){ for (const a of ['0.0.0.0', ...ifaces()]) try { sacn.dropMembership(`239.255.${u >> 8}.${u & 255}`, a === '0.0.0.0' ? undefined : a); } catch (_){} }
-  for (const u of want) if (!joined.has(u)){ try { sacn.addMembership(`239.255.${u >> 8}.${u & 255}`); } catch (_){} for (const a of ifaces()) try { sacn.addMembership(`239.255.${u >> 8}.${u & 255}`, a); } catch (_){} }
-  joined = want; }
-sacn.bind(SACN_PORT, () => { state.sacn.ok = true; log('sACN à l\'écoute sur le port', SACN_PORT, '— univers', cfg.sacn.join(', ')); joinSacn(); status(); });
+// les univers à écouter : la liste saisie, puis ceux du projet, puis ceux qu'annoncent les émetteurs — 64 au plus
+function wantSacn(){ const now = Date.now(), out = []; for (const [k, a] of annonces) if (now - a.t > 45000) annonces.delete(k); for (const u of [...cfg.sacn, ...cfg.auto, ...[...annonces.values()].flatMap(a => a.unis)]) if (u >= 1 && u <= 63999 && !out.includes(u) && out.length < MAXU) out.push(u); return out; }
+/* où s'abonner : sur chaque carte réseau du poste (une trame multicast n'est reçue que sur la carte où le groupe a été demandé) ; sans aucune carte — poste hors réseau —, sur la boucle locale et par défaut,
+   pour un émetteur qui tourne sur ce même poste. Le nombre d'abonnements est compté : Linux n'en accorde que 20 par prise réseau. */
+const sacnIfs = () => { const L = ifaces(); return L.length ? L : ['', '127.0.0.1']; };
+function joinSacn(force){ if (!state.sacn.ok) return; const ifs = sacnIfs(), sig = ifs.join(), unis = wantSacn(), want = new Map(); for (const u of [...unis, DISC]) for (const a of ifs) want.set(u + '|' + a, [u, a]);
+  const tout = force === 'tout' || sig !== sacnIf; sacnIf = sig; sacnT = Date.now(); let refus = 0;
+  for (const [k, [u, a]] of joined) if (tout || !want.has(k)){ try { sacn.dropMembership(GRP(u), a || undefined); } catch (_){ } joined.delete(k); }          /* « tout » : on quitte et on redemande, ce qui renvoie l'abonnement au réseau */
+  for (const [k, [u, a]] of want) if (!joined.has(k)){ try { sacn.addMembership(GRP(u), a || undefined); joined.set(k, [u, a]); } catch (e){ if (e && e.code === 'EADDRINUSE') joined.set(k, [u, a]); else if (a && a !== '127.0.0.1' && u !== DISC) refus++; } }          /* déjà abonné par une autre voie : c'est bon ; hors réseau, un refus sur la boucle locale ou par défaut est normal */
+  const st = state.sacn, avant = st.uni.join() + '|' + st.cartes + '|' + st.refus; st.uni = unis.slice().sort((x, y) => x - y); st.cartes = ifs.filter(a => a && a !== '127.0.0.1').length; st.groupes = [...joined.values()].filter(([u]) => u !== DISC).length; st.refus = refus; st.annonces = [...annonces.values()].map(a => ({ ip: a.ip, name: a.name, unis: a.unis }));
+  if (avant !== st.uni.join() + '|' + st.cartes + '|' + st.refus) log('sACN : univers écoutés', st.uni.join(', ') || '—', '· cartes réseau', ifs.filter(a => a && a !== '127.0.0.1').join(', ') || 'aucune', refus ? `· ${refus} abonnement(s) refusé(s) par le système` : ''); }
+sacn.bind(SACN_PORT, () => { state.sacn.ok = true; log('sACN à l\'écoute sur le port', SACN_PORT); joinSacn(); status(); });
+const SACN_REFAIRE = +process.env.SACN_REFAIRE_MS || 30000;          /* SACN_REFAIRE_MS : pour les essais (tools/t191.py), qui ne peuvent pas attendre 30 s */
+setInterval(() => { if (!state.sacn.ok) return; const chg = sacnIfs().join() !== sacnIf; if (chg || Date.now() - sacnT > SACN_REFAIRE){ joinSacn(chg || 'tout'); state.sacn.refaits = (state.sacn.refaits || 0) + 1; if (chg) status(); } }, Math.min(3000, SACN_REFAIRE)).unref?.();
 
 function parseList(s){ const out = new Set(); for (const part of String(s || '').split(/[;,\s]+/)){ const m = part.match(/^(\d+)(?:-(\d+))?$/); if (!m) continue; for (let u = +m[1]; u <= +(m[2] || m[1]) && out.size < 64; u++) if (u >= 1 && u <= 63999) out.add(u); } return [...out]; }
-function onMessage(m){ if (m.t === 'cfg'){ const l = parseList(m.sacn); if (l.length) cfg.sacn = l; if (m.artOff === 0 || m.artOff === 1) cfg.artOff = m.artOff; joinSacn(); log('Réglages : sACN', cfg.sacn.join(', '), '· Art-Net 0 → univers', cfg.artOff); status(); } }
+function onMessage(m){ if (m.t === 'cfg'){ const l = parseList(m.sacn), av = cfg.sacn.join() + '|' + cfg.artOff; if (l.length) cfg.sacn = l; if (Array.isArray(m.auto)) cfg.auto = [...new Set(m.auto.map(Number).filter(u => u >= 1 && u <= 63999))].slice(0, MAXU);          /* 4.80 : les univers dont le projet a besoin (patch, modules), envoyés par la page */
+    if (m.artOff === 0 || m.artOff === 1) cfg.artOff = m.artOff; joinSacn(); if (av !== cfg.sacn.join() + '|' + cfg.artOff) log('Réglages : sACN', cfg.sacn.join(', '), '· Art-Net 0 → univers', cfg.artOff); status(); } }
 // envoi (prévu pour la suite : piloter des consoles ou des projecteurs depuis l'application)
 let seq = 1;
 function onBinary(b){ if (b[0] !== 2 || b.length < 516 || !state.artnet.ok) return; const uni = (b[1] | b[2] << 8) - cfg.artOff; if (uni < 0) return;

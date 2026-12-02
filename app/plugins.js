@@ -4,7 +4,7 @@
 // servis par la passerelle locale). Un module n'est chargé que si l'utilisateur l'a demandé (page « Modules », ou à l'ouverture d'un projet qui en a besoin).
 // Les données d'un module vivent dans le projet sous S.ext[<data>] : le cœur les garde et les réécrit telles quelles, que le module soit chargé ou non.
 export function initPlugins(A, ST){
-  const L = new Map(), H = { lit: [], busy: [], used: [], videoSrc: [], summary: [], key: [], list: [], planLines: [] }, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = new Map(), H = { lit: [], busy: [], used: [], videoSrc: [], summary: [], key: [], list: [], planLines: [], universes: [] }, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const wanted = () => new Set(A.store.get('plugins', [])), setWanted = s => A.store.set('plugins', [...s]);
   const safe = (list, d) => { const out = []; for (const h of list){ try { out.push(h.fn()); } catch (e){ console.error('module ' + h.id, e); } } return d ? out : out; };
   // ce que le cœur demande aux modules
@@ -18,7 +18,7 @@ export function initPlugins(A, ST){
   const L0 = id => L.get(id);
   // les modules dont le projet a besoin : ceux qui sont chargés et disent servir, ceux qui ne sont pas chargés mais dont les données sont dans le projet, et ceux que le fichier réclamait sans qu'on les connaisse
   function needs(prev){ const out = new Set(), ext = ST.S.ext || {}; for (const [id, p] of L){ if (p.state === 'on'){ if (H.used.some(h => { try { return h.id === id && h.fn(); } catch (_){ return false; } })) out.add(id); } else if (p.m.data && ext[p.m.data] && has(ext[p.m.data], p.m.used)) out.add(id); } for (const id of prev || []) if (!L.has(id)) out.add(id); return [...out]; }
-  const has = (v, k) => !!(v && typeof v === 'object' && (k ? Array.isArray(v[k]) && v[k].length : Object.keys(v).length));          /* plugin.json : « used » nomme la liste qui, non vide, veut dire que le module sert */
+  const has = (v, k) => !!(v && typeof v === 'object' && (k ? [].concat(k).some(q => Array.isArray(v[q]) && v[q].length) : Object.keys(v).length));          /* plugin.json : « used » nomme la liste qui, non vide, veut dire que le module sert — ou plusieurs listes (4.80) : une seule non vide suffit */
   // l'interface offerte à un module : tout ce qu'il peut brancher sur le logiciel
   const api = id => ({ id, A, ST,
     dock: { addDomain: d => window.DOCK.addDomain(d), addTools: o => window.DOCK.addTools(o), addIcons: o => window.DOCK.addIcons(o), cadreOff: () => window.DOCK.cadreOff(), cadre: () => !!window.DOCK.cadre },
@@ -49,7 +49,7 @@ export function initPlugins(A, ST){
   // ce qu'on écrit dans le fichier du projet : les données des modules, sauf celles d'un module connu qui n'a rien posé (4.79 : un module chargé
   // mais pas utilisé n'ajoute plus ses réglages par défaut à chaque projet ; un projet rechargé se réenregistre donc à l'identique)
   function ext(){ const src = ST.S.ext || {}, out = {}; for (const k of Object.keys(src)){ const p = [...L.values()].find(q => q.m.data === k); if (p && p.m.used && !has(src[k], p.m.used)) continue; out[k] = src[k]; } return out; }
-  const P = { ext, planLines: () => safe(H.planLines).flat().filter(Boolean), listRows, L, H, lit, busy, videoSrc, summary, needs, check, load, enable, disable, open, discover, ready: false, dir: '', get list(){ return [...L.values()].map(p => ({ id: p.m.id, name: p.m.name, state: p.state, src: p.src })); } };
+  const P = { ext, planLines: () => safe(H.planLines).flat().filter(Boolean), universes: () => [...new Set(safe(H.universes).flat().map(Number).filter(u => u >= 1))],          /* 4.80 : les univers DMX qu'un module lit (pour l'écoute sACN) */ listRows, L, H, lit, busy, videoSrc, summary, needs, check, load, enable, disable, open, discover, ready: false, dir: '', get list(){ return [...L.values()].map(p => ({ id: p.m.id, name: p.m.name, state: p.state, src: p.src })); } };
   addEventListener('keydown', e => { for (const h of H.key){ try { h.fn(e); } catch (err){ console.error('module ' + h.id, err); } } }, true);          /* posé dès le démarrage, donc avant les raccourcis du logiciel */
   window.PLUGINS = P;
   // on attend que la barre de gauche, l'assistant et le plan existent : un module s'y branche dès son chargement

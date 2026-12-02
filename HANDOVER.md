@@ -1541,7 +1541,75 @@ Benjamin essaie lui-même l'Alpha 1. Deux retours sur le module LED, avec deux i
 - **Le lanceur comptait bons des essais qui annonçaient un échec** : t148 et t157 écrivent « n échec(s) » ou des lignes « !! » et sortent à 0. `tools/suite.py` compte maintenant aussi les lignes « !! », « ECHECS [ … ] » et « n échec(s) ». Conséquence pour l'Alpha 1 du matin : son bilan « 129 passent » ne voyait pas t148.
 - **Livré à 21 h 50** : les trois installeurs et la version web en 4.79.1.
 
+## 158. 4.80.0 — mur LED et module LED refaits, outil d'effets des barres, sACN (1.12.2026, à partir de 20 h 50)
+
+Suite des essais de Benjamin sur l'Alpha 1. Trois retours, puis une demande : « l'entrée NDI sur un mur LED ne marche pas, ça marche sur un vidéoprojecteur » ; « si tu veux refaire le module LED et le mur LED en mode effort max, vas-y » (les quatre points proposés validés à 21 h 07) ; « je reçois l'Art-Net mais pas le sACN » (MadMapper sur un PC en Wi-Fi, StageFactory sur un PC en câble) ; « le contenu d'effet sur les barres me plaît, j'aimerais faire plein d'effets différents, changer les couleurs et envoyer en Art-Net » (six points validés à 21 h 40, plus « une option reverse et glitch »). Il a donc levé lui-même le gel des fonctions pour ces trois sujets.
+
+### Mur LED : les mêmes sources en direct que le vidéoprojecteur
+
+- **Cause du retour** : le mur n'avait qu'une « entrée vidéo » par `getUserMedia` (il fallait NDI Webcam Input pour voir du NDI), alors que le vidéoprojecteur reçoit le NDI directement par la passerelle. Le mur prend maintenant les sources du vidéoprojecteur, **avec le même code** (`VIDEO.live(o, genre)`, `VIDEO.ndiOpen`) : contenus `ndi`, `cam`, `ecran` (`led.js`, `CONT`, `LIVE`). L'ancien contenu `capture` devient `cam` à l'ouverture (`cfg()`, une fois par objet).
+- Les médias du mur sont rangés avec ceux des autres objets (`ST.MEDIA`), plus dans une table à part. `ST.mediaDrop(id)` (nouveau, `stage.js`) arrête lecteur, caméra ou réception NDI ; il sert à la suppression d'un objet et à l'ouverture d'un autre projet (avant : la caméra d'un mur supprimé restait allumée).
+- `video.js` : `liveK(o)` dit le genre de direct d'un objet (vidéoprojecteur ou mur) ; la reconnexion à la réouverture vaut pour les deux ; `VIDEO.retry()` relance la recherche tout de suite.
+- **État du signal** : `LEDX.status(o)` → `{ lab, ok, need, btn, txt }`. Le panneau l'affiche sur sa propre ligne, en entier (un nom NDI est long), avec « Choisir… / Changer… » et « couper » ; il se met à jour seul (700 ms, sans réécrire le panneau sous un champ en cours de saisie). Sans signal, le mur montre une carte « Pas de signal » (avant : le plasma, comme si de rien n'était).
+- **Source invisible** : `LEDX.addSource(nom)` la crée d'un coup (invisible dès sa construction, 16:9, sans poids, nom unique) ; `LEDX.remove(o)`. Son panneau s'appelle « Source d'image » et ne montre que ce qui la concerne : format de l'image (16:9, 21:9, 4:3, carré — colonnes et rangées exactes), qui la lit, l'image.
+
+### Module LED, onglet Image
+
+- La source, **son contenu** (NDI compris), l'état du signal et « Changer… » sont dans l'onglet ; « Nouvelle source invisible », « Tous ses réglages… », « Supprimer la source ». Choisir « Image, vidéo ou direct » sans source : le seul mur du projet est pris, sinon une source invisible est créée.
+- Le panneau ne se réécrit plus toutes les 1,5 s : `panel(soft)` compare avec le dernier rendu, une fois par seconde, jamais pendant un clic ni sous un champ en cours de saisie (un clic pouvait se perdre).
+- Crochet `universes` (nouveau, `plugins.js`) : un module dit quels univers il lit ; la passerelle les écoute en sACN.
+
+### Outil d'effets des barres
+
+Décrit dans `docs/outil-led-garagecube.md` (section « Effets lumineux »). L'essentiel pour la suite :
+
+- `gcfx.js` : le calcul seul. `GC_FX` (25 effets), `GC_DIRS` (9 directions), `GC_COLM` (5 répartitions de couleur), `GC_MIX` (4 mélanges), `GC_PALS` (14 palettes), `GC_LOOKS` (16 réglages tout faits) ; `gcLook()` remet toujours un réglage en ordre ; `gcEval(look, point, t, env, out)` rend la couleur d'un point.
+- `gcled.js` : `fxPrep()` prépare une fois par reconstruction la place de chaque point selon chaque direction (et, pour « par barre », le rang de sa barre par marches égales) ; `paint()` appelle `gcEval` ; `setLook(k, fondu)` est le seul endroit où le réglage change (il est remplacé, jamais modifié en place : mémoires et fondu gardent l'ancien) ; `editLook(fn)` pour le panneau (pas d'annulation à clé `gclook`, rien si rien ne change) ; `recall(i)`, `keepMem(nom)`.
+- Peinture : la texture de chaque barre est écrite d'un coup (`putImageData`), plus un rectangle de couleur par point. Mesuré sur 1 280 points, deux effets et du glitch : 0,5 ms par image (2,3 ms avant ce changement), 25 fois par seconde. Cela vaut aussi pour l'image d'une source et le DMX reçu.
+- Le temps des effets est le temps réel (`U.t += dt`) ; la vitesse est dans chaque couche. L'ancien curseur « Vitesse » global n'existe plus.
+
+### sACN
+
+- **Ce qui était faux chez nous** : la passerelle ne s'abonnait aux groupes multicast qu'une fois, au lancement. Réseau changé ensuite (veille, Wi-Fi, câble) : plus rien jusqu'au redémarrage.
+- `local/serveur.js` : abonnement sur chaque carte réseau, refait dès que la liste des cartes change et toutes les 30 s (`SACN_REFAIRE_MS` pour les essais) ; univers écoutés = liste saisie + univers du projet (`cfg.auto`, envoyés par la page : patch et modules) + univers annoncés par les émetteurs (E1.31-2016, « universe discovery », groupe de l'univers 64214) — 64 au plus ; trames de synchronisation et illisibles comptées ; refus d'abonnement comptés (Linux : 20 par prise).
+- `dmx.js` : la fenêtre DMX dit les univers écoutés, le nombre de cartes, ce qui arrive, les émetteurs annoncés ; tant que rien n'arrive en sACN, elle explique que le multicast n'est souvent pas relayé entre Wi-Fi et câble, et donne trois sorties (câble, unicast, Art-Net).
+- `retours.js` : le rapport de retour a une section « Réseau et sources en direct ».
+- **Le cas de Benjamin n'est pas tranché** : cause la plus probable, sa box ne relaie pas le multicast entre le Wi-Fi et le câble (l'Art-Net, en diffusion générale, passe). Il n'a pas encore dit ce que donnait « relancer StageFactory puis renvoyer du sACN ».
+
+### Relecture du module LED et du mur LED (carte blanche)
+
+Méthode : des suites d'opérations au hasard, à graine fixe, avec des invariants vérifiés après chaque opération (un rendu 3D par barre, câblage complet et adresses qui se suivent, sélection sans fantôme, pas de média ni de rendu pour un objet disparu…) et Ctrl+Z / Ctrl+Y qui doivent rendre l'état exact. Défauts trouvés et corrigés :
+
+- **Annuler le premier tracé de barres remettait tous les réglages du module à zéro** (premier univers, type de barre, plan de dessin…). Cause : un pas d'annulation écrivait le sac des modules par `PLUGINS.ext()`, qui laisse de côté un module « sans rien dedans » (aucune barre). `serialize(true)` garde maintenant le sac en entier ; le fichier enregistré, lui, ne garde que les modules qui servent. Et `plugin.json` accepte plusieurs listes dans `used` (`["bars", "mems"]`) : les mémoires d'effets restent dans le fichier même sans barre.
+- **Circuits à la main** : une copie (instance) supprimée laissait ses barres dans le circuit ; une copie détachée en sortait sans rien dire (ses barres changent de nom). `del()` ne garde que les barres qui existent ; `detach()` renomme dans les circuits.
+- **Deux murs LED du même nom** après une suppression (`addWall` comptait les murs) : premier numéro libre.
+- **Mur LED : Ctrl+Z ne rendait rien pour un curseur, une couleur ou un texte** : le pas d'annulation était pris à la fin du geste, la valeur déjà changée. Il est pris avant le premier changement ; pas de pas vide à la fin du geste.
+
+### Essais
+
+- `tools/t189.py` : mur LED et onglet Image, avec une fausse passerelle NDI et la fausse caméra du navigateur.
+- `tools/t190.py` : outil d'effets — le calcul avec Node (19 contrôles), puis la page (69 contrôles) : projet d'avant, tunnel de la face au lointain et inversé, chaque réglage, second effet, glitch, mémoires et fondu, Ctrl+Z, réouverture, barres blanc pur, ce qui part en Art-Net, outil de l'assistant.
+- `tools/t191.py` : sACN sur la version fabriquée, avec de vraies trames (unicast, multicast, annonce, synchronisation), jusqu'aux barres LED qui montrent ce qu'envoie le sACN.
+- `tools/t192.py` : un essai par défaut trouvé à la relecture, et les opérations au hasard (70 sur les barres, 30 sur les murs). Sur une copie de la 4.79.1, chacun de ces essais tombe bien.
+
+### Suite complète (2.12, 23 h 40 – 1 h 30), sur une copie figée de la 4.80.0, disposition panneaux
+
+137 essais en deux moitiés lancées ensemble (`--delai 900`) : 133 passent pendant la suite. Les quatre tombés, repassés seuls :
+
+- **t166** (délai dépassé), **t169** (« mode spectacle en moins de 20 s »), **t181** (message du module déposé lu trop tôt) : passent seuls. Sensibles à la charge de la machine, comme t61 et t138 la veille (qui passent cette fois).
+- **t157** (connecteur avec deux fenêtres) : deux échecs (pendant la suite, puis seul), puis deux passages seul. **Ce n'est pas un essai capricieux, c'est une vraie course dans la passerelle**, présente depuis la 4.70 et pas touchée ici : `mcpOwner()` tient pour fermée une fenêtre sans attente en cours depuis plus de 4 s. Or une page occupée (ici : le rendu logiciel du bac à sable, deux pages sur deux cœurs) met parfois plus de 4 s à redemander du travail après une attente de 25 s ; si une commande du connecteur arrive à ce moment, elle part dans l'autre fenêtre. Avec une seule fenêtre ouverte, rien à craindre (la commande attend). Vérifié : l'échec se déplace quand on change le moment de la première commande (attente de 14 s au lieu de 6 : d'autres commandes tombent). Images par seconde identiques entre la 4.79.1 et la 4.80.0 sur un projet vide (27) : la 4.80 n'a pas ralenti la page. **Proposé à Benjamin, pas fait** (zone gelée) : quand la fenêtre utilisée en dernier a été vue il y a peu, l'attendre quelques secondes au lieu de donner la commande à l'autre.
+- **t156** (fiche GDTF dans le projet exporté) sort « bon » sans rien essayer : son fichier GDTF d'essai n'est pas sur cette machine. À ranger avec les essais « tenus à part », ou lui redonner son fichier.
+- **t188** : un contrôle réécrit — le panneau d'une source invisible n'annonce plus « 0 kg », il ne parle plus de poids du tout.
+- **t182** (version web) : passé avec une fabrication d'essai (`SF_ALPHA_URL=https://exemple.test/alpha`), puis la vraie version web refabriquée.
+
+### Pas vérifié ici
+
+Le NDI d'un vrai émetteur sur un mur LED (fausse passerelle NDI dans l'essai) ; le sACN entre deux postes d'un vrai réseau (vraies trames, mais un seul poste) ; les effets sur de vraies barres ; les installeurs Windows et Mac (fabriqués, pas lancés).
+
 ## À faire à la prochaine mise à jour (liste tenue à jour ; ouverte le 1.12.2026, 19 h 41)
 
 - **Affichage du nom** : mettre « Alpha 1 » en grand et « fabrication 4.79.x » en petit (carte de départ, À propos, rapport de problème). Le numéro 4.x reste le numéro de fabrication ; les noms publics seront Alpha 1, Alpha 2, Bêta, puis 1.0. Benjamin a demandé de ne pas le faire maintenant.
 - **Gel des fonctions** : Benjamin essaie lui-même l'Alpha 1 de long en large et fait des captures pour le site. Rien de nouveau tant qu'il ne le demande pas : la fin du point 4 et les points 6, 7 et 8 attendent ses retours.
+  Levé par lui le 1.12 au soir pour trois sujets seulement : module LED et mur LED, sACN, outil d'effets (point 158). Le reste est toujours gelé.
+- **Proposé à Benjamin après la 4.80.0, en attente de sa réponse** : (1) rappeler une mémoire d'effet depuis une mémoire de la conduite ou une touche ; (2) un effet par groupe de barres ; (3) des mémoires en séquence, au tempo ; (4) dans les listes, distinguer deux murs LED que l'on a renommés pareil (par leur numéro) ; (5) connecteur avec deux fenêtres ouvertes : attendre la fenêtre utilisée en dernier quand elle est occupée (course vue par t157, point 158).
+- **Texte du site** : `docs/site-alpha/textes.md` parle encore de « contenu d'essai » pour les barres LED — à reprendre dans le projet Claude « Site web », pas ici.

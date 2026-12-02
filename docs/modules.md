@@ -36,7 +36,7 @@ mon-module/
 
 - `id` : le nom du dossier, en minuscules, chiffres et tirets.
 - `data` : la clé sous laquelle le module range ses données dans le projet.
-- `used` : le nom d'une liste dans ces données. Non vide, elle veut dire « ce projet a besoin du module », même quand le module n'est pas chargé.
+- `used` : le nom d'une liste dans ces données, ou plusieurs (`["bars", "mems"]`). Non vide, elle veut dire « ce projet a besoin du module », même quand le module n'est pas chargé ; les données d'un module dont toutes ces listes sont vides ne sont pas écrites dans le fichier du projet (elles restent dans les pas d'annulation).
 - `adds` : affiché sur la page Modules.
 
 ### index.js
@@ -64,10 +64,11 @@ export function activate(api){
 | `api.hook('busy', fn)` | Le module prend les clics de la vue 3D. |
 | `api.hook('key', fn)` | Les touches, avant les raccourcis du logiciel. |
 | `api.hook('used', fn)` | Le projet a besoin du module. |
-| `api.hook('list', fn)` | Des lignes dans la liste des objets : `{ label, sub, head, open }`. |
+| `api.hook('list', fn)` | Des lignes dans la liste des objets : `{ label, sub, head, open }`. La section du module se replie comme les autres groupes ; repliée, son titre garde la ligne `head`. |
 | `api.hook('summary', fn)` | Une ligne dans le résumé du projet. |
 | `api.hook('planLines', fn)` | Des traits pour l'export DXF du plan : `{ a: [x, z], b: [x, z], layer }`. |
 | `api.hook('videoSrc', fn)` | Les sources vidéo dont le module lit l'image. |
+| `api.hook('universes', fn)` | Les univers DMX que le module lit (Art-Net ou sACN reçu) : la passerelle les écoute en sACN. |
 | `api.data(clé)` | Les données du module dans le projet. |
 | `api.setDomain(clé)`, `api.toast(texte)` | Ouvrir un onglet, afficher un message. |
 

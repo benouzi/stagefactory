@@ -39,3 +39,27 @@ La 4.74.1 (barres posées comme de simples projecteurs) ne convient pas.
 2. Les formes et les instances : formes 2D paramétrables, solides de Platon, motifs répétés (instances), pose sur une structure.
 3. Le câblage et le matériel : ordre de branchement tracé, circuits de 8 m, T1 / T2, alimentations, contrôleurs, adresses automatiques, alertes, liste de matériel (barres, câbles par longueur, supports, connecteurs à imprimer), plan à imprimer.
 4. L'image : pixel mapping depuis une vidéo ou le NDI, réception Art-Net de MadMapper, sortie Art-Net.
+
+## Effets lumineux (4.80.0 — demande de Benjamin du 1.12.2026)
+
+« Le contenu d'effet sur les barres me plaît, j'aimerais faire plein d'effets différents, changer les couleurs et envoyer en Art-Net. » Puis : « j'ai particulièrement apprécié le chenillard sur du tunnel car il va de face au lointain ; une option reverse et glitch pourrait être sympa ».
+
+Onglet **Image** du panneau, « Les barres montrent : Des effets lumineux ». Le calcul est dans `gcfx.js` (sans affichage, essayé avec Node), les réglages dans `gcled.js`.
+
+- **Un réglage** (« look ») = un effet de **fond**, un effet **par-dessus** facultatif, un taux de **glitch**. Il vit dans `S.ext.gc.look`.
+- **25 effets**, en quatre familles. Couleurs : plein feu, dégradé, arc-en-ciel, respiration, éteint. Mouvements : vague, balayage, aller-retour, chenillard, comète, remplissage, rideau, pointillés qui courent, plasma. Hasard : scintillement, étincelles, pluie, feu, barres au hasard, neige, éclairs, stroboscope. Musique : niveau sonore, spectre, battement (ils suivent la musique jouée dans StageFactory ; sans musique, un faux tempo, pour se voir).
+- **La direction** change tout : de jardin à cour, de bas en haut, **de la face au lointain**, du centre vers les bords, en tournant, barre après barre (ordre du tracé), le long du câblage, le long de chaque circuit, le long de chaque barre.
+- **Sens** : « inversé » (le reverse demandé), « du milieu » (symétrique), « par barre » (chaque barre réagit d'un bloc : les barres au même endroit forment une marche, chaque marche dure autant — les cadres d'un tunnel s'allument un par un).
+- **Curseurs** : vitesse (0 à 3), taille (0,1 à 5), netteté (0 à 1). Leur sens exact est dit sous chaque effet.
+- **Couleurs** : une palette de 1 à 5 couleurs, 14 palettes toutes faites, et la répartition : selon la place, selon l'effet, une seule, qui tourne dans le temps, une par barre.
+- **Par-dessus** : le second effet a les mêmes réglages, un mélange (ajouter, le plus fort, par-dessus, masque) et un niveau.
+- **Glitch** : par instants (un dixième de seconde), des barres décrochent — noir, éclat blanc, couleurs permutées, image décalée.
+- **Tout fait** : 16 réglages prêts (Tunnel qui file, Radar, Pluie sur fond de nuit, Orage, Enseigne…), comme points de départ.
+- **Mémoires** : « + Mémoire » garde le réglage dans le projet (`S.ext.gc.mems`, 60 au plus) ; un clic la rappelle, en **fondu** (`S.ext.gc.fade`, en secondes ; 0 = d'un coup). On la nomme, on la remplace, on la supprime. Le fichier du projet garde les mémoires même s'il n'y a plus de barre.
+- **Sortie** : ce que montrent les barres part en Art-Net (un univers par circuit), comme avant.
+- **Projets d'avant** : `fx` et `speed` deviennent un réglage au premier chargement (`gcLegacy`) ; le chenillard d'avant garde exactement son allure. `fx` reste écrit, pour une version plus ancienne.
+- **Assistant et connecteur** : l'outil `led_garagecube`, action `image`, règle tout cela (`contenu`, `couleurs`, `direction`, `inverse`, `milieu`, `par_barre`, `vitesse`, `taille`, `nettete`, `couleur_prise`, `dessus`, `glitch`, `tout_fait`, `memoire`, `garder`, `oublier_memoire`, `fondu`).
+
+Ajouter un effet : une ligne dans `GC_FX` (identifiant, nom, famille, direction, répartition et palette par défaut, aide) et un `case` dans `gcLayerAt` qui rend une intensité de 0 à 1 (et, s'il le faut, une place dans la palette). Les neuf identifiants d'avant la 4.80 ne changent plus. Essais : `tools/t190.py`.
+
+Pas fait, à proposer : rappeler une mémoire depuis une mémoire de la conduite (cue) ou une touche ; régler un effet par groupe de barres ; mémoires en séquence (chenillard de mémoires au tempo).

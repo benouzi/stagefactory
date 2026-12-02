@@ -1,9 +1,9 @@
 {
   "id": "led-garagecube",
   "name": "LED by garageCube",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "StageFactory",
-  "description": "Module d'exemple. Barres LED sfx-01 de garageCube : tracé en 2D et en 3D, formes, motifs répétés, câblage en circuits de 8 m, liste de matériel, contenu d'essai, vidéo et Art-Net.",
+  "description": "Module d'exemple. Barres LED sfx-01 de garageCube : tracé en 2D et en 3D, formes, motifs répétés, câblage en circuits de 8 m, liste de matériel ; effets lumineux (25 effets, couleurs, mémoires), image d'une source vidéo ou NDI, DMX reçu en Art-Net ou sACN, envoi en Art-Net vers les vraies barres.",
   "entry": "index.js",
   "data": "gc",
   "adds": [
@@ -11,5 +11,8 @@
     "16 outils dans la barre de gauche",
     "un outil pour l'assistant"
   ],
-  "used": "bars"
+  "used": [
+    "bars",
+    "mems"
+  ]
 }
