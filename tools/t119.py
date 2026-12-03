@@ -15,10 +15,10 @@ with sync_playwright() as p:
     W="([x,z])=>{const r=document.querySelector('#plan2d').getBoundingClientRect();return [r.left+PLAN.P.ox+x*PLAN.P.s,r.top+PLAN.P.oy+z*PLAN.P.s]}"
     names=lambda: ev("LAYERS.order().map(LAYERS.name)")
     ordo=lambda: ev("LAYERS.sorted(STAGE.S.objs).map(o=>o.id)")
-    ok(names()==['Structure et scène','Décor et personnages','Dessin','Ponts et structures','Son','Vidéo','Lumière','Cotes'] and ev("(id)=>LAYERS.ofObj(STAGE.byId(id))",I['p1'])=='lum' and ev("(id)=>LAYERS.ofObj(STAGE.byId(id))",I['cube'])=='str','rangement par défaut : chaque élément est dans le calque de son métier, le bâti dessous, les appareils dessus, les cotes tout en haut',names())
+    ok(names()==['Structure et scène','Décor et personnages','Dessin','Ponts et structures','Son','Vidéo','Lumière','Barres LED','Cotes'] and ev("(id)=>LAYERS.ofObj(STAGE.byId(id))",I['p1'])=='lum' and ev("(id)=>LAYERS.ofObj(STAGE.byId(id))",I['cube'])=='str','rangement par défaut : chaque élément est dans le calque de son métier, le bâti dessous, les appareils dessus, les cotes tout en haut',names())
     o=ordo(); ok(o.index(I['cube'])<o.index(I['p1']),'le projecteur posé au même endroit que le cube est dessiné par-dessus lui')
     # panneau
-    pg.click('#planLay'); pg.wait_for_timeout(400); n=ev("document.querySelectorAll('#lyPan .lyr').length"); first=ev("document.querySelector('#lyPan .lyr').dataset.id"); ok(n==8 and first=='cotes' and ev("document.querySelector('#planLay').classList.contains('on')"),'bouton « ☰ Calques » du plan : le panneau liste les 8 calques, celui du dessus en haut',[n,first])
+    pg.click('#planLay'); pg.wait_for_timeout(400); n=ev("document.querySelectorAll('#lyPan .lyr').length"); first=ev("document.querySelector('#lyPan .lyr').dataset.id"); ok(n==9 and first=='cotes' and ev("document.querySelector('#planLay').classList.contains('on')"),'bouton « ☰ Calques » du plan : le panneau liste les 9 calques (8 + « Barres LED » du module LED, 4.86), celui du dessus en haut',[n,first])
     pg.click('#lyPan [data-lya=add]'); pg.wait_for_timeout(500); cid=ev("LAYERS.order().find(id=>!LAYERS.isAuto(id))"); pg.fill('#lyPan .lyr[data-id="%s"] [data-lyn]'%cid,'Décor volant'); pg.keyboard.press('Tab'); pg.wait_for_timeout(500)
     ok(cid and ev("(id)=>LAYERS.name(id)",cid)=='Décor volant' and names()[-2:]==['Décor volant','Cotes'],'« + Calque » puis un nom : le nouveau calque se place en haut, juste sous les cotes',names()[-3:])
     # ranger la sélection dedans

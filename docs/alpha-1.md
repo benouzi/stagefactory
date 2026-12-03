@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.85.0, 2 décembre 2026)
+# StageFactory — Alpha 1 (version 4.86.0, 3 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,36 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveauté de la 4.86.0 (3 décembre) : les barres LED éclairent la salle
+
+Demande de Benjamin : « les barres LED pour générer de la vraie lumière ? réflexion et ombre ? », puis « fais au mieux sans que ça soit trop gourmand ».
+
+- **Ce qui change** : en mode spectacle, les barres LED éclairent le sol, les murs, le décor et les personnages, à la couleur et au niveau de ce qu'elles jouent (effet, vidéo, console).
+  Avant, elles brillaient mais n'éclairaient rien, à part une lueur générale.
+- **Comment c'est fait, pour rester léger** : les barres ne sont pas une lampe chacune. Elles sont regroupées en quelques ZONES (barres voisines qui regardent du même côté) ;
+  chaque zone éclaire à la couleur moyenne de ses barres. Les ombres ne sont calculées que pour la ou les zones les plus longues.
+- **Réglages** (module LED, onglet Image) :
+  - « Lumière dans la salle » : Coupée · Légère (4 zones, sans ombre) · Normale (6 zones, 1 ombre, réglage de départ) · Belle (8 zones, 2 ombres). C'est un réglage du POSTE, pas du projet : un poste lent peut rester sur « Légère ».
+  - « Force » : de 0 à 2. C'est un réglage à l'œil : le fabricant ne publie pas le flux lumineux de ses barres, le logiciel ne l'invente pas.
+  - « Reflets au sol » : 0 = sol mat ; plus haut = sol satiné ou brillant, où chaque barre se reflète en une traînée qui suit le point de vue.
+    Le reflet n'est dessiné que là où il y a vraiment un sol (rien dans le vide devant le nez de scène). Force et Reflets sont enregistrés avec le projet.
+- **Les projecteurs gardent leurs ombres** : le nombre d'ombres possibles en même temps est limité par la carte graphique ; les barres en prennent 1 ou 2, les projecteurs gardent le reste (au moins 1).
+- **Limites** : ce n'est pas un calcul photométrique (pas de lux) ; les reflets sont dessinés sur le sol seulement (pas sur les murs ni sur un plancher incliné) et ne sont pas cachés par un objet posé devant ;
+  une zone éclaire depuis le milieu de ses barres : une très longue ligne de barres éclaire comme quelques sources larges, pas comme un trait continu.
+
+### Correction de la 4.86.0 : les barres LED dans les calques du plan
+
+Signalé par Benjamin le 3 décembre à 22 h 23 : « les barres LED ne sont pas dans les calques du plan 2D ».
+
+- **Avant** : les barres étaient tracées sur le plan par-dessus tout le reste, hors des calques : impossible de les masquer, de les verrouiller ou de leur donner une couleur.
+- **Maintenant** : le panneau Calques du plan a un calque « Barres LED », avec le nombre de barres. Il se règle comme les autres :
+  - 👁 visible partout : éteint, les barres disparaissent du plan, de la vue de face, de la vue 3D, et elles n'éclairent plus la salle ;
+  - ▦ visible sur le plan : éteint, elles restent dans la vue 3D mais quittent le plan et la vue de face ;
+  - verrou : on ne peut plus les choisir ni les déplacer (un message le dit) ;
+  - couleur : les barres la prennent sur le plan ; quand le câblage est affiché, la couleur de chaque circuit garde la priorité ;
+  - ▲ ▼ : son rang parmi les calques (au départ : au-dessus de « Lumière », sous « Cotes »).
+- **Limite** : les barres vont toutes dans ce calque ; on ne peut pas en ranger une partie dans un calque à soi.
 
 ## Nouveauté de la 4.85.0 (2 décembre) : la vue 3D sur un autre écran
 

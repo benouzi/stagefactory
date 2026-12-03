@@ -8,6 +8,10 @@ export function initLayers(A, ST){
   const S = ST.S, UI = ST.UI, $ = s => document.querySelector(s), esc = ST.esc, uid = ST.uid;
   const AUTO = [['lum', 'Lumière'], ['vid', 'Vidéo'], ['son', 'Son'], ['str', 'Structure et scène'], ['dec', 'Décor et personnages'], ['ponts', 'Ponts et structures'], ['dessin', 'Dessin'], ['cotes', 'Cotes']], ANAME = new Map(AUTO);
   const ORDER0 = ['str', 'dec', 'dessin', 'ponts', 'son', 'vid', 'lum', 'cotes'];          // du dessous vers le dessus : le bâti dessous, les appareils dessus, les cotes tout en haut
+  // Un module peut ajouter son calque de métier (4.86 : les barres LED, qui ne sont pas des objets de S.objs). reg(id, nom, { count, apply, before }) :
+  // count() = nombre d'éléments, apply() = appelé après chaque changement de calque (le module cache ou montre ses éléments), before = calque de métier au-dessus duquel il ne passe pas au départ.
+  const EXT = new Map();
+  function reg(id, nm, o = {}){ if (!id || ANAME.has(id)) return false; AUTO.push([id, nm]); ANAME.set(id, nm); const k = ORDER0.indexOf(o.before || 'cotes'); ORDER0.splice(k >= 0 ? k : ORDER0.length, 0, id); EXT.set(id, o); try { panel(); } catch (_){ } if (window.PLAN){ PLAN.P.dirty = true; } return true; }
   const L = () => S.layers || (S.layers = {}), C = () => { const l = L(); if (!l._c || typeof l._c !== 'object') l._c = {}; const c = l._c; c.custom = Array.isArray(c.custom) ? c.custom : []; for (const k of ['col', 'vis', 'plan', 'lock']) if (!c[k] || typeof c[k] !== 'object') c[k] = {}; if (!Array.isArray(c.order)) c.order = []; return c; };
   const has = id => ANAME.has(id) || C().custom.some(x => x.id === id), name = id => ANAME.get(id) || C().custom.find(x => x.id === id)?.name || '?', isAuto = id => ANAME.has(id);
   // l'ordre complet, du dessous vers le dessus : celui choisi, complété par les calques qui n'y sont pas encore
@@ -17,9 +21,9 @@ export function initLayers(A, ST){
   const vis = id => isAuto(id) ? L()[id] !== false : C().vis[id] !== false, planOn = id => vis(id) && C().plan[id] !== false, lock = id => !!C().lock[id], col = id => C().col[id] || null;
   const planHid = o => !planOn(ofObj(o)), locked = o => lock(ofObj(o)), colObj = o => o.planCol || col(ofObj(o)), sorted = objs => { const R = new Map(order().map((id, i) => [id, i])); return objs.map((o, i) => [R.get(ofObj(o)) ?? 0, i, o]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); };
   const shapeHid = s => !vis(ofShape(s)), shapePlanHid = s => !planOn(ofShape(s)), shapeLocked = s => lock(ofShape(s)), colShape = s => col(ofShape(s)), sortedShapes = sh => { const R = new Map(order().map((id, i) => [id, i])); return sh.map((s, i) => [R.get(ofShape(s)) ?? 0, i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); };
-  const count = id => S.objs.filter(o => ofObj(o) === id).length + (S.shapes || []).filter(s => ofShape(s) === id).length + (id === 'ponts' ? (S.sups || []).length : 0) + (id === 'cotes' ? (S.dims || []).length : 0);
+  const count = id => S.objs.filter(o => ofObj(o) === id).length + (S.shapes || []).filter(s => ofShape(s) === id).length + (id === 'ponts' ? (S.sups || []).length : 0) + (id === 'cotes' ? (S.dims || []).length : 0) + (EXT.get(id)?.count ? (+EXT.get(id).count() || 0) : 0);
   // après un changement de calque : tout ce qui dépend de la visibilité est remis à jour, la sélection perd ce qui vient d'être masqué
-  function refresh(){ window.PONTS?.layer?.(); window.DRAW?.sync?.(); ST.touch(); ST.select(UI.sel.filter(id => { const o = ST.byId(id); return o && !A.layHid(o); })); if (window.PLAN){ PLAN.P.dirty = true; PLAN.draw?.(); } ST.render(); panel(); }
+  function refresh(){ window.PONTS?.layer?.(); window.DRAW?.sync?.(); for (const x of EXT.values()) try { x.apply?.(); } catch (e){ console.error(e); } ST.touch(); ST.select(UI.sel.filter(id => { const o = ST.byId(id); return o && !A.layHid(o); })); if (window.PLAN){ PLAN.P.dirty = true; PLAN.draw?.(); } ST.render(); panel(); }
   const mut = (label, fn) => { ST.pushUndo(0, label); fn(C()); refresh(); };
   function add(nm){ const id = 'ly' + uid(); mut('Nouveau calque', c => { c.custom.push({ id, name: nm || 'Calque ' + (c.custom.length + 1) }); c.order = [...order().filter(x => x !== id)]; const k = c.order.indexOf('cotes'); c.order.splice(k >= 0 ? k : c.order.length, 0, id); }); return id; }
   function remove(id){ if (isAuto(id)) return; mut('Supprimer le calque', c => { for (const o of S.objs) if (o.ly === id) delete o.ly; for (const s of S.shapes || []) if (s.ly === id) delete s.ly; c.custom = c.custom.filter(x => x.id !== id); c.order = c.order.filter(x => x !== id); for (const k of ['col', 'vis', 'plan', 'lock']) delete c[k][id]; }); }
@@ -103,6 +107,6 @@ export function initLayers(A, ST){
       h.addEventListener('click', () => { const fo = fold(), now = !isFolded(nm); fo[nm] = now; A.store.set('fold', fo); h.querySelector('i').textContent = now ? '▸' : '▾'; for (const r of R) for (const n of r) n.style.display = now ? 'none' : ''; }); } }
   A.hooks.update.push(() => { for (const pf of document.querySelectorAll('.pf:not([data-enh])')){ try { enhance(pf); } catch (e){ pf.dataset.enh = 'x'; console.error(e); } } });
 
-  window.LAYERS = { AUTO, order, rank, has, name, isAuto, ofObj, ofShape, vis, planOn, lock, col, planHid, locked, colObj, sorted, shapeHid, shapePlanHid, shapeLocked, colShape, sortedShapes, count, add, remove, move, set, assign, toggle, fiche, shapeSelect, legendRows, get legendRect(){ return LG.rect; }, get panelEl(){ return pan; }, enhance };
+  window.LAYERS = { AUTO, reg, order, rank, has, name, isAuto, ofObj, ofShape, vis, planOn, lock, col, planHid, locked, colObj, sorted, shapeHid, shapePlanHid, shapeLocked, colShape, sortedShapes, count, add, remove, move, set, assign, toggle, fiche, shapeSelect, legendRows, get legendRect(){ return LG.rect; }, get panelEl(){ return pan; }, enhance };
   window.DRAW?.sync?.(); if (window.PLAN){ PLAN.P.dirty = true; PLAN.draw?.(); }
 }
