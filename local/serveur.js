@@ -24,6 +24,22 @@ const CFG_FILE = path.join(process.env.APPDATA || path.join(os.homedir(), '.conf
 const cfgRead = () => { try { return JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')); } catch (_){ return {}; } }, cfgWrite = c => { fs.mkdirSync(path.dirname(CFG_FILE), { recursive: true }); fs.writeFileSync(CFG_FILE, JSON.stringify(c), { mode: 0o600 }); };
 const bodyOf = req => new Promise(ok => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n < 6e7) ch.push(c); });   // large : le créateur de salle envoie des pages de plans en image
   req.on('end', () => { try { ok(JSON.parse(Buffer.concat(ch).toString() || '{}')); } catch (_){ ok({}); } }); });
+// ---------------------------------------------------------------- 4.91 : console Avolites Titan, par son API web (http://<console>:4430/titan/…)
+// La page ne peut pas parler à la console elle-même (autre origine). La passerelle relaie, et seulement cela : port de l'API, chemin /titan/, adresse IPv4 écrite en chiffres (ou localhost).
+// Les appels sont faits l'un après l'autre, dans l'ordre donné : le patch de Titan se fait en plusieurs réglages successifs.
+const TITAN_PORT = +process.env.TITAN_PORT || 4430;
+function titanRoute(req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  if (req.method !== 'POST') return jsonOut(res, 405, { error: 'POST attendu' });
+  bodyOf(req).then(async b => { const host = String(b.host || '').trim(), calls = Array.isArray(b.calls) ? b.calls.slice(0, 60) : [];
+    const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host); if (host !== 'localhost' && !(ip && ip.slice(1).every(n => +n <= 255))) return jsonOut(res, 200, { error: 'Adresse de la console : une adresse IP en chiffres (par exemple 192.168.1.30), ou localhost.' });
+    const out = []; for (const c of calls){ const pth = String(c.path || ''), m = c.m === 'POST' ? 'POST' : 'GET'; if (!/^\/titan\/[\w\-./%?&=+,:~!*'()@]*$/.test(pth) || pth.length > 2000){ out.push({ err: 'chemin refusé' }); if (b.stop) break; continue; }
+      const t0 = Date.now(), r = await new Promise(ok => { const data = m === 'POST' ? Buffer.from(String(c.body ?? '')) : null;
+        const q = http.request({ host: host === 'localhost' ? '127.0.0.1' : host, port: TITAN_PORT, path: pth, method: m, timeout: 8000, headers: data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {} }, rs => { const ch = []; let n = 0; rs.on('data', d => { n += d.length; if (n < 4e6) ch.push(d); }); rs.on('end', () => ok({ status: rs.statusCode, body: Buffer.concat(ch).toString('utf8') })); rs.on('error', e => ok({ err: e.message })); });
+        q.on('timeout', () => q.destroy(new Error('pas de réponse en 8 s'))); q.on('error', e => ok({ err: e.code === 'ECONNREFUSED' ? 'connexion refusée (Titan lancé ? bonne adresse ?)' : e.code === 'EHOSTUNREACH' || e.code === 'ENETUNREACH' ? 'console injoignable sur le réseau' : e.message })); if (data) q.write(data); q.end(); });
+      /* le corps complet sert à compter (liste des poignées) ; on n'en renvoie qu'un extrait, avec le nombre d'identifiants qu'il contient */
+      const body = r.body || ''; out.push({ status: r.status, err: r.err, ms: Date.now() - t0, len: body.length, ids: (body.match(/"titanId"/g) || []).length, body: body.slice(0, 1500) }); if (b.stop && (r.err || !(r.status >= 200 && r.status < 300))) break; }
+    jsonOut(res, 200, { port: TITAN_PORT, results: out }); }); }
 function aiRoute(p, req, res){
   const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
   const c = cfgRead();
@@ -253,6 +269,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/lib/')) return libRoute(p, req, res);
   if (p === '/api/venues') return venueRoute(p, req, res);
   if (p.startsWith('/api/ai/')) return aiRoute(p, req, res);
+  if (p === '/api/titan/call') return titanRoute(req, res);
   if (p.startsWith('/api/img/')) return imgRoute(p, req, res);
   if (p.startsWith('/api/mcp/')) return mcpRoute(p, req, res);
   if (p.startsWith('/api/ndi/')) return ndiRoute(p, req, res);

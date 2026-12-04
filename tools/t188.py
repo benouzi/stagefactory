@@ -43,7 +43,7 @@ with sync_playwright() as p:
     G=ev("APP.rows.gear()"); chk('B. absente de la liste de matériel', len(G)==g0 and not any('Mur LED' in str(r[1]) for r in G), G)
     chk('B. absente de la légende du plan', ev("LAYERS.legendRows().map(r=>r.name)")==leg0, ev("LAYERS.legendRows().map(r=>r.name)"))
     chk('B. absente du DXF', ev("FILES.dxf().text")==dxf0)
-    with pg.expect_download() as dl: ev("STAGE.runAct('xmvr')")
+    with pg.expect_download() as dl: ev("STAGE.runAct('xmvrgo')")          # 4.91 : « xmvr » ouvre d'abord la fenêtre des fiches GDTF manquantes ; « xmvrgo » exporte
     xml=zipfile.ZipFile(dl.value.path()).read('GeneralSceneDescription.xml').decode('utf-8'); chk('B. absente du MVR (le cube, lui, y est)', 'Source LED garageCube' not in xml and xml.count('<SceneObject ')==1, xml[:600])
     chk('B. toujours dans la liste des objets (c\'est là qu\'on la choisit)', ev("(id)=>OBJLIST.rows().some(r=>r.id===id)",src))
     chk('B. pas rangée parmi les « sans poids connu »', ev("(id)=>{OBJLIST.O.f=['now'];OBJLIST.redraw();const r=OBJLIST.shown.some(r=>r.id===id);OBJLIST.O.f=[];OBJLIST.redraw();return !r}",src))

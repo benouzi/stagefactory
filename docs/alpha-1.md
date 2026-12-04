@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.90.0, 4 décembre 2026)
+# StageFactory — Alpha 1 (version 4.91.0, 4 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,37 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveautés et correction de la 4.91.0 (4 décembre) : patch envoyé à Titan, MVR complet, travée qui suit
+
+**1. Envoyer le patch à Avolites Titan** (Fichier → « Avolites Titan : envoyer le patch… », version installée)
+
+Benjamin : « possible d'exporter directement un fichier que Titan Avolites peut lire ? » Titan ne lit ni MVR ni fichier de patch. Mais il se laisse patcher par son API web : StageFactory s'en sert.
+
+- La fenêtre liste les modèles du projet et, pour chacun, la **personnalité Titan** (fabricant / nom / mode) avec laquelle la console patchera. Un appareil importé de la bibliothèque Titan (.d4) a déjà la sienne. Pour un modèle du catalogue ou générique, « Désigner… » cherche dans la bibliothèque Titan de l'ordinateur : rien n'est choisi à ta place.
+- « Tester la connexion » affiche la version de Titan qui répond. Console sur le même ordinateur : `127.0.0.1`.
+- « Essayer sur le premier appareil », puis « Envoyer… ». Chaque appareil part avec sa personnalité, son mode, son adresse (univers.canal) et son numéro.
+- Le logiciel compte les appareils dans Titan avant et après, et dit si le compte est bon. Un journal complet peut être copié.
+- Pas envoyé : les noms, les positions dans le visualiseur, les groupes ; un appareil sans adresse ou sans personnalité désignée.
+- **Écrit d'après la documentation d'Avolites, jamais essayé sur une vraie console.** Sauvegarde ton show Titan avant, et commence par un seul appareil.
+
+**2. Export MVR : les fiches GDTF qui manquent**
+
+- Avant d'exporter, une fenêtre dit quels modèles partiraient sans fiche GDTF (donc sans type dans l'autre logiciel).
+- Pour une référence du catalogue : « Chercher sur GDTF Share » (version installée, compte GDTF Share) ou « Fichier .gdtf… ». Une fois la fiche attachée, le modèle quitte la liste.
+- « Exporter tel quel » reste possible.
+
+**3. Export MVR : les volumes**
+
+- Chaque décor, enceinte, écran et pont part avec son volume (un fichier `.glb` dans le MVR). Les ponts et les tours partent comme des structures (`Truss`).
+- Deux objets identiques partagent le même fichier. Les personnages ne sont pas exportés. La salle elle-même non plus.
+
+**4. « En tirant pour agrandir la structure, la travée n'a pas suivi »** (Benjamin, 21 h 07)
+
+- Quand on tire un pont de côté par sa flèche, les ponts boulonnés à ses bouts s'allongent. La travée intermédiaire, elle, arrive en T au milieu de ce pont : ce cas était oublié, elle gardait sa longueur et se retrouvait décrochée.
+- **Maintenant** : tout ce qui arrive d'équerre sur le pont tiré s'allonge ou raccourcit avec lui, en pièces de la gamme. Vaut dans les deux sens de travées.
+
+**Pas vérifié** : l'envoi à un vrai Titan (essai : une fausse console écrite d'après la documentation) ; l'ouverture du MVR et de ses volumes dans Vectorworks, Capture, grandMA3 ou Depence ; la recherche GDTF Share depuis la fenêtre d'export avec un vrai compte.
 
 ## Corrections de la 4.90.0 (4 décembre) : ombre des barres LED, vitres, travées, pupitre, modèle de l'assistant, export MVR
 

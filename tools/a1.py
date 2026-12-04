@@ -3,7 +3,7 @@ import os, sys, json
 os.environ['SF_BLANK']='1'
 sys.path.insert(0,'/home/claude/tools'); from h import open_app, OUT
 from playwright.sync_api import sync_playwright
-SKIP={'parc','desk','music','led','dmx','new','open','reload','full','ext3d','cine','import','xproj','xmvr','xpatch','xgear','xplan','shot','save','backups','rename','demo','resume','pubPdf','secuPdf','mcp','flib','venue','ai'}
+SKIP={'parc','desk','music','led','dmx','new','open','reload','full','ext3d','cine','import','xproj','xmvr','xtitan','xpatch','xgear','xplan','shot','save','backups','rename','demo','resume','pubPdf','secuPdf','mcp','flib','venue','ai'}
 with sync_playwright() as p:
     b,pg,errs=open_app(p,1500,900); ev=pg.evaluate
     pg.wait_for_function("window.PONTS && window.DRAWER && window.DOCK && window.PLAN && window.PUB && window.DECOR && window.LARRAY && window.WS",timeout=60000)

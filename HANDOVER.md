@@ -1648,6 +1648,67 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 4. 16 h 03, capture d'un gril où les tés se chevauchent : « pont à plusieurs travées c'est bien mais il faut que ça reste réaliste, s'il n'y a pas la place pour mettre les angles on ne peut pas ajouter plus de travées ».
 5. 16 h 09 : « et pourquoi je ne peux pas choisir le modèle pour l'assistant IA ? » — répondu : champ texte « Modèle » dans ⚙ ; promis : une vraie liste des modèles que sa clé peut utiliser (demandée à l'API), champ libre en secours.
 
+## 168. Patch envoyé à Avolites Titan, MVR avec fiches proposées et volumes — 4.91.0 (4.12.2026 ; Benjamin, 20 h 01 : « possible d'exporter directement un fichier que Titan Avolites peut lire ? », puis 20 h 18 : « fais 1 2 et 3 »)
+
+### A. « Envoyer le patch à Titan » (`app/titan.js`, route `/api/titan/call` de `local/serveur.js`, menu Fichier `xtitan`)
+
+**Ce qui a été lu, le 4.12.2026** (aucun Titan ici : tout vient des pages) :
+- api.avolites.com/18.0 (introduction) : API web sur le port 4430 ; `GET /titan/get/<Espace>/<Propriété>` (exemple `System/SoftwareVersion`) ; `POST /titan/set/…` avec la valeur en corps ; `GET /titan/script/…?param=…` ; `GET /titan/handles/Fixtures` rend les poignées en JSON, chacune avec son `titanId`.
+- api.avolites.com/18.0/api/Fixtures.PatchFixturesToVacantHandles : `(String group, String fixtureManufacturer, String fixtureName, String fixtureMode, Int32 currentFixtureQuantity, Int32 currentDmxSpacing, String patchedHandles)` ; `group` = `Fixtures` (écran tactile) ou `Presets`.
+- avosupport.de/wiki (macros de Sebastian Beutel) : exemple réel `ActionScript.SetProperty("Patch.CurrentUserNumber", userNumber:999)` puis `Fixtures.PatchFixturesToVacantHandles("Fixtures", "Expolite", "TourLED 42 CM MKII", "ARC.1, 3 DMX", 1, 3, "")` ; `Patch.SetCurrentDmxAssignment(42.1)` = « ligne 42 canal 1 » (le wiki dit que le format « semble être » ligne.canal).
+- api.avolites.com/19.0/api/Patch.CurrentUserNumber : `POST /titan/set/2/Patch/CurrentUserNumber`. **La forme du corps n'est pas documentée.**
+- Titan lui-même ne lit ni MVR ni GDTF (essai de la D7 sous Titan v17, soundlightup.com) ; MVR2AVO (Titan 18.0 et plus) et MVR Fixture Importer passent par cette même API.
+
+**Ce que le logiciel envoie, par appareil, dans cet ordre** : `GET /titan/script/2/Patch/SetCurrentDmxAssignment?address=<univers>.<canal>` ; `POST /titan/set/2/Patch/CurrentUserNumber` (corps : le numéro, en chiffres) ; `GET /titan/script/2/Fixtures/PatchFixturesToVacantHandles?group=Fixtures&fixtureManufacturer=…&fixtureName=…&fixtureMode=…&currentFixtureQuantity=1&currentDmxSpacing=<canaux>&patchedHandles=`. Avant et après l'envoi : `GET /titan/handles/Fixtures`, pour COMPTER les `titanId` — seule vérification indépendante de la forme des réponses.
+
+**INCERTAIN, à régler au premier essai réel de Benjamin (il a Titan sur PC et une AvoKey)** :
+1. le format de `address` en HTTP (`1.21` supposé) ;
+2. le corps du `POST` du numéro (envoyé `7` ; si refusé, l'appareil est patché quand même et le bilan dit « Titan a numéroté lui-même ») ;
+3. le préfixe `/2/` dans `get` (la page d'introduction écrit `/titan/get/System/SoftwareVersion` sans `/2/`, les pages de fonctions écrivent `/titan/script/2/…` : on suit chaque page à la lettre) ;
+4. si la ligne DMX de Titan = l'univers du projet (supposé : 1 = ligne 1) ;
+5. si l'API web est active d'office dans Titan PC Suite.
+Le journal de la fenêtre (« Copier le journal ») donne chaque appel et chaque réponse : **demander ce journal à Benjamin au premier essai**.
+
+**Règles tenues** :
+- Les trois textes fabricant / nom / mode sont ceux de la personnalité, à la lettre. `parseD4` (stage.js) raccourcit le nom de mode pour l'affichage (« Standard, 6 DMX » → « Standard ») : il garde maintenant l'original dans le type (`tco`, `tnm`, `tmodes`). Un type importé avant la 4.91 ne les a pas : `prep()` relit son fichier `.d4` (`t.d4`) dans la bibliothèque Titan de l'ordinateur.
+- Un modèle sans personnalité (catalogue, générique, GDTF) : « Désigner… » → recherche dans les fichiers `.d4` (`/api/lib/titan/list`), choix du fichier, choix du mode (nombre de canaux comparé à celui du projet, écart signalé). Le choix est gardé sur le poste : `localStorage` `onex.titanMap`, clé `type|mode`. **Rien n'est deviné** : sans choix, l'appareil n'est pas envoyé.
+- Sans adresse DMX : pas envoyé. Appareil déjà envoyé dans cette ouverture de fenêtre (`T.sent`) : pas renvoyé (« Essayer sur le premier », puis « Envoyer les N autres »).
+- Premier appareil refusé → arrêt (inutile de répéter une erreur de principe). Console injoignable → arrêt.
+- La passerelle ne relaie que : hôte = IPv4 en chiffres ou `localhost` ; port de l'API (`TITAN_PORT`, 4430) ; chemin `/titan/…` ; 60 appels au plus par demande ; origine locale.
+- Pas envoyé (dit dans la fenêtre) : légendes, positions Capture, groupes. `Handles.SetLegend()` existe mais passe par des poignées « source » et une légende « en attente » dont la forme HTTP n'est pas documentée : pas tenté.
+
+Essai `tools/t210.py` (25 contrôles) : une fausse console (mêmes chemins, refuse une personnalité inconnue, peut refuser le numéro), une fausse bibliothèque Titan (`TITAN_LIB`). **Il prouve que le logiciel envoie ce que la documentation décrit et dit vrai sur ce qui s'est passé ; il ne prouve pas qu'un vrai Titan accepte ces appels.**
+
+### B. Export MVR : fiches GDTF manquantes (`app/stage.js` : `mvrMissing`, `mvrAsk` ; action `xmvr` = la fenêtre, `xmvrgo` = l'export)
+
+- `xmvr` ouvre la fenêtre s'il manque des fiches ; sinon exporte tout de suite. Chaque modèle : nombre d'appareils, et selon son origine `cat` (référence du catalogue : boutons « Chercher sur GDTF Share » = `gdtffind` existant, « Fichier .gdtf… » = `gdtffile`), `gen` (modèle générique : pas de fiche possible), `titan` (.d4), `autre`.
+- `UI.mvrBack` : après une fiche attachée (recherche ou fichier), on revient à la fenêtre d'export ; la fenêtre de recherche a un bouton « Retour à l'export MVR ».
+- Les essais d'avant qui exportent par `STAGE.runAct('xmvr')` avec des appareils sans fiche doivent passer par `xmvrgo` (fait dans t188).
+
+### C. Export MVR : les volumes (`mvrSoup`, `mvrGlb`, `exportMvr`)
+
+- Chaque objet hors lumière (décor, son, vidéo) → `SceneObject` avec `<Geometries><Geometry3D fileName="geoN.glb"/></Geometries>` ; cercle de pont → `Truss` ; ponts et tours (`S.sups`, `kind` `truss` / `totem`) → `Truss`, calque « Structures » (`PONTS.mesh3(id)` rend le groupe 3D et l'échange matière de sélection → matière normale).
+- Le maillage est **cuit dans l'orientation du monde**, autour du point de référence (position de l'objet ; bout `a` du pont à sa hauteur). La `Matrix` n'a donc qu'une translation : `{1,0,0}{0,1,0}{0,0,1}{x,y,z mm}`. Aucune convention de rotation à partager avec l'autre logiciel.
+- glTF 2.0 binaire, mètres, Y vers le haut (la norme glTF). La norme MVR dit seulement : formats 3DS et glTF, `extensionsRequired` vide, tous les fichiers à la racine de l'archive. **Elle ne dit rien de l'unité ni de l'axe pour un .glb** : on suit glTF.
+- `mvrSoup` : triangles par couleur ; ignore ce qui est invisible, transparent (< 0,5), sans écriture de profondeur (poignées de sélection `HID`), shaders, lignes, sprites, `userData.ghost` ; déplie les `InstancedMesh` (tubes des ponts). Plafond `MVR_TRI` = 250 000 triangles par objet : au-delà, l'objet part sans volume et le message le dit. Pas de textures.
+- Deux maillages identiques (même contenu) → un seul fichier (clé : longueur + empreinte).
+- `local/build.sh` copie maintenant `three/examples/jsm/exporters` (GLTFExporter) — **sinon le logiciel installé n'exporterait pas les volumes** (message « module glTF indisponible »).
+- Pas exporté : la salle (murs, perches, gradin), les personnages, les faisceaux. Les VP restent des `SceneObject` (un `Projector` exige `Projections`).
+
+Essai `tools/t208.py` (35 contrôles) : fenêtre des fiches, glb valide (en-tête, pas d'extension obligatoire), cotes du praticable, ponts du gril en `Truss` à la bonne longueur et à la bonne place, couleur, partage de fichier, objet tourné.
+
+- **Essais de la 4.91.0** : suite complète sur une copie figée (21 h 34 – 23 h 05, 155 essais en deux moitiés, code final) : 150 bons pendant la suite ; t61, t111, t138, t169 (sensibles à la charge) bons seuls ; t182 bon avec la version web d'essai. Essais nouveaux : t208 (étendu), t209, t210. Livrée le 4.12.2026 vers 23 h 25.
+- **Pas vérifié** : un vrai Titan ; le MVR dans un autre logiciel (aucun ici) ; « Chercher sur GDTF Share » depuis la fenêtre d'export avec la fausse API GDTF (le parcours de recherche lui-même est couvert par t149 / t152, pas le retour à l'export).
+- **Idées notées, pas proposées encore** : exporter la salle dans le MVR ; les VP en `Projector` ; envoyer aussi les légendes et les groupes à Titan une fois l'API essayée ; lire le patch DEPUIS Titan (`/titan/handles/Fixtures`).
+
+## 167. La travée intermédiaire ne suivait pas quand on tire un pont du gril — 4.91.0 (4.12.2026, 21 h 07, capture : « en tirant pour agrandir la structure, la travée n'a pas suivi »)
+
+- `spanPlan(s)` (`app/ponts.js`) part du pont poussé et parcourt les nœuds dont il est membre. Il ne regardait que les nœuds où le pont arrive PAR UN BOUT (`!x.half`). Une travée intermédiaire arrive en T au milieu du pont : dans ce nœud, le pont poussé n'est membre qu'en « traversant » (deux demi-membres `half`). Le nœud était sauté, la travée ni déplacée ni allongée.
+- Correction : tout nœud dont le pont est membre compte. Les autres membres `half` restent ignorés (un pont que l'on traverse ne bouge pas : la jonction glisse le long de lui).
+- Essai `tools/t209.py` (19 contrôles, les deux sens de travées, tirer, repousser, annuler). Sur le code de la 4.90.0 il tombe (9 échecs).
+- Benjamin, 21 h 15 : « tu peux livrer tout ensemble, c'est pas urgent » : pas de 4.90.1, la correction part avec la 4.91.0. Essais des ponts et du gizmo repassés tout de suite après la correction (t91, t92, t94, t96, t98, t100, t101, t103, t147, t202, t206, t209) : bons.
+- Pour mémoire : `sens_travees` de l'assistant vaut `jardin_cour` ou `face_lointain` (pas `jc` / `fl`, qui sont les valeurs internes de `bayDir`).
+
 ## 166. Ombre sous une barre LED, vitres des appareils, travées réalistes, pupitre, choix du modèle de l'IA, export MVR — 4.90.0 (4.12.2026, cinq messages de 15 h 57 à 16 h 09, cités au bloc ci-dessus, et un sixième à 19 h 31)
 
 **A. L'ombre dure en demi-lune sous une barre LED allumée** (`app/stage.js`, morceau de shader des ombres par atlas)
