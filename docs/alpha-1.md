@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.87.0, 4 décembre 2026)
+# StageFactory — Alpha 1 (version 4.88.0, 4 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,24 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Correction de la 4.88.0 (4 décembre) : les pendrillons arrêtent la lumière
+
+Signalé par Benjamin, capture d'un gril habillé à l'appui : « les pendrillons sont censés bloquer la lumière ».
+
+Quatre défauts se cumulaient. Tous corrigés.
+
+- **Un projecteur accroché au pont qui porte le rideau le traversait entièrement.** Le rideau pendait dans l'axe du pont, donc en plein dans le projecteur, et les ombres ignorent ce qui est à moins de 35 cm de la lentille.
+  - Le rideau s'attache maintenant sur un CÔTÉ du pont. Réglage « Côté du pont », dans la fenêtre « Habiller ce pont » et dans l'inspecteur du rideau : Automatique · Dans l'axe du pont · Côté … · Côté … (les côtés sont nommés : cour, jardin, face, lointain).
+  - « Automatique » : le côté EXTÉRIEUR quand le pont borde une structure d'au moins trois ponts (les projecteurs du gril sont alors derrière le tissu) ; dans l'axe pour un pont seul ou un pont intermédiaire.
+  - Un rideau tout contre la lentille arrête maintenant le faisceau et la lumière.
+- **La fumée éclairée se voyait à travers le tissu**, de l'autre côté du rideau. Corrigé pour un rideau droit et fermé.
+- **Loin derrière le rideau, la lumière retombait au sol** (au-delà de la portée de la carte d'ombre). Corrigé, pour tous les obstacles.
+- **Une tranche de fumée de 10 à 40 cm restait éclairée derrière un obstacle mince.** Le faisceau s'arrête maintenant juste avant l'obstacle. Corrigé, pour tous les obstacles.
+- Aussi : « habiller un pont » par l'assistant sans donner de hauteur posait un rideau de 30 cm ; il descend maintenant jusqu'au sol.
+- **Tes projets** : un rideau déjà posé sous un pont de bord de structure passe tout seul du côté extérieur (17 cm de l'axe pour du H30V). L'accroche et les charges ne changent pas.
+- **Limites** : un trait de lumière de quelques centimètres peut rester au pied du rideau, côté extérieur ; la fumée derrière un rideau en ARC ou un rideau OUVERT sur sa patience n'est pas masquée ;
+  un rideau et un projecteur sur la même PERCHE de la salle restent dans le même axe (pas de côté pour les perches).
 
 ## Nouveauté de la 4.87.0 (4 décembre) : le sens des travées d'un gril
 
