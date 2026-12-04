@@ -193,7 +193,7 @@ var STRUCTURES = [
   { key: "gril", label: "Gril sur quatre tours", note: "Un cadre de quatre ponts sur quatre tours d'angle : sc\xE8ne couverte, stand, plateau sans accroche." },
   { key: "suspendu", label: "Pont suspendu", note: "Un pont lev\xE9 par des moteurs r\xE9partis, quand la salle offre des points d'accroche." },
   { key: "totems", label: "Ligne de totems", note: "Des tours verticales align\xE9es, pour des projecteurs lat\xE9raux ou un fond lumineux." },
-  { key: "travees", label: "Gril \xE0 plusieurs trav\xE9es", note: "Un cadre et des ponts interm\xE9diaires, de la face au lointain : sur quatre tours ou suspendu." },
+  { key: "travees", label: "Gril \xE0 plusieurs trav\xE9es", note: "Un cadre et des ponts interm\xE9diaires, de la face au lointain ou de jardin \xE0 cour : sur quatre tours ou suspendu." },
   { key: "u", label: "Pont en U", note: "Un pont de fond et deux retours vers la face : sur quatre tours ou suspendu." },
   { key: "cadre", label: "Pont en carr\xE9", note: "Un cadre de quatre ponts suspendu \xE0 des moteurs." },
   { key: "croix", label: "Pont en croix", note: "Quatre bras qui se rejoignent au centre : suspendu, ou sur cinq tours." },
@@ -204,7 +204,7 @@ var STRUCT_OPTS = {
   gril: { depth: true },
   suspendu: { count: "Moteurs" },
   totems: { count: "Nombre de totems" },
-  travees: { depth: true, bays: true, mode: true },
+  travees: { depth: true, bays: true, bayDir: true, mode: true },
   u: { depth: true, mode: true },
   cadre: { depth: true },
   croix: { depth: true, mode: true },
@@ -261,11 +261,17 @@ function planStructure(s) {
       for (const p of [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }]) tw(p);
       if (s.type === "travees") {
         const nb = Math.max(2, Math.min(8, Math.round(s.bays || 2)));
+        const jc = s.bayDir === "jc";
         for (let i = 1; i < nb; i++) {
-          const x = Math.round(x0 + L * i / nb);
-          out.supports.push(truss(n + " \xB7 trav\xE9e " + i, { x, y: y0 }, { x, y: y1 }, hung ? evenPoints(D, 2, "hoist") : []));
+          if (jc) {
+            const y = Math.round(y0 + D * i / nb);
+            out.supports.push(truss(n + " \xB7 trav\xE9e " + i, { x: x0, y }, { x: x1, y }, hung ? evenPoints(L, 2, "hoist") : []));
+          } else {
+            const x = Math.round(x0 + L * i / nb);
+            out.supports.push(truss(n + " \xB7 trav\xE9e " + i, { x, y: y0 }, { x, y: y1 }, hung ? evenPoints(D, 2, "hoist") : []));
+          }
         }
-        out.notes.push(hung ? "Chaque pont a ses deux moteurs, r\xE9partis r\xE9guli\xE8rement : r\xE8gle leur position et leur capacit\xE9 dans l'inspecteur." : "Les ponts interm\xE9diaires s'appuient sur les ponts de face et du lointain par des t\xE9s : ils n'ont pas d'appui \xE0 eux, et le calcul ne reporte pas leur charge sur ces deux ponts. \xC0 v\xE9rifier \xE0 la main, ou ajoute-leur des pieds ou des moteurs.");
+        out.notes.push(hung ? "Chaque pont a ses deux moteurs, r\xE9partis r\xE9guli\xE8rement : r\xE8gle leur position et leur capacit\xE9 dans l'inspecteur." : `Les ponts interm\xE9diaires s'appuient sur les ponts ${jc ? "de jardin et de cour" : "de face et du lointain"} par des t\xE9s : ils n'ont pas d'appui \xE0 eux, et le calcul ne reporte pas leur charge sur ces deux ponts. \xC0 v\xE9rifier \xE0 la main, ou ajoute-leur des pieds ou des moteurs.`);
       } else if (hung) out.notes.push("Deux moteurs par pont, r\xE9partis r\xE9guli\xE8rement : r\xE8gle leur position et leur capacit\xE9 dans l'inspecteur.");
       if (s.type === "u" && !hung) out.notes.push("Quatre tours : deux aux angles du fond, deux au bout des retours.");
     }

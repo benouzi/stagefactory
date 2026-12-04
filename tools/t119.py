@@ -10,7 +10,7 @@ def ok(c,m,x=''):
     if not c: bad.append(m)
 with sync_playwright() as p:
     b,pg,errs=open_app(p,1500,900); ev=pg.evaluate; pg.on('pageerror',lambda e:errs.append('pageerror '+str(e)[:300]))
-    pg.wait_for_function("window.STAGE && window.DOCK && window.PLAN && window.DRAW && window.LAYERS && window.VIDEO && !!PLAN.world",timeout=60000); pg.wait_for_timeout(1500)
+    pg.wait_for_function("window.STAGE && window.DOCK && window.PLAN && window.DRAW && window.LAYERS && window.VIDEO && !!PLAN.world && LAYERS.has('led')",timeout=60000); pg.wait_for_timeout(1500)
     I=ev("""(()=>{const T=APP.THREE,at=(x,z)=>({point:new T.Vector3(x,0,z),object:{userData:{}},face:null});const cube=STAGE.place('prim-cube',at(0,0),true,{}),p1=STAGE.place('par-zoom',at(0,0),true,{}),p2=STAGE.place('par-zoom',at(2,0),true,{}),vp=STAGE.place('vp12',at(-3,3),true,{}),sp=STAGE.place('pt12',at(4,2),true,{});p2.pan=40;STAGE.touch();STAGE.select([]);if(!PLAN.P.on)PLAN.toggle(true);return {cube:cube.id,p1:p1.id,p2:p2.id,vp:vp.id,sp:sp&&sp.id}})()"""); pg.wait_for_timeout(900)
     W="([x,z])=>{const r=document.querySelector('#plan2d').getBoundingClientRect();return [r.left+PLAN.P.ox+x*PLAN.P.s,r.top+PLAN.P.oy+z*PLAN.P.s]}"
     names=lambda: ev("LAYERS.order().map(LAYERS.name)")

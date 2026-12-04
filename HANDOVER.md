@@ -1640,6 +1640,16 @@ Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'insta
 
 La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
 
+## 163. Le sens des travées d'un gril — 4.87.0 (4.12.2026, 7 h 38, capture de la fenêtre « Gril à plusieurs travées » : « choix de travée horizontal ou vertical »)
+
+- `sfb/src/structures.ts` : champ `bayDir?: "fl" | "jc"` de la spécification (absent ou autre valeur = `fl`, le sens d'avant), `STRUCT_OPTS.travees.bayDir = true`. En `jc`, les ponts intermédiaires vont de `x0` à `x1` à `y = y0 + D·i/nb`, numérotés de la face au lointain ; suspendu : deux moteurs répartis sur la longueur `L` ; sur tours : aucun appui inventé, la note dit « s'appuient sur les ponts de jardin et de cour ». Recompilé dans `app/sceno-core.js`.
+- `app/ponts.js` : liste `data-sp="bayDir"` sous « Travées » (libellés « Face-lointain (verticaux) » / « Jardin-cour (horizontaux) » — Benjamin dit « horizontal / vertical », d'où la parenthèse) ; `fl` efface le champ (un gril d'avant et un gril « fl » ont la même spécification) ; `aiStruct` lit `sens_travees` (`face_lointain` | `jardin_cour`). `app/ai.js` : paramètre ajouté à `poser_structure` (toujours 41 commandes ; `local/mcp-tools.json` réécrit par t172).
+- « Modifier la structure » : rien à changer, `specNow` + `structApply` remplacent déjà sur place (mêmes identifiants de ponts, vérifié dans les deux sens, et annuler).
+- `t119` attend maintenant `LAYERS.has('led')` : le calque « Barres LED » arrive avec le module LED, chargé un instant après le reste (sous charge, l'essai lisait la liste avant).
+- **Essais de la 4.87.0** : 147 essais, 143 bons en deux moitiés parallèles ; t61 et t138 (charge) repassés seuls : bons ; t119 après sa correction : bon ; t182 avec la version web d'essai : bon. Livrée le 4.12.2026 vers 9 h 30.
+- **Piège rencontré** : après la suite, `local/mcp-tools.json` (liste de secours du connecteur) n'avait PAS le nouveau paramètre : t49 réécrit ce fichier à partir de la liste de secours du dist, donc de l'ancienne. Après tout changement de commande de l'assistant : repasser **t172 seul** (il lit la liste vivante), vérifier le fichier, puis refaire `build.sh` avant `pack.sh`. Fait ici (t172 puis t49 seuls : bons).
+- Essai `tools/t202.py` (29 contrôles). **Non vérifié** : à la main dans la fenêtre réelle ; avec un vrai modèle pour l'assistant. **Pas fait, pas demandé** : quadrillage dans les deux sens.
+
 ## 162. Les barres LED éclairent la salle — 4.86.0 (3.12.2026, 19 h 44 : « les barres LED pour générer de la vraie lumière ? réflexion et ombre ? », puis 19 h 47 : « fais au mieux sans que ça soit trop gourmand »)
 
 - Cinq options proposées en points ; Benjamin n'a pas choisi par numéro, il a dit « fais au mieux sans que ça soit trop gourmand ». Fait : lumière par zones, ombres limitées, reflets au sol en version légère. **Pas fait, pas demandé** : mur LED aligné sur le même principe (option 4), rendu fixe « physique » (option 5).

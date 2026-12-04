@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.86.0, 3 décembre 2026)
+# StageFactory — Alpha 1 (version 4.87.0, 4 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,19 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Nouveauté de la 4.87.0 (4 décembre) : le sens des travées d'un gril
+
+Demande de Benjamin, sur la fenêtre « Gril à plusieurs travées » : « choix de travée horizontal ou vertical ».
+
+- **Avant** : les ponts intermédiaires d'un gril à travées allaient toujours de la face au lointain (verticaux sur le plan).
+- **Maintenant** : la fenêtre a un choix « Ponts intermédiaires », sous « Travées (2 à 8) » :
+  - « Face-lointain (verticaux) » : comme avant, les travées sont côte à côte de jardin à cour ;
+  - « Jardin-cour (horizontaux) » : les travées sont l'une derrière l'autre, de la face au lointain. Les ponts intermédiaires s'appuient alors sur les ponts de jardin et de cour.
+- Le choix se garde avec la structure : « Modifier la structure… » rouvre avec, et permet de le changer sur place (les ponts restent les mêmes, avec leurs charges saisies).
+- L'assistant et le connecteur Claude le connaissent aussi (`sens_travees` : `face_lointain` ou `jardin_cour`).
+- Un gril posé avant cette version ne change pas.
+- **Limite** : un seul sens par gril (pas de quadrillage dans les deux sens à la fois).
 
 ## Nouveauté de la 4.86.0 (3 décembre) : les barres LED éclairent la salle
 

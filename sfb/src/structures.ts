@@ -7,22 +7,24 @@ import { seriesFields, seriesOf } from "./trussLib";
 export type StructureType = "portique" | "gril" | "suspendu" | "totems" | "travees" | "u" | "cadre" | "croix" | "serie";
 export interface StructureSpec { type: StructureType; name?: string; x: number; y: number; rotDeg: number; lengthMm: number; depthMm: number; heightMm: number; sectionMm: number; kgPerM: number; count: number; series?: string;
   /** 4.83 — travées d'un gril (2 à 8) ; accroche des structures qui la laissent choisir ; porte-à-faux d'un portique, à chaque bout ; hauteur de chaque pont d'une série */
-  bays?: number; mode?: "tours" | "moteurs"; overMm?: number; heights?: number[] }
+  bays?: number; mode?: "tours" | "moteurs"; overMm?: number; heights?: number[];
+  /** 4.87 — sens des ponts intermédiaires d'un gril à travées : "fl" de la face au lointain (départ ; travées côte à côte de jardin à cour), "jc" de jardin à cour (travées l'une derrière l'autre) */
+  bayDir?: "fl" | "jc" }
 export const STRUCTURES: { key: StructureType; label: string; note: string }[] = [
   { key: "portique", label: "Portique", note: "Un pont posé sur deux tours : face, contre, arche d'entrée, pont de fond." },
   { key: "gril", label: "Gril sur quatre tours", note: "Un cadre de quatre ponts sur quatre tours d'angle : scène couverte, stand, plateau sans accroche." },
   { key: "suspendu", label: "Pont suspendu", note: "Un pont levé par des moteurs répartis, quand la salle offre des points d'accroche." },
   { key: "totems", label: "Ligne de totems", note: "Des tours verticales alignées, pour des projecteurs latéraux ou un fond lumineux." },
-  { key: "travees", label: "Gril à plusieurs travées", note: "Un cadre et des ponts intermédiaires, de la face au lointain : sur quatre tours ou suspendu." },
+  { key: "travees", label: "Gril à plusieurs travées", note: "Un cadre et des ponts intermédiaires, de la face au lointain ou de jardin à cour : sur quatre tours ou suspendu." },
   { key: "u", label: "Pont en U", note: "Un pont de fond et deux retours vers la face : sur quatre tours ou suspendu." },
   { key: "cadre", label: "Pont en carré", note: "Un cadre de quatre ponts suspendu à des moteurs." },
   { key: "croix", label: "Pont en croix", note: "Quatre bras qui se rejoignent au centre : suspendu, ou sur cinq tours." },
   { key: "serie", label: "Ponts en série", note: "Plusieurs ponts parallèles de la face au lointain, chacun à sa hauteur : suspendus, ou en portiques." },
 ];
 /** Ce que chaque structure laisse régler (la fenêtre et l'assistant s'en servent). */
-export const STRUCT_OPTS: Record<StructureType, { depth?: boolean; count?: string; bays?: boolean; mode?: boolean; over?: boolean; heights?: boolean }> = {
+export const STRUCT_OPTS: Record<StructureType, { depth?: boolean; count?: string; bays?: boolean; bayDir?: boolean; mode?: boolean; over?: boolean; heights?: boolean }> = {
   portique: { over: true }, gril: { depth: true }, suspendu: { count: "Moteurs" }, totems: { count: "Nombre de totems" },
-  travees: { depth: true, bays: true, mode: true }, u: { depth: true, mode: true }, cadre: { depth: true }, croix: { depth: true, mode: true }, serie: { depth: true, count: "Nombre de ponts", mode: true, heights: true },
+  travees: { depth: true, bays: true, bayDir: true, mode: true }, u: { depth: true, mode: true }, cadre: { depth: true }, croix: { depth: true, mode: true }, serie: { depth: true, count: "Nombre de ponts", mode: true, heights: true },
 };
 export const SECTIONS = [290, 400, 520];
 export const DEFAULT_SPEC: StructureSpec = { type: "portique", x: 0, y: 3000, rotDeg: 0, lengthMm: 8000, depthMm: 6000, heightMm: 5000, sectionMm: 290, kgPerM: 8, count: 4 };
@@ -66,8 +68,11 @@ export function planStructure(s: StructureSpec): StructurePlan {
       for (const p of [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }]) tw(p);
       if (s.type === "travees") {
         const nb = Math.max(2, Math.min(8, Math.round(s.bays || 2)));
-        for (let i = 1; i < nb; i++) { const x = Math.round(x0 + (L * i) / nb); out.supports.push(truss(n + " · travée " + i, { x, y: y0 }, { x, y: y1 }, hung ? evenPoints(D, 2, "hoist") : [])); }
-        out.notes.push(hung ? "Chaque pont a ses deux moteurs, répartis régulièrement : règle leur position et leur capacité dans l'inspecteur." : "Les ponts intermédiaires s'appuient sur les ponts de face et du lointain par des tés : ils n'ont pas d'appui à eux, et le calcul ne reporte pas leur charge sur ces deux ponts. À vérifier à la main, ou ajoute-leur des pieds ou des moteurs.");
+        const jc = s.bayDir === "jc";          // 4.87 : les ponts intermédiaires vont de jardin à cour (numérotés de la face au lointain) au lieu de la face au lointain (numérotés de jardin à cour)
+        for (let i = 1; i < nb; i++) {
+          if (jc) { const y = Math.round(y0 + (D * i) / nb); out.supports.push(truss(n + " · travée " + i, { x: x0, y }, { x: x1, y }, hung ? evenPoints(L, 2, "hoist") : [])); }
+          else { const x = Math.round(x0 + (L * i) / nb); out.supports.push(truss(n + " · travée " + i, { x, y: y0 }, { x, y: y1 }, hung ? evenPoints(D, 2, "hoist") : [])); } }
+        out.notes.push(hung ? "Chaque pont a ses deux moteurs, répartis régulièrement : règle leur position et leur capacité dans l'inspecteur." : `Les ponts intermédiaires s'appuient sur les ponts ${jc ? "de jardin et de cour" : "de face et du lointain"} par des tés : ils n'ont pas d'appui à eux, et le calcul ne reporte pas leur charge sur ces deux ponts. À vérifier à la main, ou ajoute-leur des pieds ou des moteurs.`);
       } else if (hung) out.notes.push("Deux moteurs par pont, répartis régulièrement : règle leur position et leur capacité dans l'inspecteur.");
       if (s.type === "u" && !hung) out.notes.push("Quatre tours : deux aux angles du fond, deux au bout des retours.");
     }
