@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.89.0, 4 décembre 2026)
+# StageFactory — Alpha 1 (version 4.90.0, 4 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,44 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Corrections de la 4.90.0 (4 décembre) : ombre des barres LED, vitres, travées, pupitre, modèle de l'assistant, export MVR
+
+Six remarques de Benjamin, le 4 décembre entre 15 h 57 et 19 h 31.
+
+**1. « Ce genre d'ombre, c'est un peu dommage »** (une demi-lune sombre et nette au sol, sous une barre LED allumée)
+
+- Aucun objet ne faisait cette ombre. En lumière rasante, le calcul de la pénombre prenait le sol lui-même pour un obstacle : la tache était coupée net, puis assombrie en demi-lune.
+- **Maintenant** : le calcul tient compte de la pente de la surface éclairée. La tache d'une barre inclinée est continue. Les vraies ombres (pendrillons, décors, ponts) ne changent pas.
+
+**2. « Les vitres de tous les appareils sont noires… je préférerais que ce soit transparent »**
+
+- Avant : la lentille d'un appareil éteint était un disque noir.
+- **Maintenant** : la vitre est transparente et on voit l'intérieur : anneaux d'une lentille Fresnel, réflecteur et lampe d'un PAR, lentille profonde d'une découpe ou d'une lyre, diodes d'un appareil LED. Allumé, l'appareil garde sa couleur de faisceau sur la lentille. L'objectif du vidéoprojecteur aussi.
+- Ce sont des intérieurs dessinés par genre d'appareil, pas l'optique exacte du fabricant.
+
+**3. « Pont à plusieurs travées… il faut que ça reste réaliste »**
+
+- Avant : on pouvait demander autant de travées qu'on voulait, et les pièces de jonction se chevauchaient.
+- **Maintenant** : le nombre de travées est limité par les pièces. Entre deux jonctions il faut soit zéro, soit au moins le plus petit élément droit de la gamme. La fenêtre écrit « Travées (2 à N) », ramène la valeur au maximum et dit pourquoi. Si même deux travées ne tiennent pas, « Poser » est grisé. L'assistant suit la même règle et dit quand il a réduit le nombre.
+
+**4. « Le design de la fenêtre du pupitre ne va plus avec le reste »**
+
+- Le pupitre gardait l'ancien habillage violet et turquoise. Il reprend les couleurs du reste du logiciel : fond sombre neutre, accent orange, vert pour un exécuteur en marche.
+
+**5. « Pourquoi je ne peux pas choisir le modèle pour l'assistant IA ? »**
+
+- Le réglage existait, derrière ⚙. Mais ⚙ était dans l'en-tête de la fenêtre, que l'interface à fenêtres masque : il était devenu inatteignable.
+- **Maintenant** : sous la zone de saisie de l'assistant, une ligne « Modèle » avec la liste des modèles que ta clé peut utiliser (demandée à Anthropic). Choisir un modèle l'enregistre aussitôt. « Autre… » permet de saisir un identifiant à la main. « ⚙ Clé » ouvre les réglages de la clé.
+- Version installée seulement : dans la version en ligne, c'est Claude qui choisit le modèle.
+
+**6. « L'export MVR n'a pas l'air de marcher, ça me fait un zip avec un xml dedans »**
+
+- Le fichier s'appelait `projet.mvr.zip` : l'ordinateur l'ouvrait comme un zip, et aucun logiciel ne le reconnaissait. Un MVR est bien un zip qui contient un fichier `GeneralSceneDescription.xml` et les fiches GDTF, mais il doit porter l'extension `.mvr`.
+- **Maintenant** : le fichier s'appelle `projet.mvr`. Son contenu a été repris sur la norme MVR 1.6 (champs obligatoires qui manquaient). Un message dit combien d'appareils sont exportés.
+- **À savoir** : seuls les appareils importés d'une fiche GDTF partent avec leur fiche. Un appareil générique ou du catalogue arrive avec sa position, son orientation, son nom, son numéro et son adresse, mais sans type : il faut lui en donner un dans l'autre logiciel. Les décors et les ponts arrivent comme des repères nommés, sans leur volume.
+
+**Pas vérifié** : l'ouverture du MVR dans Vectorworks, Capture ou grandMA3 (aucun ici) ; la liste des modèles et la correction de l'erreur de l'IA (4.89) contre le vrai service d'Anthropic ; une vraie carte graphique ; la demi-lune exacte de la capture (le défaut est reproduit autrement et supprimé) ; les installeurs, fabriqués mais pas lancés.
 
 ## Corrections de la 4.89.0 (4 décembre) : le bouton « Ancrer », le sol d'un projet vide, l'erreur de l'IA sur les plans
 

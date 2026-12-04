@@ -1640,13 +1640,59 @@ Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'insta
 
 La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
 
-## À FAIRE — demandes de Benjamin du 4.12.2026 reçues pendant la 4.89, pour la 4.90 (dans cet ordre de réception)
+## FAIT dans la 4.90.0 (point 166) — demandes de Benjamin du 4.12.2026 reçues pendant la 4.89 (dans cet ordre de réception)
 
 1. 15 h 57, capture d'une barre LED allumée avec une ombre dure en demi-lune au sol : « ce genre d'ombre c'est un peu dommage ».
 2. 15 h 59, capture du pupitre : « le design de la fenêtre du pupitre ne va plus avec le reste. Il faut harmoniser ça, c'était un ancien design qui est resté d'une ancienne version ».
 3. 16 h 00, capture de trois appareils : « les vitres de tous les appareils sont noires, c'est dommage, je préférerais que ça soit transparent pour plus de réalisme ».
 4. 16 h 03, capture d'un gril où les tés se chevauchent : « pont à plusieurs travées c'est bien mais il faut que ça reste réaliste, s'il n'y a pas la place pour mettre les angles on ne peut pas ajouter plus de travées ».
 5. 16 h 09 : « et pourquoi je ne peux pas choisir le modèle pour l'assistant IA ? » — répondu : champ texte « Modèle » dans ⚙ ; promis : une vraie liste des modèles que sa clé peut utiliser (demandée à l'API), champ libre en secours.
+
+## 166. Ombre sous une barre LED, vitres des appareils, travées réalistes, pupitre, choix du modèle de l'IA, export MVR — 4.90.0 (4.12.2026, cinq messages de 15 h 57 à 16 h 09, cités au bloc ci-dessus, et un sixième à 19 h 31)
+
+**A. L'ombre dure en demi-lune sous une barre LED allumée** (`app/stage.js`, morceau de shader des ombres par atlas)
+- **Vraie cause** : aucun objet ne faisait cette ombre. Une barre (comme tout appareil au-delà des `SHK` premiers) prend son ombre dans l'atlas de profondeur maison (chemin 'O'), avec pénombre selon la taille de la source (PCSS). La recherche de « bloqueurs » regarde jusqu'à 16 texels autour du point ; **en incidence rasante, les texels voisins du MÊME sol sont plus près de la source** que le point éclairé : le sol se prenait pour son propre obstacle. Résultat : la tache coupée net en travers, puis une demi-lune sombre.
+- **Correction** : biais de pente du plan récepteur. La profondeur linéaire du point (`sfZq`) et ses dérivées écran donnent la pente de profondeur dans le repère de la carte (`sfG`, par inversion du jacobien de `sfQ.xy`) ; chaque échantillon compare à `sfZ + clamp(dot(sfG, décalage), −0,4·sfZq, +0,4·sfZq)`. Les trois boucles (bloqueurs, filtrage, repli) l'utilisent. Un vrai obstacle reste devant le plan : son ombre ne change pas (t203, t140, t136 repassent).
+- **Fausses pistes, pour ne pas les refaire** : l'ombre du support de la barre sur elle-même ; le halo coupé par le sol ; les zones lumineuses des barres. Ce qui a tranché : vider la couche 1 (plus aucun occulteur dans l'atlas) — la coupure restait.
+- Gardé en plus : `r.selfNear` pour les barres (0,52 × longueur + 0,1) et les blinders (0,36) : le plan proche de leurs cartes d'ombre (atlas et cartes de three) passe devant leur propre carcasse.
+- **Pas reproduit au pixel** : la demi-lune exacte de la capture. Le mécanisme (coupure en travers de la tache d'une barre inclinée) est reproduit et supprimé. `tools/t206.py` B : tache lue le long de l'axe du faisceau à 75,5°, 68° et 60°, pas de saut. Contrôle du contrôle : sur une copie sans le biais, l'essai tombe à 68° (saut de 0,53).
+
+**B. Les vitres des appareils** (`app/stage.js`)
+- Avant : la lentille était un disque noir opaque, qui ne devenait clair qu'allumé.
+- Maintenant : la lentille éteinte est transparente (`lensMatNew`, opacité 0 éteinte, `min(1, dim × 8)` allumée) et on voit **l'intérieur** : `optDress(lens, kind)` pose derrière elle une texture dessinée (`optTex`) selon l'appareil — `fresnel` (anneaux), `refl` (réflecteur et lampe), `deep` (lentille profonde, par défaut), `led`, `ledbar` — et, sauf pour les LED, un reflet de verre. Matières partagées par genre (`optMat`, noms `vitre-<genre>`). Vaut pour les appareils génériques et l'objectif du vidéoprojecteur.
+- Ce sont des intérieurs dessinés par genre d'appareil, **pas l'optique du fabricant** : une fiche GDTF garde son propre maillage.
+- Connu : en mode spectacle, la veilleuse laisse l'intérieur à peine visible dans le noir (luminance ≈ 27/255 mesurée).
+
+**C. Gril à plusieurs travées : rester réaliste** (`app/ponts.js`)
+- `baysFit(sp, want)` → `{ n, max, all, why, arm, Ls }`. Pour k travées sur la longueur Ls, l'entraxe vaut Ls / k ; entre deux pièces de jonction il reste `Ls / k − 2 × arm` (`arm` = bras de la pièce du catalogue, `cornerArmMm` ; demi-section en mode caisson). Ce reste doit être ≥ 0 (à 1 mm près) et, s'il n'est pas nul (< 5 mm), au moins la plus petite longueur droite du catalogue de la gamme. Sinon k travées n'existent pas avec ces pièces.
+- La fenêtre : libellé « Travées (2 à N) », valeur ramenée au maximum avec le motif écrit dessous ; « Poser » grisé (et un message) si même deux travées ne tiennent pas. Assistant (`aiStruct`) : `travees_ajustees` dans la réponse, ou une erreur claire. Aucun schéma de commande n'a changé.
+- `PONTS.baysFit` est exporté pour les essais.
+
+**D. Le pupitre** (`app/index.html` lignes du pupitre et de `#curtSel`, `app/desk.js`)
+- C'était l'ancien habillage (dégradé violet, turquoise `#2affd0`). Repris sur les variables du reste : `--panel`, `--raised`, `--bg`, `--mute`, accent `--accent` (texte dessus `--onacc`), exécuteur en marche `--ok`. Les règles du mode cinéma ne sont pas touchées. La pastille « Menthe » de la palette reste `#2affd0` : c'est une couleur de lumière, pas de l'habillage.
+
+**E. Choisir le modèle de l'assistant** (`local/serveur.js`, `app/ai.js`)
+- **Pourquoi Benjamin ne pouvait pas** : le réglage existait (champ texte derrière ⚙), mais ⚙ est dans l'en-tête `.ah` du panneau, et l'interface à fenêtres ancrables **masque cet en-tête** (`body.dv #aiPanel.dvin > .ah{display:none}`, panels.js). Une fois la clé enregistrée, plus aucun moyen d'atteindre le réglage. Trouvé en écrivant l'essai : le clic sur ⚙ n'aboutissait pas.
+- Passerelle : `GET /api/ai/models` → `GET {AI_BASE}/models?limit=100` (en-têtes `x-api-key`, `anthropic-version: 2023-06-01`), rend `{ current, models: [{ id, name, line, lifecycle, retires, images }] }`, modèles retirés écartés ; `{ error, code }` sinon (`no_key` sans clé). Format lu dans la documentation de l'API le 4.12.2026.
+- Fenêtre de l'assistant : sous la zone de saisie, une ligne **« Modèle [liste] ⚙ Clé »** toujours visible (`modelBar`, `#aiQuick`). Choisir un modèle l'enregistre aussitôt (`quickModel`), sans toucher à la clé ni au texte en cours. « Autre… » ouvre les réglages sur le champ libre. La liste est chargée à l'ouverture de l'assistant et après l'enregistrement d'une clé.
+- Réglages (⚙ Clé) : même liste avec l'identifiant, « (bientôt retiré) », « (ne lit pas les images des plans) » ; champ libre si la liste ne vient pas, avec le motif.
+- Version en ligne (dans Claude) : pas de liste, c'est la plateforme qui choisit le modèle.
+- Essai `tools/t207.py` (16 contrôles, fausse API). **NON VÉRIFIÉ : contre la vraie API d'Anthropic** (pas de clé ici) — ni la forme réelle de la liste, ni les noms affichés.
+
+**F. Export MVR** (Benjamin, 19 h 31, pendant les essais : « l'export MVR n'a pas l'air de marcher, ça me fait un zip avec un xml dedans ») (`app/stage.js`, `exportMvr`)
+- **Cause** : le fichier s'appelait `projet.mvr.zip` (depuis le temps où le logiciel ne tournait que dans Claude, dont le téléchargement veut une extension connue). Windows et macOS l'ouvraient comme un zip ; aucun logiciel ne le proposait comme MVR. Un MVR EST un zip contenant `GeneralSceneDescription.xml` et les fiches GDTF, mais la norme impose l'extension `.mvr`.
+- Norme relue le 4.12.2026 (MVR 1.6, DIN SPEC 15801:2023-12, github.com/mvrdevelopment/spec, `mvr-spec.md`). Corrigé en même temps :
+  - nom `projet.mvr` (le double nom ne reste que si `window.claude` existe) ;
+  - racine `verMinor="6"`, `providerVersion` = version du logiciel (les attributs `provider…` sont de la 1.6 ; on écrivait 1.5) ;
+  - `Fixture` : `FixtureIDNumeric` ajouté (obligatoire, comme `FixtureID` et `UnitNumber`) ; `GDTFSpec` écrit **seulement si la fiche est dans l'archive** (la norme : tout fichier cité doit y être ; avant, un appareil générique sortait avec un `GDTFSpec` vide) ; `GDTFMode` seulement s'il a un nom ;
+  - `SceneObject` : `Geometries` (obligatoire — vide : les volumes ne sont pas exportés), `FixtureID`, `FixtureIDNumeric`.
+  - Un message dit combien d'appareils partent, et combien sans fiche GDTF.
+- **Limites, à dire** : un appareil générique ou du catalogue (sans fichier GDTF attaché) arrive dans l'autre logiciel avec position, orientation, nom, numéro, adresse — **sans type** : il faut lui en donner un là-bas. Les décors, ponts, enceintes arrivent comme des objets nommés **sans volume**. Les ponts ne sortent pas en `Truss`, les VP pas en `Projector`.
+- Pas lu dans la norme (page tronquée à la lecture) : le détail de `FixtureTypeId` ; si un `Geometries` vide est accepté par tous les logiciels.
+- Essai `tools/t208.py` (18 contrôles) : nom, zip, racine, champs obligatoires, adresses absolues, matrice (mm, Z haut, rotation propre), message, aller-retour dans StageFactory. **NON VÉRIFIÉ : l'ouverture dans Vectorworks, Capture, grandMA3, Depence ou Unreal** — aucun n'est disponible ici.
+
+- **Essais de la 4.90.0** : `tools/t206.py` (A vitres, B ombre de la barre, C travées, D couleurs du pupitre), `tools/t207.py`, `tools/t208.py`. Suite complète sur une copie figée (18 h 04 – 19 h 52, 152 essais en deux moitiés) : 147 bons pendant la suite ; t61, t76, t138, t169 (sensibles à la charge) bons seuls ; t182 bon avec la version web d'essai. L'export MVR a été changé APRÈS le départ de la suite (seul `exportMvr` de `stage.js`) : t159, t188 (les deux essais qui exportent un MVR), t207 et t208 repassés sur le code final et le nouveau dist : bons. La suite entière n'a pas été relancée après ce changement.
+- **Question de Benjamin à 20 h 01, pas encore traitée dans le code** : « possible d'exporter directement un fichier que Titan Avolites peut lire ? » Cherché le 4.12.2026 : Titan n'a pas d'import MVR ni GDTF direct (essai de la D7 sous Titan v17, soundlightup.com) ; deux outils tiers lisent un MVR et patchent Titan par son API web : MVR2AVO (gratuit, Windows, Titan 18.0 et plus, mvr2avo.com) et MVR Fixture Importer (LiveLabs Creative). Proposé à Benjamin : un « Envoyer le patch à Titan » dans StageFactory par la même API (les appareils importés d'une personnalité .d4 ont déjà l'identité Titan exacte). **Rien de fait ; l'API web de Titan n'a pas été lue ni essayée.**
 
 ## 165. Le bouton « Ancrer », le sol d'un projet vide, et l'erreur « thinking block » de l'IA — 4.89.0 (4.12.2026, 14 h 54 et 15 h 37)
 
@@ -1672,7 +1718,7 @@ Message de Benjamin : « certaines fenêtres ne s'ancrent pas, ce n'est pas grav
 - `lighten()` n'est PAS changé : alléger reste nécessaire (un dossier de plans dépasse vite les limites d'images). Coût connu, dit par la documentation : quand l'API écarte des blocs, le modèle perd ce raisonnement-là et peut produire un peu plus de jetons. **Piste si ça gêne** : alléger moins souvent (seuil plus haut), ou ne plus renvoyer les images du tout après lecture (résumé écrit par le modèle).
 - Essai `tools/t205.py` (11 contrôles, sans navigateur) : une fausse API qui applique la même règle que la vraie (signature = empreinte de ce qui précède), vingt échanges avec allègement, puis les deux replis, une autre erreur 400 (pas de nouvel essai), un refus persistant (pas de boucle). **NON VÉRIFIÉ : contre la vraie API d'Anthropic** (pas de clé ici). Si Benjamin revoit l'erreur : lui demander le message exact — un 400 sur le réglage qui ne correspondrait pas à l'expression `FIELD` ne déclencherait pas le repli.
 
-- **Essais de la 4.89.0** : 149 essais en deux moitiés (code de l'application final) : 139 bons ; 8 tombés à cause du sol disparu (bons une fois le sol remis par `h.py`) ; t61 et t203 (sensibles à la charge) bons seuls ; t182 bon avec la version web d'essai. Puis, la passerelle ayant changé après : tous les essais qui passent par elle repassés sur le nouveau dist (25 essais, tous bons), plus t204 et t205. t54 et t112, lancés par mégarde avec `--only`, sont des essais « tenus à part » (fichiers absents) : leur échec n'en est pas un. Livrée le 4.12.2026 à 17 h 25.
+- **Essais de la 4.89.0** : 149 essais en deux moitiés (code de l'application final) : 139 bons ; 8 tombés à cause du sol disparu (bons une fois le sol remis par `h.py`) ; t61 et t203 (sensibles à la charge) bons seuls ; t182 bon avec la version web d'essai. Puis, la passerelle ayant changé après : tous les essais qui passent par elle repassés sur le nouveau dist (25 essais, tous bons), plus t204 et t205. t54 et t112, lancés par mégarde avec `--only`, sont des essais « tenus à part » (fichiers absents) : leur échec n'en est pas un. Livrée le 4.12.2026 à 17 h 10.
 - Essai `tools/t204.py` (37 contrôles). **Non vérifié** : à la main ; les fenêtres Mur LED, Aide et Position (même règle, seules Bibliothèques, Assistant et Musique sont essayées).
 
 ## 164. Les pendrillons arrêtent la lumière — 4.88.0 (4.12.2026, 9 h 15, capture d'un gril habillé : « les pendrillons sont censés bloquer la lumière »)
