@@ -656,7 +656,7 @@ function ridBlock(r, v, d, near){ const L = ridMeshes(); if (!L.length) return n
   _rcR.set(v, d); _rcR.near = 0; _rcR.far = near + .03; const h = _rcR.intersectObjects(L, false); return h.length ? h[0].distance : null; }
 function hitAlong(origin, dir, far = 60, near = .3){
   rc.set(origin, dir); rc.far = far; rc.near = near;
-  const list = A.pickMeshes.filter(m => m.visible && m.userData.gid !== 'gril' && m.userData.gid !== 'perches' && m.userData.gid !== 'ponts');
+  const list = A.pickMeshes.filter(m => m.visible && !m.userData.ghost && m.userData.gid !== 'gril' && m.userData.gid !== 'perches' && m.userData.gid !== 'ponts');          /* 4.89 : le sol invisible d'un espace vide n'arrête pas la lumière (il sert seulement à poser les objets) */
   for (const r of RT.values()) if (r.t.cat === 'str' && !String(r.o?.id || '').startsWith('__th')) r.root.traverse(m => { if (m.isMesh && m.visible) list.push(m); });
   const h = rc.intersectObjects(list, false); return h.length ? h[0] : null;
 }

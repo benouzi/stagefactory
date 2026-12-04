@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.88.0, 4 décembre 2026)
+# StageFactory — Alpha 1 (version 4.89.0, 4 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,35 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Corrections de la 4.89.0 (4 décembre) : le bouton « Ancrer », le sol d'un projet vide, l'erreur de l'IA sur les plans
+
+Trois remarques de Benjamin, le 4 décembre entre 14 h 54 et 15 h 37.
+
+**1. « Certaines fenêtres ne s'ancrent pas… du coup le bouton Ancrer ne sert à rien, exemple la bibliothèque GDTF. »**
+
+- « ⇲ Ancrer » remet un panneau à sa place d'ORIGINE. Les fenêtres d'outils n'en ont pas : elles s'ouvrent en fenêtre flottante. Le bouton les fermait et les rouvrait au même endroit.
+- Fenêtres concernées : Bibliothèques Titan / GDTF, Assistant, Musique, Mur LED, Aide de navigation, Position.
+- **Maintenant** : sur ces fenêtres, le faux bouton a disparu. À sa place, « ⇲ Ancrer ▾ » propose En bas · À gauche · À droite, et là elles s'ancrent vraiment. Même choix au clic droit sur l'onglet.
+- Les panneaux qui ont une place d'origine (plan, inspecteur, listes, patch, pupitre…) gardent « ⇲ Ancrer ».
+- Corrigé au passage : le pupitre détaché ne revenait pas en bas avec « ⇲ Ancrer » (il retournait à sa dernière place flottante). Il y revient.
+
+**2. « La grille sur un projet vide est un sol alors que ça devrait être transparent, si on veut un sol on le crée. »**
+
+- **Avant** : un espace vide avait un grand sol nu sous la grille, qui recevait la lumière et les ombres.
+- **Maintenant** : plus de sol. La grille n'est qu'un repère, on voit à travers, et la lumière ne se voit que sur ce qu'on pose (scène en praticables, décor, structures).
+- On pose et on déplace toujours les objets au niveau 0, comme avant.
+- **Pour avoir un sol** : panneau Environnement, case « Sol nu (reçoit la lumière et les ombres) ». Le réglage est enregistré avec le projet. L'assistant peut le demander (`sol: true` avec le plein air).
+- La salle de démonstration et les salles sur mesure ne changent pas.
+- **Tes projets en espace vide** déjà enregistrés s'ouvrent sans sol : coche « Sol nu » si tu le veux.
+
+**3. « Invalid signature in thinking block… The block is bound to a different conversation »** (fenêtre « Améliorer l'environnement », 15 h 37)
+
+- **Cause** : pour ne pas dépasser les limites, le logiciel retire les vieilles images de plans de l'échange avec l'IA. Les modèles récents lient leur réflexion à tout ce qui précède : dès qu'un ancien message change, Anthropic refusait tout l'échange.
+- **Maintenant** : le logiciel demande à Anthropic d'écarter lui-même les réflexions qui ne correspondent plus (réglage prévu pour ça dans leur documentation). L'échange continue.
+- Vaut aussi pour l'assistant (touche I).
+- **Ta salle du Grütli** : relance « Améliorer avec l'IA » ; si la fenêtre a été fermée entre-temps, « Repartir de zéro ».
+- **Non vérifié contre la vraie API** : je n'ai pas de clé ici. C'est essayé contre une copie qui applique la même règle. Si l'erreur revient, envoie-moi le message exact.
 
 ## Correction de la 4.88.0 (4 décembre) : les pendrillons arrêtent la lumière
 

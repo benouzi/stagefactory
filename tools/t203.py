@@ -17,7 +17,7 @@ CAM="([p,t])=>{APP.persp.position.set(...p);APP.orbit.target.set(...t);APP.orbit
 with sync_playwright() as p:
     b,pg,errs=open_app(p,1300,800); ev=pg.evaluate; pg.wait_for_function('window.DOCK && window.PLAN && window.PONTS && STAGE.CERC && STAGE.RID')
     ev("try{PLAN.P.on&&PLAN.toggle(false)}catch(e){}"); ev("APP.renderer.capabilities.maxTextures=16")          # une carte modeste : quatre ombres réelles au plus, les autres appareils ont une carte d'ombre légère
-    ev("AI.run('new_project',{name:'Rideaux',plein_air:true})"); pg.wait_for_timeout(500)
+    ev("AI.run('new_project',{name:'Rideaux',plein_air:true,sol:true})"); pg.wait_for_timeout(500)
     ev("PONTS.aiStruct({type:'travees',longueur_m:6,profondeur_m:6,hauteur_m:4,travees:2,gamme:'prolyte-h30v',lointain_m:4})"); pg.wait_for_timeout(400)
     S={s[1].split(' · ')[1]:s[0] for s in ev("STAGE.S.sups.filter(s=>s.kind==='truss').map(s=>[s.id,s.name])")}
     # ---- 1. le côté du pont

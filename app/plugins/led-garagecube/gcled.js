@@ -135,7 +135,7 @@ export function createGcLed(A, ST){
          changement de réglage, la carte ne fabriquait plus rien et la scène restait noire jusqu'au rechargement. Donc, à chaque fois que notre part de l'éclairage change en mode spectacle,
          on fait oublier leurs anciens programmes aux matières éclairées : il n'en reste jamais qu'un jeu. */
       if (A.live && !ZL.armT){ const sig = on ? ZL.lights.length + '/' + ZL.lights.filter(l => l.castShadow).length : 'masqué';          /* calque masqué en plein spectacle : c'est aussi un changement d'éclairage */ if (sig !== ZL.sig){ if (ZL.sig != null) flushPrograms(); ZL.sig = sig; } } }
-    const g = gc(), amt = lumOf(g).refl, cam = A.persp, k = Math.max(0, Math.min(1, g.bright)) * (ST.S.black ? 0 : 1), on = LIVE() && lumQ() > 0 && amt > 0 && k > 0 && RTB.size > 0 && !!cam; if (RF.visible !== on) RF.visible = on; if (!on) return; cam.getWorldPosition(_c);
+    const g = gc(), amt = lumOf(g).refl, cam = A.persp, k = Math.max(0, Math.min(1, g.bright)) * (ST.S.black ? 0 : 1), on = LIVE() && lumQ() > 0 && amt > 0 && k > 0 && RTB.size > 0 && !!cam; if (RF.visible !== on) RF.visible = on; if (!on) return; cam.getWorldPosition(_c); const gy0 = A.ghostFloor ? A.ghostFloor() : null;
     for (const r of RTB.values()){ const m = r.refl; if (!m) continue; const y0 = r.fy, ay = r.a.y, by = r.a.y + r.u.y * r.L, h = (ay + by) / 2 - y0, ch = _c.y - y0; if (h < .03 || ch < .05 || ay < y0 || by < y0){ m.visible = false; continue; }
       const P = m.geometry.attributes.position; let cs = 0, mx = 0, mz = 0, nx = 0, nz = 0;
       for (let e = 0; e < 2; e++){ const x = r.a.x + (e ? r.u.x * r.L : 0), y = e ? by : ay, z = r.a.z + (e ? r.u.z * r.L : 0), t = ch / (ch + (y - y0)), px = _c.x + (x - _c.x) * t, pz = _c.z + (z - _c.z) * t, dx = _c.x - px, dz = _c.z - pz, dh = Math.hypot(dx, dz) || 1e-6, dist = Math.hypot(dh, ch), cos = ch / dist, f = Math.min(6, 1 / Math.max(.05, cos)), near = Math.min(dh * .9, 2.5, (.12 + h * .35) * f * .5), far = near * .45, ux = dx / dh, uz = dz / dh; cs += cos;
@@ -143,7 +143,7 @@ export function createGcLed(A, ST){
       /* y a-t-il vraiment un sol à cette hauteur, là où tombe le reflet ? Vu de la salle, le reflet d'une barre de scène tombe devant le nez de scène, dans le vide : on ne le dessine pas.
          Trois sondes (les deux bouts, le bord côté caméra), refaites quatre fois par seconde seulement, barre par barre. */
       { const now = performance.now(); if (!(now < r.rfT)){ r.rfT = now + 230 + (r.L * 977 % 90); const onF = (x, z) => { const fl = A.floorAt ? A.floorAt(x, y0 + .02, z, .03) : y0; return Number.isFinite(fl) && Math.abs(fl - y0) < .06; }; r.rfOk = onF(P.getX(0) * .5 + P.getX(2) * .5, P.getZ(0) * .5 + P.getZ(2) * .5) && onF(P.getX(1) * .5 + P.getX(3) * .5, P.getZ(1) * .5 + P.getZ(3) * .5) && onF(mx, mz) && onF(nx, nz); } }
-      if (!r.rfOk){ m.visible = false; continue; }
+      if (!r.rfOk || (gy0 != null && Math.abs(y0 - gy0) < .03)){ m.visible = false; continue; }          /* 4.89 : pas de reflet sur le sol invisible d'un espace vide */
       P.needsUpdate = true; const fres = .06 + .94 * Math.pow(1 - Math.min(1, cs / 2), 3), op = Math.min(1, amt * fres * k * 2.2 / (1 + .12 * h)); m.material.opacity = op; m.visible = op > .004; } }
   // ---- l'image : effets lumineux, source vidéo (mur LED ou source invisible), ou DMX reçu (Art-Net, sACN)
   const _col = new THREE.Color();

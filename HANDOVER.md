@@ -1640,6 +1640,41 @@ Benjamin, le 2.12 à 9 h 53 : « ok pas mal du tout, ça va suffire pour l'insta
 
 La conduite avec de vrais projecteurs patchés et des barres en même temps (essai : une conduite sans projecteur) ; l'enchaînement « en temps » sur une vraie musique (essai : le faux tempo) ; Maj + chiffre sur ton clavier suisse (essai : l'événement clavier simulé, par le code de la touche) ; le connecteur avec Claude et deux vraies fenêtres ; les installeurs, fabriqués, pas lancés.
 
+## À FAIRE — demandes de Benjamin du 4.12.2026 reçues pendant la 4.89, pour la 4.90 (dans cet ordre de réception)
+
+1. 15 h 57, capture d'une barre LED allumée avec une ombre dure en demi-lune au sol : « ce genre d'ombre c'est un peu dommage ».
+2. 15 h 59, capture du pupitre : « le design de la fenêtre du pupitre ne va plus avec le reste. Il faut harmoniser ça, c'était un ancien design qui est resté d'une ancienne version ».
+3. 16 h 00, capture de trois appareils : « les vitres de tous les appareils sont noires, c'est dommage, je préférerais que ça soit transparent pour plus de réalisme ».
+4. 16 h 03, capture d'un gril où les tés se chevauchent : « pont à plusieurs travées c'est bien mais il faut que ça reste réaliste, s'il n'y a pas la place pour mettre les angles on ne peut pas ajouter plus de travées ».
+5. 16 h 09 : « et pourquoi je ne peux pas choisir le modèle pour l'assistant IA ? » — répondu : champ texte « Modèle » dans ⚙ ; promis : une vraie liste des modèles que sa clé peut utiliser (demandée à l'API), champ libre en secours.
+
+## 165. Le bouton « Ancrer », le sol d'un projet vide, et l'erreur « thinking block » de l'IA — 4.89.0 (4.12.2026, 14 h 54 et 15 h 37)
+
+Message de Benjamin : « certaines fenêtres ne s'ancrent pas, ce n'est pas grave, on peut les fermer, mais du coup le bouton ancrer ne sert à rien, exemple, la bibliothèque GDTF. Aussi la grille sur un projet vide est un sol alors que ça devrait être transparent, si on veut un sol on le crée. Dans le projet de démo par exemple la grille n'est pas un sol. »
+
+**A. « Ancrer »** (`app/panels.js`)
+- Cause : `home(ids)` ferme le panneau et le repose par `add(id)`. Pour une fenêtre d'outil (`EXT` sans `def`), `add` la remet en fenêtre flottante (dernière boîte retenue dans `EXTPOS`, ou boîte de départ) : le bouton ne faisait rien de visible.
+- `homeGrid(id) = !EXT[id] || EXT[id].def === 'below'` : le panneau a-t-il une place d'origine dans la grille ? Sinon : pas de `data-dva="dock"` dans l'en-tête du groupe flottant, le menu devient « ⇲ Ancrer ▾ » (bas / gauche / droite, sans « à sa place d'origine ») ; double-clic sur l'onglet sans effet ; clic droit sans « Ancrer à sa place ». `place(ids, où)` ancrait déjà correctement ces fenêtres : rien à changer là.
+- `home()` efface maintenant `EXTPOS[id]` avant de reposer : c'est la place d'ORIGINE. Sans cela le pupitre (`def: 'below'`), une fois détaché, « s'ancrait » dans sa propre boîte flottante.
+
+**B. Le sol d'un espace vide** (`app/index.html`, constructeur de salle)
+- Le sol nu d'un espace vide (`v.open`, boîte de 300 m de plus que l'emprise) n'est plus dessiné : matière `visible: false`, `castShadow = receiveShadow = false`, `userData.ghost = true`, `VEN.ghost`. **Le maillage reste** et reste « visible » au sens de three : tout le logiciel filtre les maillages par `m.visible` pour poser, glisser, `floorAt`… Une matière invisible n'est ni rendue (aucune passe, même avec matière de remplacement) ni ombrée, mais le lancer de rayon la touche toujours.
+- `v.ground = true` (réglage « Sol nu », `data-vg`, panneau Environnement des espaces vides) le fait revenir. `APP.ghostFloor()` = niveau du sol invisible, ou `null`.
+- `hitAlong` (stage.js) ignore `userData.ghost` : le sol invisible n'arrête pas les faisceaux. Reflets des barres LED : pas sur le sol invisible. Assistant : `new_project` accepte `sol: true` ; le texte de contexte dit qu'il n'y a pas de sol visible.
+- **Conséquence pour les essais** : un projet vide (`SF_BLANK`) n'a plus de surface au niveau 0 pour recevoir la lumière. Un essai qui mesure une tache au sol doit demander le sol (`new_project … sol: true`, ou `APP.setVenue({ ...APP.venue, ground: true }, true)`).
+- **Essais d'avant** : `tools/h.py` remet le sol en projet vide (`SF_BLANK`) en enveloppant `APP.setVenue` — huit essais mesuraient des taches de lumière sur ce sol (t85, t106, t109, t136, t138, t139, t140…). `SF_NOSOL=1` : comportement réel (t204).
+- **Erreur évitée de justesse** : j'avais d'abord mis l'exclusion du sol invisible dans `pickScene` (le clic dans la vue 3D) au lieu de `hitAlong` (l'arrêt des faisceaux) : on ne pouvait plus poser d'objet d'un clic en projet vide. C'est t81 qui l'a vu. t204 a maintenant un vrai clic.
+
+**C. « Invalid signature in thinking block… bound to a different conversation »** (Benjamin, 15 h 37, capture de « Améliorer l'environnement », fiche technique du Grütli de 19 pages)
+- Cause : les modèles récents réfléchissent d'office (sans que la demande le dise) et lient chaque bloc `thinking` à TOUT ce qui le précède. `lighten()` de `app/venue.js` retire les vieilles images des `tool_result` au-delà de 12 images : le préfixe change, l'API (comptes récents) répond 400 et tout l'échange est bloqué.
+- Lu avant de corriger : platform.claude.com/docs/en/build-with-claude/preserved-thinking/fix-bound-to-a-different-conversation. Deux remèdes documentés : le réglage `thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } }` avec l'en-tête `anthropic-beta: thinking-binding-controls-2026-08-01` (à chaque demande), ou retirer soi-même le bloc nommé et tous les blocs `thinking` / `redacted_thinking` suivants. La page ne dit pas si retirer la réflexion d'un tour qui porte un `tool_use` est accepté : d'où le choix du réglage en premier.
+- `local/serveur.js`, route `/api/ai/chat` : trois essais au plus. 1. avec le réglage et l'en-tête ; 2. si l'API refuse le réglage lui-même (400 dont le message parle de `block_binding`, `adaptive`, `Extra inputs are not permitted`… — modèle plus ancien choisi dans ⚙) : sans ; 3. si elle répond encore « bound to a different conversation » : sans aucun bloc de réflexion (`noThink`). La réponse porte `essai: 2 | 3` quand il a fallu recommencer. Vaut pour l'assistant ET le créateur d'environnement (même route).
+- `lighten()` n'est PAS changé : alléger reste nécessaire (un dossier de plans dépasse vite les limites d'images). Coût connu, dit par la documentation : quand l'API écarte des blocs, le modèle perd ce raisonnement-là et peut produire un peu plus de jetons. **Piste si ça gêne** : alléger moins souvent (seuil plus haut), ou ne plus renvoyer les images du tout après lecture (résumé écrit par le modèle).
+- Essai `tools/t205.py` (11 contrôles, sans navigateur) : une fausse API qui applique la même règle que la vraie (signature = empreinte de ce qui précède), vingt échanges avec allègement, puis les deux replis, une autre erreur 400 (pas de nouvel essai), un refus persistant (pas de boucle). **NON VÉRIFIÉ : contre la vraie API d'Anthropic** (pas de clé ici). Si Benjamin revoit l'erreur : lui demander le message exact — un 400 sur le réglage qui ne correspondrait pas à l'expression `FIELD` ne déclencherait pas le repli.
+
+- **Essais de la 4.89.0** : 149 essais en deux moitiés (code de l'application final) : 139 bons ; 8 tombés à cause du sol disparu (bons une fois le sol remis par `h.py`) ; t61 et t203 (sensibles à la charge) bons seuls ; t182 bon avec la version web d'essai. Puis, la passerelle ayant changé après : tous les essais qui passent par elle repassés sur le nouveau dist (25 essais, tous bons), plus t204 et t205. t54 et t112, lancés par mégarde avec `--only`, sont des essais « tenus à part » (fichiers absents) : leur échec n'en est pas un. Livrée le 4.12.2026 à 17 h 25.
+- Essai `tools/t204.py` (37 contrôles). **Non vérifié** : à la main ; les fenêtres Mur LED, Aide et Position (même règle, seules Bibliothèques, Assistant et Musique sont essayées).
+
 ## 164. Les pendrillons arrêtent la lumière — 4.88.0 (4.12.2026, 9 h 15, capture d'un gril habillé : « les pendrillons sont censés bloquer la lumière »)
 
 Reproduit avant de corriger (gril à travées, rideau sur le pont de cour, dix lyres) : quatre causes, pas une.
