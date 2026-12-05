@@ -1550,7 +1550,7 @@ function mvrAsk(){ const miss = mvrMissing(), nL = S.objs.filter(o => typeOf(o).
 async function exportMvr(){
   let Z; try { Z = await zipLib(); } catch (_){ return toast('Impossible de charger le module de compression.', true); }
   const files = {}, enc = new TextEncoder(), g = () => { const h = () => Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'); return `${h()}${h()}-${h()}-4${h().slice(1)}-a${h().slice(1)}-${h()}${h()}${h()}`.toUpperCase(); };
-  const layers = {}, f = q => (Math.round(q * 1e6) / 1e6).toString(), put = (L, xml) => (layers[L] = layers[L] || []).push(xml); let nF = 0, nG = 0, nV = 0, nBig = 0, nNo = 0, glbOk = true; const geos = new Map();
+  const layers = {}, f = q => (Math.round(q * 1e6) / 1e6).toString(), put = (L, xml) => (layers[L] = layers[L] || []).push(xml); let nF = 0, nG = 0, nV = 0, nBig = 0, nNo = 0, nJ = 0, glbOk = true; const geos = new Map();
   /* un volume → son fichier dans l'archive ; deux objets au maillage identique partagent le même fichier */
   const geoOf = async (root, origin, swap) => { if (!glbOk || !root) return ''; const soup = mvrSoup(root, origin, swap); if (soup.big){ nBig++; return ''; } let bytes; try { bytes = await mvrGlb(soup); } catch (e){ glbOk = false; return ''; } if (!bytes){ nNo++; return ''; }
     let h = 2166136261; for (let i = 0; i < bytes.length; i += 1 + (bytes.length >> 16)) h = Math.imul(h ^ bytes[i], 16777619) >>> 0; const key = bytes.length + ':' + h; let name = geos.get(key); if (!name){ name = 'geo' + (geos.size + 1) + '.glb'; geos.set(key, name); files[name] = bytes; } nV++; return name; };
@@ -1570,6 +1570,10 @@ async function exportMvr(){
   if (window.PONTS && PONTS.mesh3) for (const sp of (S.sups || [])){ if (sp.kind !== 'truss' && sp.kind !== 'totem') continue; const m3 = PONTS.mesh3(sp.id); if (!m3) continue;
     const o3 = new THREE.Vector3(sp.a.x / 1000, (sp.zMm || 0) / 1000, -sp.a.y / 1000), gn = await geoOf(m3.g, o3, m3.swap);
     put('Structures', `<Truss name="${esc(sp.name)}" uuid="${g()}"><Matrix>${still(o3)}</Matrix>${geoXml(gn)}<FixtureID></FixtureID><FixtureIDNumeric>0</FixtureIDNumeric></Truss>`); }
+  /* 4.94 — Benjamin, 5.12.2026, après son import dans grandMA3 : « tu sais pourquoi les angles des structures ne passent pas en MVR ? » Les pièces de jonction (angles, tés, croix) sont dessinées
+     dans un groupe à part des ponts ; l'export ne parcourait que les ponts. Chaque jonction part maintenant comme un Truss, avec son volume. */
+  if (window.PONTS && PONTS.nodes3) for (const nd of PONTS.nodes3()){ const gn = await geoOf(nd.g, nd.at); nd.free(); nJ++;
+    put('Structures', `<Truss name="${esc(nd.name)}" uuid="${g()}"><Matrix>${still(nd.at)}</Matrix>${geoXml(gn)}<FixtureID></FixtureID><FixtureIDNumeric>0</FixtureIDNumeric></Truss>`); }
   const body = Object.entries(layers).map(([n, xs]) => `<Layer name="${esc(n)}" uuid="${g()}"><ChildList>${xs.join('')}</ChildList></Layer>`).join('');
   files['GeneralSceneDescription.xml'] = enc.encode(`<?xml version="1.0" encoding="UTF-8"?>\n<GeneralSceneDescription verMajor="1" verMinor="6" provider="StageFactory" providerVersion="${esc((window.APP && APP.version) || '')}"><UserData/><Scene><Layers>${body}</Layers></Scene></GeneralSceneDescription>`);
   /* 4.90 — Benjamin, 4.12.2026 : « l'export MVR n'a pas l'air de marcher, ça me fait un zip avec un xml dedans ». Le fichier s'appelait « .mvr.zip » : l'ordinateur l'ouvrait comme un zip, et aucun logiciel ne le prenait pour un MVR. La norme : un zip dont l'extension est .mvr. Le double nom ne reste que dans Claude en ligne, où le téléchargement n'accepte que des extensions connues. */

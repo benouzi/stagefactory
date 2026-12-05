@@ -84,12 +84,22 @@ with sync_playwright() as p:
     fx={e.get('name'):e for e in root.findall('.//Fixture')}
     chk('la lyre part avec sa fiche (dans l\'archive, citée) ; le générique sans', 'Acme@TestSpot.gdtf' in names and z.read('Acme@TestSpot.gdtf')==Gd and fx['Lyre'].findtext('GDTFSpec')=='Acme@TestSpot.gdtf' and fx['Par'].find('GDTFSpec') is None and '1 sans fiche GDTF' in toast, [names,toast])
     T=root.findall('.//Truss'); lay=[l.get('name') for l in root.findall('Scene/Layers/Layer') if l.find('ChildList/Truss') is not None]
+    TJ=[t for t in T if t.get('name') not in {q['name'] for q in tr}]; T=[t for t in T if t.get('name') in {q['name'] for q in tr}]
     chk('les ponts du gril partent en Truss, dans le calque « Structures », chacun avec son .glb', len(T)==len(tr) and len(tr)>=4 and lay==['Structures'] and all(t.find('Geometries/Geometry3D') is not None and t.find('Geometries/Geometry3D').get('fileName') in names and t.find('FixtureIDNumeric') is not None for t in T), [len(T),len(tr),lay])
     bn={t.get('name'):t for t in T}; okL=[]
     for q in tr:
         t=bn.get(q['name']); G=glb(t.find('Geometries/Geometry3D').get('fileName')); ext=sorted(G['max'][k]-G['min'][k] for k in (0,2)); m=M(t)
         okL.append(0<=ext[1]-q['L']/1000<.9 and G['max'][1]-G['min'][1]>4 and m[:9]==[1,0,0,0,1,0,0,0,1] and abs(m[9]-q['a'][0])<1 and abs(m[10]-q['a'][1])<1 and abs(m[11]-q['z'])<1 and G['tri']>100 and not G['J'].get('extensionsRequired'))
     chk('… chaque volume a la longueur de son pont et descend jusqu\'au sol (tours comprises), repère à son bout, à sa hauteur', all(okL), [okL,tr[:2]])
+    # 4.94 — Benjamin, 5.12.2026 : « tu sais pourquoi les angles des structures ne passent pas en MVR ? » (les pièces de jonction sont dessinées à part des ponts)
+    nn=ev("PONTS.nodes().map(n=>[n.at.x,n.at.y,n.z,n.members.length,!!n.tower])"); jm=sorted([round(M(t)[9]),round(M(t)[10]),round(M(t)[11])] for t in TJ)
+    chk('les pièces d\'angle partent aussi : un Truss par jonction (%d), nommé, à sa place (coin du gril, à la hauteur du pont)'%len(nn), len(TJ)==len(nn)>=4 and all('angle' in t.get('name') for t in TJ) and jm==sorted([round(n[0]),round(n[1]),round(n[2])] for n in nn), [[t.get('name') for t in TJ],jm,nn])
+    okJ=[]
+    for t in TJ:
+        g3=t.find('Geometries/Geometry3D'); G=glb(g3.get('fileName')) if g3 is not None and g3.get('fileName') in names else None; e=[G['max'][k]-G['min'][k] for k in range(3)] if G else None
+        okJ.append(bool(G) and G['tri']>50 and all(.2<v<2.2 for v in e) and M(t)[:9]==[1,0,0,0,1,0,0,0,1] and not G['J'].get('extensionsRequired'))
+    chk('… chacune avec son volume .glb, de la taille d\'une pièce d\'angle (pas d\'un pont), matrice sans rotation', all(okJ) and len(okJ)>=4, okJ)
+    T=T+TJ
     cols=set(); [cols.update(tuple(round(c,2) for c in m['pbrMetallicRoughness'].get('baseColorFactor',[1,1,1,1])[:3]) for m in glb(t.find('Geometries/Geometry3D').get('fileName'))['J']['materials']) for t in T]
     chk('… dans leur couleur d\'aluminium, pas dans l\'orange de la sélection', not any(c[0]>.8 and c[2]<.2 for c in cols), cols)
     so={e.get('name'):e for e in root.findall('.//SceneObject')}; fn=lambda n: so[n].find('Geometries/Geometry3D').get('fileName')

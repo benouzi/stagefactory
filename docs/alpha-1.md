@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.93.0, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.94.0, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,15 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Correction de la 4.94.0 (5 décembre) : les angles des structures dans le MVR
+
+Benjamin, après son premier import dans grandMA3 onPC : « tu sais pourquoi les angles des structures ne passent pas en MVR ? »
+
+- Les pièces de jonction (angles, tés, croix, départs de tour) sont dessinées à part des ponts. L'export MVR ne parcourait que les ponts : elles manquaient.
+- **Maintenant** : chaque pièce de jonction part dans le MVR comme une structure, avec son volume, nommée (« Gril · angle », « … · té »), à sa place.
+
+**À savoir** : avec un T1, l'API web de Titan n'existe pas (ni Titan One, ni clé d'édition) : l'envoi du patch à Titan demande un T2 ou plus, ou une console. À essayer sur une vraie console.
 
 ## 4.93.0 (5 décembre) : envoi à Titan par l'API propre de Titan Go (port 4431)
 
