@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.98.0, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.99.0, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,11 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.99.0 (5 décembre) : OSC, un bouton « Tester »
+
+- Dans le bloc « Suivi en direct des positions (OSC) » : **Tester** dit quel programme écoute sur le port choisi de ce poste, et à quelle adresse, puis envoie un message d'essai que grandMA3 écrit dans son System Monitor (Echo Input sur Yes).
+- MVR-xchange est essayé avec grandMA3 onPC 2.5.1. La commande de position est bonne tapée à la main ; sa réception par OSC ne marche pas encore chez Benjamin.
 
 ## 4.98.0 (5 décembre) : le mur LED dans le calque « Vidéo »
 

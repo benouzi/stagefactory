@@ -55,7 +55,7 @@ try:
         mm=ev("STAGE.mvrBuild().then(async r=>{const Z=await STAGE.zipLib();const x=new TextDecoder().decode(Z.unzipSync(r.bytes)['GeneralSceneDescription.xml']);return x})"); mA=re.search(r'<Fixture name="A"[^>]*><Matrix>\{[^}]*\}\{[^}]*\}\{[^}]*\}\{([^}]*)\}',mm).group(1).split(',')
         # ---- 2. la fenêtre
         ev("MVRX.open()"); pg.wait_for_function("!!document.querySelector('#oxHost')"); t=ev("document.querySelector('#modal').innerText")
-        chk('fenêtre : dit d\'où vient la commande et qu\'elle n\'a jamais été essayée ; marche à suivre grandMA3 (In & Out → OSC, Enable Input, Receive Command sur Yes)', 'jamais essayée sur un vrai grandMA3' in t and 'forum de MA Lighting' in t and 'Receive Command' in t and 'Enable Input' in t and 'pas l\'orientation' in t, t[-1500:])
+        chk('fenêtre : dit ce qui est validé (la commande) et ce qui ne l\'est pas (sa réception par OSC) ; marche à suivre grandMA3 (In & Out → OSC, Enable Input, Receive Command sur Yes)', 'pas encore marché sur un vrai grandMA3' in t and 'Tester' in t and 'Receive Command' in t and 'Enable Input' in t and 'pas l\'orientation' in t, t[-1500:])
         chk('… 127.0.0.1 et 8000 d\'origine ; l\'appareil sans numéro est signalé', ev("[document.querySelector('#oxHost').value,document.querySelector('#oxPort').value]")==['127.0.0.1','8000'] and '1 appareil sans numéro' in t, t[-600:])
         pg.fill('#oxPort',str(OP)); pg.click('[data-mx=oscOn]'); pg.wait_for_function("!!document.querySelector('#oxOn')"); pg.wait_for_timeout(900)
         chk('ouvrir la fenêtre puis « Suivre les déplacements » : rien ne part tant que rien ne bouge', RX==[] and '0 commande' in ev("document.querySelector('#oxOn').textContent"), RX)
@@ -83,7 +83,16 @@ try:
         # ---- 8. adresse refusée par la passerelle : dit, le suivi ne se met pas à mentir
         pg.fill('#oxHost','8.8.8.8'); pg.click('[data-mx=oscAll]'); pg.wait_for_function("!!document.querySelector('#oxErr')"); chk('adresse hors réseau local : l\'erreur est affichée', 'hors réseau local' in ev("document.querySelector('#oxErr').textContent"))
         pg.fill('#oxHost','127.0.0.1'); pg.fill('#oxPort','18999'); n0=ev("MVRX.O.sent"); pg.click('[data-mx=oscAll]'); pg.wait_for_function("!document.querySelector('#oxErr')"); t=ev("document.querySelector('#modal').innerText")
-        chk('console absente (personne n\'écoute) : l\'envoi part quand même, et la fenêtre rappelle que l\'OSC ne renvoie rien', ev("MVRX.O.sent")==n0+2 and 'jamais essayée' in t, t[-500:])
+        chk('console absente (personne n\'écoute) : l\'envoi part quand même, et la fenêtre rappelle que l\'OSC ne renvoie rien', ev("MVRX.O.sent")==n0+2 and 'pas encore marché' in t, t[-500:])
+        # ---- 4.99 : « Tester » — qui écoute sur le port ; message d'essai
+        RX.clear(); pg.fill('#oxPort',str(OP)); pg.click('[data-mx=oscTest]'); pg.wait_for_function("!!document.querySelector('#oxTest')"); wait(lambda: len(RX)>=1); t=ev("document.querySelector('#oxTest').textContent")
+        chk('« Tester » sur le port de la fausse console : « un programme écoute », et le message d\'essai lui arrive (/stagefactory/essai)', 'Un programme écoute sur le port UDP %d'%OP in t and len(RX)==1 and RX[0][0]=='/stagefactory/essai' and RX[0][1]==',s' and RX[0][2].startswith('Essai StageFactory'), [t,RX])
+        pg.fill('#oxPort','18997'); pg.click('[data-mx=oscTest]'); pg.wait_for_function("document.querySelector('#oxTest').textContent.includes('AUCUN')"); t=ev("document.querySelector('#oxTest').textContent")
+        chk('« Tester » sur un port où personne n\'écoute : dit en clair que les commandes partent dans le vide', 'AUCUN programme n\'écoute sur le port UDP 18997' in t and 'dans le vide' in t and 'Essai : AUCUN' in ev("document.querySelector('#oxLog').textContent"), t)
+        pg.fill('#oxHost','192.168.77.77'); pg.click('[data-mx=oscTest]'); pg.wait_for_function("document.querySelector('#oxTest').textContent.includes('autre poste')"); chk('« Tester » vers un autre poste : dit qu\'il ne peut pas le voir d\'ici', True)
+        c,j=send({'host':'8.8.8.8','port':8000,'msgs':[]}); rq=urllib.request.Request('http://127.0.0.1:%d/api/osc/probe'%PORT,data=b'{"host":"8.8.8.8","port":8000}',method='POST',headers={'Content-Type':'application/json'}); jj=json.loads(urllib.request.urlopen(rq,timeout=10).read())
+        chk('la route d\'essai refuse une adresse hors réseau local', 'réseau local' in jj.get('error',''), jj)
+        pg.fill('#oxHost','127.0.0.1'); pg.fill('#oxPort','18999')
         try: os.makedirs('/tmp/rep',exist_ok=True); pg.click('[data-mx=oscOn]'); pg.wait_for_function("!!document.querySelector('#oxOn')"); pg.screenshot(path='/tmp/rep/osc.png',full_page=True)
         except Exception as e: print(e)
         chk('aucune erreur de page', errs==[], errs)

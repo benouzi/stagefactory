@@ -222,6 +222,21 @@ function oscRoute(req, res){
     let n = 0, refus = 0, left = 0; const fin = () => { if (--left <= 0) jsonOut(res, 200, { ok: true, n, refus }); };
     const L = msgs.filter(m => { const okk = m && /^\/[\w\-\/]{1,80}$/.test(String(m.addr)) && typeof m.s === 'string' && m.s.length <= 600 && !/[\0\r\n]/.test(m.s); if (!okk) refus++; return okk; }); left = L.length; if (!left) return jsonOut(res, 200, { ok: true, n: 0, refus });
     for (const m of L) oscS.send(Buffer.concat([oscStr(m.addr), oscStr(',s'), oscStr(m.s)]), port, host, e => { if (!e) n++; fin(); }); }); }
+// 4.99 : « Tester » le port OSC (Benjamin, 5.12.2026 : la commande est bonne tapée à la main, tous les réglages OSC de grandMA3 sont bons, et rien n'arrive — sans aucun retour possible en UDP).
+// { host, port } → 1. qui écoute sur ce port UDP de CE poste (Windows : Get-NetUDPEndpoint + nom du programme ; ailleurs, ou si PowerShell ne répond pas : on essaie de prendre le port nous-mêmes,
+// « pris » = quelqu'un écoute) ; 2. un message d'essai « /stagefactory/essai » part vers host:port : avec « Echo Input » sur Yes, grandMA3 l'écrit dans son System Monitor. Lecture seule, rien n'est changé sur le poste.
+function oscProbe(req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  if (req.method !== 'POST') return jsonOut(res, 405, { error: 'POST attendu' });
+  bodyOf(req).then(async b => { const host = String(b.host || '').trim(), port = Math.round(+b.port);
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(host) || !/^(10\.|127\.|2\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return jsonOut(res, 200, { error: 'Adresse de la console : une adresse IP du réseau local, en chiffres.' });
+    if (!(port >= 1024 && port <= 65535)) return jsonOut(res, 200, { error: 'Port OSC : entre 1024 et 65535.' });
+    const mine = ['127.0.0.1', ...Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4').map(i => i.address)], local = host.startsWith('127.') || mine.includes(host), out = { ok: true, host, port, local, listeners: null, how: '', busy: null };
+    if (local){
+      if (process.platform === 'win32' && !process.env.SF_NO_PS){ await new Promise(done => exec(`powershell -NoProfile -NonInteractive -Command "Get-NetUDPEndpoint -LocalPort ${port} -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; Write-Output ($_.LocalAddress + '|' + $_.OwningProcess + '|' + $p.ProcessName) }"`, { timeout: 8000, windowsHide: true }, (e, so) => { if (!e){ out.how = 'windows'; out.listeners = String(so || '').split(/\r?\n/).map(l => l.trim().split('|')).filter(l => l.length === 3 && l[0]).map(l => ({ addr: l[0], pid: +l[1] || 0, name: l[2] || '' })); } done(); })); }
+      if (!out.listeners){ out.how = 'essai'; const tryBind = a => new Promise(done => { const s = dgram.createSocket('udp4'); s.once('error', e => { try { s.close(); } catch (_){ } done(e.code === 'EADDRINUSE' ? 'pris' : 'erreur'); }); s.bind(port, a, () => { s.close(() => done('libre')); }); }); const r = [await tryBind(host), await tryBind('0.0.0.0')]; out.busy = r.includes('pris'); } }
+    if (!oscS){ oscS = dgram.createSocket('udp4'); oscS.on('error', () => { }); oscS.unref(); }
+    oscS.send(Buffer.concat([oscStr('/stagefactory/essai'), oscStr(',s'), oscStr('Essai StageFactory ' + new Date().toLocaleTimeString('fr-CH'))]), port, host, e => { out.sent = !e; jsonOut(res, 200, out); }); }); }
 // ------------------------------------------------------------------ NDI (récepteur natif, voir ndi.js)
 // /api/ndi/status · /api/ndi/sources?wait=ms · /api/ndi/frame?src=NOM&after=N&w=LARGEUR&bw=low|high → image RGBA brute (en-têtes X-W, X-H, X-Seq), 204 si rien de neuf
 let NDI = null; const ndiMod = () => { if (NDI === null){ try { NDI = require('./ndi.js'); } catch (e){ NDI = { status: () => ({ ok: false, err: 'récepteur NDI absent de cette installation : ' + e.message }), sources: async () => ({ ok: false, err: e.message, sources: [] }), frame: async () => ({ err: e.message }) }; } } return NDI; };
@@ -337,6 +352,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/titan/diag') return titanDiag(req, res);
   if (p.startsWith('/api/mvrx/')) return mvrxRoute(p, req, res);
   if (p === '/api/osc/send') return oscRoute(req, res);
+  if (p === '/api/osc/probe') return oscProbe(req, res);
   if (p.startsWith('/api/img/')) return imgRoute(p, req, res);
   if (p.startsWith('/api/mcp/')) return mcpRoute(p, req, res);
   if (p.startsWith('/api/ndi/')) return ndiRoute(p, req, res);

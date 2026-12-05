@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 180.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 181.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,13 +1652,13 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.98.0** (point 179 : mur LED dans le calque Vidéo ; points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.99.0** (point 181 : OSC non reçu par grandMA3, bouton « Tester » — EN COURS ; point 179 : mur LED dans le calque Vidéo ; points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
 **En attente de son retour** :
 1. **MVR-xchange vers grandMA3 onPC** : MARCHE depuis la 4.97.4 d'après lui (point 180). Reste à confirmer : Request abouti, import par Partial Show Read, ce qui se passe au deuxième envoi (doublons ?).
-2. **Suivi OSC** (point 174) : idem, avec le « Journal OSC » et le System Monitor de grandMA3. La commande vient d'un forum.
+2. **Suivi OSC** : la commande est validée à la main, mais grandMA3 ne reçoit pas l'OSC (point 181). Attendre le résultat du bouton « Tester » (4.99.0).
 3. **MVR dans grandMA3 par fichier** : scène simple BONNE ; il essaie une scène plus complexe pour valider les angles (4.94), objets tournés, cercle, rideaux, deux univers.
 4. **Titan** : T1 = pas d'API web (point 171). À essayer sur une vraie console ou un T2.
 
@@ -1676,6 +1676,16 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 181. OSC : la commande est bonne, grandMA3 ne la reçoit pas ; bouton « Tester » — 4.99.0 (5.12.2026, 21 h 17 à 21 h 36)
+
+- **Constats de Benjamin** : l'import par MVR-xchange est juste dans la vue 3D de grandMA3 (gril, pont de face, scène, mur LED, projecteurs). Le suivi OSC ne fait rien bouger. **`Set Fixture 1 Property "PosX" 0` tapée à la main dans grandMA3 2.5.1.1 MARCHE** : la commande du forum est donc validée. « Je pense que l'OSC n'est pas reçu. »
+- **Ses réglages OSC, vus en capture, tous bons** : Interface « Loopback Pseudo-Interface 1 (127.0.0.1) », Preferred IP 10.0.0.0/8, Enable Input allumé, ligne 1 : UDP, port 8000, pas de préfixe, Receive Yes, Receive Command Yes, Echo Input Yes. StageFactory envoie vers 127.0.0.1:8000, adresse `/cmd`. Il n'a pas dit si la barre « Enable Input » passe au jaune.
+- **Pas trouvé la cause.** Pistes : un autre programme tient le port 8000 ; grandMA3 n'écoute pas là où on croit ; notre paquet OSC (adresse, `,s`, texte, chacun complété de zéros jusqu'à un multiple de 4 — conforme, et lu par la fausse console de t214) ; un réglage de poste (« Station Control ») que l'aide évoque sans le détailler.
+- **Fait** : route `/api/osc/probe` (`local/serveur.js`) et bouton « Tester » (`app/mvrx.js`, `MVRX.oscTest`). Sur Windows : `Get-NetUDPEndpoint -LocalPort <port>` + nom du programme (PowerShell, lecture seule, 8 s au plus) ; ailleurs ou en cas d'échec : on essaie de prendre le port nous-mêmes (« pris » = quelqu'un écoute). Puis un message `/stagefactory/essai` part vers la console (visible dans son System Monitor avec Echo Input). Le résultat s'affiche en clair et va au journal OSC. `SF_NO_PS=1` force la seconde voie.
+- Les textes « jamais essayé » sont mis à jour : MVR-xchange « essayé avec grandMA3 onPC 2.5.1 » ; OSC « la commande est bonne, sa réception par OSC n'a pas encore marché ».
+- t214 : 24 contrôles ; t213 repassé. **PAS VÉRIFIÉ : la voie Windows (PowerShell) du bouton « Tester »** — aucun Windows ici ; si la commande échoue, la seconde voie prend le relais.
+- **Proposé, pas fait** : l'envoi OSC en TCP (grandMA3 a un mode TCP ; on saurait si la connexion est acceptée).
 
 ## 180. MVR-xchange MARCHE contre grandMA3 2.5.1.1 — constat de Benjamin, 5.12.2026, 21 h 04 (4.97.4)
 

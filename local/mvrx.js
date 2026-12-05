@@ -8,7 +8,7 @@
 //      on répond aux questions, et on écoute les autres postes ;
 //   2. un serveur TCP : MVR_JOIN → MVR_JOIN_RET (avec nos fichiers), MVR_COMMIT → MVR_COMMIT_RET, MVR_REQUEST → le fichier, MVR_LEAVE → MVR_LEAVE_RET ;
 //   3. un client TCP : MVR_JOIN vers chaque poste du groupe, puis MVR_COMMIT quand on envoie un fichier. Chaque échange est une connexion courte.
-// JAMAIS ESSAYÉ CONTRE UN VRAI grandMA3 (aucun ici). L'essai tools/t213.py le fait parler à un poste écrit avec python-zeroconf (la bibliothèque de découverte de BlenderDMX).
+// Essayé par Benjamin contre grandMA3 onPC 2.5.1.1 le 5.12.2026 : marche depuis la 4.97.4 (annonce mDNS à sa façon, voir recMA). Aucun grandMA3 ici : L'essai tools/t213.py le fait parler à un poste écrit avec python-zeroconf (la bibliothèque de découverte de BlenderDMX).
 'use strict';
 const dgram = require('dgram'), net = require('net'), os = require('os'), crypto = require('crypto');
 const MADDR = '224.0.0.251', MPORT = +process.env.MVRX_MDNS_PORT || 5353, SVC = '_mvrxchange._tcp.local', MAGIC = 778682;

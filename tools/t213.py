@@ -83,7 +83,7 @@ try:
     ev("(()=>{const L=STAGE.S.objs.filter(o=>STAGE.typeOf(o).cat==='lum').sort((a,b)=>a.n-b.n);L[0].uni=1;L[0].addr=1;L[1].uni=1;L[1].addr=21;STAGE.touch&&STAGE.touch()})()")
     chk('menu Fichier : l\'entrée « envoyer par le réseau (MVR-xchange) » existe, à côté de l\'export MVR', 'xmvrx' in open(os.path.join(os.path.dirname(GW),'app','app.js'),encoding='utf-8').read())
     ev("MVRX.open()"); pg.wait_for_function("!!document.querySelector('#mxGroup')"); t=txtOf()
-    chk('fenêtre : dit qu\'elle n\'a jamais été essayée contre un vrai grandMA3, propose le groupe « Default »', 'jamais essayé contre un vrai grandMA3' in t and ev("document.querySelector('#mxGroup').value")=='Default' and 'pare-feu' in t, t[:500])
+    chk('fenêtre : dit avec quoi elle a été essayée, propose le groupe « Default »', 'Essayé avec grandMA3 onPC 2.5.1' in t and ev("document.querySelector('#mxGroup').value")=='Default' and 'pare-feu' in t, t[:500])
     # ---- 2. mise en marche : l'annonce, lue par un autre mDNS
     pg.fill('#mxName','Régie SF'); pg.click('[data-mx=start]'); pg.wait_for_function("!!document.querySelector('#mxOn')"); st=api('state')[1]
     chk('en marche : port TCP ouvert, identifiant en majuscules, pas d\'erreur mDNS', st['on'] and st['port']>1024 and re.fullmatch(r'[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}',st['uuid']) and not st['mdnsErr'], st)
