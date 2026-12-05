@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.97.4, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.98.0, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,11 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.98.0 (5 décembre) : le mur LED dans le calque « Vidéo »
+
+- Un mur LED se range d'office dans le calque « Vidéo », et plus dans « Structure et scène » : il reste sur le plan quand on masque la scène et les praticables. Les anciens projets suivent. Un mur rangé à la main dans un calque à soi n'en bouge pas.
+- Dessiné au-dessus des ponts, il reste lisible quand un pont passe au-dessus de lui.
 
 ## 4.97.4 (5 décembre) : MVR-xchange, annonce réduite à la forme exacte de grandMA3
 

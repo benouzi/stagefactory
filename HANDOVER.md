@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 178.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 180.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,12 +1652,12 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.97.4** (points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.98.0** (point 179 : mur LED dans le calque Vidéo ; points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
 **En attente de son retour** :
-1. **MVR-xchange vers grandMA3 onPC** (point 173) : premier essai réel à venir. Lui demander le journal de la fenêtre. Incertain : découverte sur le même PC, ce que grandMA3 fait du fichier après Request, fusion au deuxième envoi.
+1. **MVR-xchange vers grandMA3 onPC** : MARCHE depuis la 4.97.4 d'après lui (point 180). Reste à confirmer : Request abouti, import par Partial Show Read, ce qui se passe au deuxième envoi (doublons ?).
 2. **Suivi OSC** (point 174) : idem, avec le « Journal OSC » et le System Monitor de grandMA3. La commande vient d'un forum.
 3. **MVR dans grandMA3 par fichier** : scène simple BONNE ; il essaie une scène plus complexe pour valider les angles (4.94), objets tournés, cercle, rideaux, deux univers.
 4. **Titan** : T1 = pas d'API web (point 171). À essayer sur une vraie console ou un T2.
@@ -1676,6 +1676,21 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 180. MVR-xchange MARCHE contre grandMA3 2.5.1.1 — constat de Benjamin, 5.12.2026, 21 h 04 (4.97.4)
+
+- Benjamin : « pour le MVR xchange a l'air de marcher, y a-t-il une macro pour le rappeler ? ». **C'est donc la forme d'annonce de la 4.97.4 (point 178) qui est la bonne** : les quatre lignes de grandMA3 seules dans leur paquet, nom d'instance = nom du poste. Je n'ai pas son journal de cet essai ni la capture de l'onglet Services : « a l'air de marcher » est son mot, le détail (Request abouti, fichier dans le Partial Show Read) reste à lui faire confirmer.
+- **Ne plus toucher à `recMA` sans un nouvel essai réel.**
+- La commande grandMA3 pour une macro (aide 2.1 à 2.3, `keyword_sendmvr.html`) : `SendMVR "Request" "2"` demande le fichier n° 2 de l'onglet Files ; `SendMVR "Join" "3"`, `SendMVR "Leave" "1"`, `SendMVR "Commit" "<chemin/nom>" "<nom>"`. L'import lui-même (Partial Show Read) n'a pas de commande documentée : fenêtre à valider à la main.
+- **Proposé, pas fait** : StageFactory envoie lui-même `SendMVR "Request" "<n>"` par OSC (`/cmd`) après l'annonce — il faut savoir quel numéro porte le fichier dans la liste de grandMA3.
+
+## 179. Le mur LED se range dans le calque « Vidéo » — 4.98.0 (5.12.2026, 20 h 55 : « les murs LED n'apparaissent pas dans le plan ? … jette un œil ! », puis 21 h : « c'est dans le calque structure et scène, ça devrait être dans le calque vidéo »)
+
+- **Ce que j'ai constaté** : chez moi (4.97.4), un mur LED se dessine dans le plan. Chez lui (lu par le connecteur `stagefactory`, `list_objects` + `capture_vue` plan, sans rien modifier) : 30 praticables, 3 jupes et le mur LED, soit tout le calque « Structure et scène », absents du plan ; ponts et projecteurs présents. **Je n'ai pas pu lire ses réglages de calques** (le connecteur ne les donne pas) : je suppose que ce calque est masqué sur son plan, **sans savoir si c'est lui qui l'a voulu ou si quelque chose l'a éteint — à lui demander.** Ma première hypothèse (un pont dessiné par-dessus le mur) était fausse pour son cas.
+- **Fait** : `lyAuto(t)` dans `app/stage.js` (exposé dans `STAGE`) dit le calque de métier d'un type : `sprop` → `dec`, **`ledwall` → `vid`**, sinon sa catégorie. Lu par `layHid` (stage.js), `autoOf` / `ofObj` et l'étiquette « (par défaut) » de l'inspecteur (layers.js, `LAYERS.autoOf` exposé), et le choix de calque de la liste des objets (objlist.js). Le type garde `cat: 'str'` : numéro 9xx, poids, rigging, export MVR inchangés. Rien n'est écrit dans le projet : les anciens projets suivent.
+- Effet de bord voulu : le calque Vidéo est au-dessus des ponts dans l'ordre de dessin, donc un mur LED sous un pont reste lisible sur le plan.
+- `tools/t215.py` (10 contrôles). Repassés : t119, t120, t121, t126 (calques), t139, t175, t189 (murs LED), t201, t211 (plan).
+- **Proposé à Benjamin, pas fait** : ranger aussi l'écran de projection (`ecran`, `kind: 'screen'`) dans « Vidéo » ; un connecteur qui sait lire l'état des calques.
 
 ## 178. Annonce réduite aux quatre lignes de grandMA3, paquet brut au journal — 4.97.4 (5.12.2026, 20 h 40, journal de la 4.97.3)
 
