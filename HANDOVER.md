@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 176.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 177.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,7 +1652,7 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.97.2** (point 176 : premier essai réel contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.97.3** (points 176 et 177 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
@@ -1676,6 +1676,26 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 177. L'annonce mDNS refaite à la façon de grandMA3 — 4.97.3 (5.12.2026, 19 h 40, journal de la 4.97.2)
+
+**Avec la 4.97.2** : Request n'est plus grisé, mais « On Stations » reste vide, Request « ne donne rien », et l'onglet Services ne liste toujours que grandMA3. Aucun `MVR_REQUEST` ni `MVR_JOIN` reçu chez nous.
+
+**Ce que le journal a montré — LA FORME RÉELLE DE L'ANNONCE DE grandMA3 2.5.1.1** (à garder, la norme ne la donne pas) :
+```
+PTR Default._mvrxchange._tcp.local → DESKTOP-7DVO1T9-gMA3.Default._mvrxchange._tcp.local
+A   Default._mvrxchange._tcp.local
+SRV Default._mvrxchange._tcp.local → Default._mvrxchange._tcp.local:42424
+TXT Default._mvrxchange._tcp.local { StationName=DESKTOP-7DVO1T9-gMA3 ; StationUUID=0901A8C0-0200-0004-84E8-C4250002B8D0 }
+```
+- Tout (port, adresse, nom, identifiant) est rangé sous le **nom du groupe**, `<groupe>._mvrxchange._tcp.local`, partagé par tous les postes ; la cible du SRV est ce même nom. Le PTR part du nom du groupe vers `<poste>.<groupe>.…`, où il n'y a rien.
+- **La seule question que grandMA3 pose** : `Default._mvrxchange._tcp.local (PTR)`, depuis le port 5353. Pas de question « à l'ancienne », pas de sous-type `_sub` : les deux corrections de la 4.97.2 ne servaient à rien pour lui (elles restent, sans danger).
+- Son port TCP : 42424. Son identifiant contient son adresse IP à l'envers (`0901A8C0` = 192.168.1.9).
+- À 19 h 37 : « connexion refusée » puis poste retiré, puis revu à 19 h 38. Benjamin avait sans doute éteint puis rallumé Enable. Sans gravité.
+
+**Fait (`local/mvrx.js`, `records()`)** : l'annonce reprend cette forme — PTR `<groupe>.…` → `<poste>.<groupe>.…`, SRV / TXT / A sous `<groupe>.…`, cible du SRV = `<groupe>.…`, sans le bit « vider le cache » (noms partagés). `PTR _mvrxchange._tcp.local` pointe vers `<groupe>.…` (comme BlenderDMX). L'ancienne forme reste annoncée à côté. La question périodique demande aussi `<groupe>.…`. Un poste se reconnaît à son `StationUUID`, plus à son nom mDNS (deux consoles grandMA3 portent le même).
+- t213 : 34 contrôles ; zeroconf lit la nouvelle forme ; deux faux postes annoncés mot pour mot comme grandMA3 (paquets écrits à la main) sont vus et rejoints séparément. Bon deux fois de suite. Rien d'autre repassé.
+- **PAS VÉRIFIÉ** : que grandMA3 nous liste maintenant, remplit « On Stations » et que son Request aboutit. C'est une copie de sa forme, pas une preuve. **Si ça échoue encore** : comparer dans le journal « Notre annonce mDNS » et « mDNS, annonce de … » ; regarder si une ligne « nous a rejoints » ou « a demandé » apparaît ; penser au contenu de `MVR_JOIN` / `MVR_COMMIT` (grandMA3 affiche « Version Major 1 » : on envoie `verMajor` 1, `verMinor` 6).
 
 ## 176. Premier essai réel de MVR-xchange contre grandMA3 onPC 2.5.1.1 (même PC) — 4.97.2 (5.12.2026, 19 h 15 à 19 h 25)
 

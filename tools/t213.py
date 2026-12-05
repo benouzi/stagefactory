@@ -88,7 +88,7 @@ try:
     pg.fill('#mxName','Régie SF'); pg.click('[data-mx=start]'); pg.wait_for_function("!!document.querySelector('#mxOn')"); st=api('state')[1]
     chk('en marche : port TCP ouvert, identifiant en majuscules, pas d\'erreur mDNS', st['on'] and st['port']>1024 and re.fullmatch(r'[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}',st['uuid']) and not st['mdnsErr'], st)
     mine=wait(lambda: next((i for n,i in seen.items() if i and i.properties.get(b'StationUUID')==st['uuid'].encode()),None))
-    chk('zeroconf (mDNS indépendant) lit notre annonce : « ….Default._mvrxchange._tcp.local. », TXT StationName et StationUUID, bon port, bonne adresse', bool(mine) and mine.name.endswith('.Default.'+TYPE) and mine.properties.get(b'StationName')==b'R\xc3\xa9gie SF' and mine.port==st['port'] and IP in mine.parsed_addresses(), mine)
+    chk('zeroconf (mDNS indépendant) lit notre annonce à la façon de grandMA3 : tout sous « Default._mvrxchange._tcp.local. », cible du SRV comprise, TXT StationName et StationUUID, bon port, bonne adresse', bool(mine) and mine.name=='Default.'+TYPE and mine.server=='Default.'+TYPE and mine.properties.get(b'StationName')==b'R\xc3\xa9gie SF' and mine.port==st['port'] and IP in mine.parsed_addresses(), mine)
     # ---- 4.97.2 : une question « à l'ancienne » (venue d'un port quelconque) reçoit sa réponse directement, avec son identifiant ; les sous-types DNS-SD aussi
     def legacy(name):
         q=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); q.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_IF,socket.inet_aton(IP)); q.bind((IP,0)); q.settimeout(3)
@@ -98,13 +98,25 @@ try:
         q.close(); return r
     r1=legacy('_mvrxchange._tcp.local'); r2=legacy('_Default._sub._mvrxchange._tcp.local'); r3=legacy('Default._sub._mvrxchange._tcp.local')
     chk('question mDNS venue d\'un port quelconque : réponse directe, même identifiant, avec notre port et notre identifiant de poste', all(len(r)>60 and r[:2]==b'\x12\x34' and (r[2]&0x80) and struct.pack('!H',st['port']) in r and st['uuid'].encode() in r for r in (r1,r2,r3)), [len(r1),len(r2),len(r3)])
-    lg0='\n'.join(api('state')[1]['log']); chk('journal : notre annonce mot pour mot, et les questions reçues', 'Notre annonce mDNS : PTR _mvrxchange._tcp.local → ' in lg0 and 'mDNS, question de' in lg0 and '_Default._sub._mvrxchange._tcp.local' in lg0, lg0[-900:])
+    lg0='\n'.join(api('state')[1]['log']); chk('journal : notre annonce mot pour mot, et les questions reçues', 'Notre annonce mDNS : PTR Default._mvrxchange._tcp.local → Rgie-SF-' in lg0 and '| SRV Default._mvrxchange._tcp.local → Default._mvrxchange._tcp.local:%d |'%st['port'] in lg0 and 'mDNS, question de' in lg0 and '_Default._sub._mvrxchange._tcp.local' in lg0, lg0[-900:])
     t=txtOf(); chk('fenêtre : sans poste, elle donne la marche à suivre dans grandMA3 (In & Out → MVR, Interface, Group, Enable)', 'Aucun poste' in t and 'In & Out' in t and 'Enable' in t and 'Interface' in t, t[:700])
     # ---- 3. un poste du groupe arrive : vu, rejoint
     MA=Poste(zc,'Console','Default','AAAAAAAA-1111-4222-8333-BBBBBBBBBBBB','gMA3 faux')
     j=wait(lambda: MA.got('MVR_JOIN')); j=j[0] if j else {}
     chk('le poste du groupe reçoit notre MVR_JOIN (Provider, StationName, StationUUID, version 1.6, Commits vide)', j.get('Provider')=='StageFactory' and j.get('StationName')=='Régie SF' and j.get('StationUUID')==st['uuid'] and j.get('verMajor')==1 and j.get('verMinor')==6 and j.get('Commits')==[], j)
     pg.wait_for_function("[...document.querySelectorAll('#mxWin td')].some(t=>t.textContent==='relié')"); t=txtOf()          # (la marche à suivre contient aussi le mot « relié » : on attend la ligne du tableau); chk('fenêtre : « Console », son logiciel, son groupe, « relié »', 'Console' in t and 'gMA3 faux' in t and 'relié' in t and 'Aucun poste' not in t, t[:700])
+    # ---- 4.97.3 : un poste qui s'annonce EXACTEMENT comme grandMA3 2.5.1.1 (relevé chez Benjamin) : tout sous le nom du groupe ; deux postes de ce genre ne doivent pas se confondre
+    def nm(n): return b''.join(bytes([len(l)])+l.encode() for l in n.split('.'))+b'\0'
+    def rrb(n,t,d,ttl=120): return nm(n)+struct.pack('!HHIH',t,1,ttl,len(d))+d
+    def gma(name,uuid,port):
+        G='Default._mvrxchange._tcp.local'; tx=b''.join(bytes([len(x)])+x for x in [('StationName='+name).encode(),('StationUUID='+uuid).encode()])
+        d=struct.pack('!HHHHHH',0,0x8400,0,4,0,0)+rrb(G,12,nm(name+'.'+G))+rrb(G,1,socket.inet_aton(IP))+rrb(G,33,struct.pack('!HHH',0,0,port)+nm(G))+rrb(G,16,tx)
+        q=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); q.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); q.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_IF,socket.inet_aton(IP)); q.bind(('',5353)); q.sendto(d,('224.0.0.251',5353)); q.close()
+    G1=Poste.__new__(Poste); G1.rx=[]; G1.name='PUPITRE-gMA3'; G1.uuid='0901A8C0-0200-0004-84E8-C4250002B8D0'; G1.prov='GrandMA3'; G1.srv=socket.socket(); G1.srv.bind((IP,0)); G1.srv.listen(8); G1.port=G1.srv.getsockname()[1]; threading.Thread(target=G1.serve,daemon=True).start()
+    G2=Poste.__new__(Poste); G2.rx=[]; G2.name='SECOURS-gMA3'; G2.uuid='0A01A8C0-0200-0004-84E8-C4250002B8D1'; G2.prov='GrandMA3'; G2.srv=socket.socket(); G2.srv.bind((IP,0)); G2.srv.listen(8); G2.port=G2.srv.getsockname()[1]; threading.Thread(target=G2.serve,daemon=True).start()
+    gma(G1.name,G1.uuid,G1.port); gma(G2.name,G2.uuid,G2.port); wait(lambda: G1.got('MVR_JOIN') and G2.got('MVR_JOIN'))
+    L=[q for q in api('state')[1]['stations'] if q['name'].endswith('-gMA3')]
+    chk('deux postes annoncés à la façon de grandMA3 (même nom mDNS, celui du groupe) : vus tous les deux, chacun avec son port, rejoints tous les deux', sorted((q['name'],q['port'],q['joined']) for q in L)==sorted([(G1.name,G1.port,True),(G2.name,G2.port,True)]), L)
     # ---- 4. il nous rejoint
     T,bb=talk(st['port'],{'Type':'MVR_JOIN','Provider':'gMA3 faux','StationName':'Console','StationUUID':MA.uuid,'verMajor':1,'verMinor':6,'Commits':[]}); r=json.loads(bb) if T==0 else {}
     chk('MVR_JOIN reçu → MVR_JOIN_RET : OK, Provider, StationName, StationUUID, Commits', T==0 and r.get('Type')=='MVR_JOIN_RET' and r.get('OK') is True and r.get('Provider')=='StageFactory' and r.get('StationUUID')==st['uuid'] and r.get('Commits')==[] and r.get('Message')=='', r)

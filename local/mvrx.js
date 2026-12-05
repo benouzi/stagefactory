@@ -36,11 +36,19 @@ function parse(b){ if (b.length < 12) return null; const m = { id: b.readUInt16B
 const subs = () => [grpSvc(), `${lab(X.group)}._sub.${SVC}`, `_${lab(X.group)}._sub.${SVC}`];
 const inst = () => `${lab(X.name)}-${X.uuid.slice(0, 8)}.${lab(X.group)}.${SVC}`, grpSvc = () => `${lab(X.group)}.${SVC}`;
 /* tout ce que nous annonçons, pour une carte réseau donnée (l'adresse A est celle de cette carte) */
-function records(ip, ttl0){ const T = ttl0 === 0 ? 0 : 4500, t = ttl0 === 0 ? 0 : 120, i = inst(), srv = Buffer.alloc(6); srv.writeUInt16BE(X.port, 4);
-  return [rr('_services._dns-sd._udp.local', 12, nameBuf(SVC), T), rr(SVC, 12, nameBuf(i), T), ...subs().map(n => rr(n, 12, nameBuf(i), T)), rr(i, 33, Buffer.concat([srv, nameBuf(X.host)]), t, true), rr(i, 16, txtBuf({ StationName: X.name, StationUUID: X.uuid }), T, true), rr(X.host, 1, Buffer.from(ip.split('.').map(Number)), t, true)]; }
+/* 4.97.3 — la forme de l'annonce est celle de grandMA3 2.5.1.1, relevée dans le journal de Benjamin le 5.12.2026 à 19 h 32 :
+     PTR Default._mvrxchange._tcp.local → DESKTOP-7DVO1T9-gMA3.Default._mvrxchange._tcp.local | A Default._mvrxchange._tcp.local
+     | SRV Default._mvrxchange._tcp.local → Default._mvrxchange._tcp.local:42424 | TXT Default._mvrxchange._tcp.local { StationName=… ; StationUUID=… }
+   Le port, le nom et l'identifiant sont donc rangés sous le NOM DU GROUPE (« <groupe>._mvrxchange._tcp.local »), que tous les postes du groupe partagent, et la cible du SRV est ce même nom.
+   grandMA3 ne posait que cette question-là (PTR sur le nom du groupe) et ne suivait pas notre PTR vers « <poste>.<groupe>… » : il ne nous listait pas, « On Stations » restait vide.
+   Ces enregistrements partagés partent SANS le bit « vider le cache » (sinon chaque poste effacerait ceux des autres). L'ancienne forme (tout sous « <poste>.<groupe>… ») reste annoncée à côté. */
+function records(ip, ttl0){ const T = ttl0 === 0 ? 0 : 4500, t = ttl0 === 0 ? 0 : 120, i = inst(), g = grpSvc(), A = Buffer.from(ip.split('.').map(Number)), srv = Buffer.alloc(6); srv.writeUInt16BE(X.port, 4); const txt = txtBuf({ StationName: X.name, StationUUID: X.uuid });
+  return [rr('_services._dns-sd._udp.local', 12, nameBuf(SVC), T), rr(SVC, 12, nameBuf(g), T), ...subs().map(n => rr(n, 12, nameBuf(i), T)),
+    rr(g, 33, Buffer.concat([srv, nameBuf(g)]), t), rr(g, 16, txt, T), rr(g, 1, A, t),
+    rr(i, 33, Buffer.concat([srv, nameBuf(X.host)]), t, true), rr(i, 16, txt, T, true), rr(X.host, 1, A, t, true)]; }
 const QID = 0x5346, seenQ = new Set(), seenA = new Set(), TN = { 1: 'A', 12: 'PTR', 16: 'TXT', 28: 'AAAA', 33: 'SRV', 47: 'NSEC', 255: 'ANY' };
 const sendOn = (s, buf) => { try { s.sock.send(buf, MPORT, MADDR, () => { }); } catch (_){ } };
-const announce = ttl0 => { for (const s of X.socks) sendOn(s, msg(0x8400, [], records(s.ip, ttl0))); }, ask = () => { for (const s of X.socks) sendOn(s, msg(0, [question(SVC, 12)], [], QID)); };
+const announce = ttl0 => { for (const s of X.socks) sendOn(s, msg(0x8400, [], records(s.ip, ttl0))); }, ask = () => { for (const s of X.socks) sendOn(s, msg(0, [question(SVC, 12), question(grpSvc(), 12)], [], QID)); };
 function onMdns(b, from, s){ const m = parse(b); if (!m) return;
   if (!m.resp){ if (m.id === QID) return;          /* notre propre question, revenue par la carte */
     const mine = new Set([SVC, ...subs(), inst(), X.host, '_services._dns-sd._udp.local'].map(n => n.toLowerCase())), hit = m.qs.filter(q => mine.has(q.name.toLowerCase()));
@@ -51,15 +59,15 @@ function onMdns(b, from, s){ const m = parse(b); if (!m) return;
     if (from.port !== MPORT){ try { s.sock.send(msg(0x8400, hit.map(q => question(q.name, q.type)), records(s.ip), m.id), from.port, from.address, () => { }); } catch (_){ } }
     return; }
   /* journal : ce qu'un autre poste annonce, mot pour mot, une fois par annonce différente */
-  { const mx = m.rrs.filter(r => /_mvrxchange/i.test(r.name) || (r.ptr && /_mvrxchange/i.test(r.ptr))); if (mx.length && !mx.some(r => r.type === 16 && r.txt && up(r.txt.StationUUID) === X.uuid) && !mx.some(r => r.ptr && r.ptr.toLowerCase() === inst().toLowerCase())){
+  { const mx = m.rrs.filter(r => /_mvrxchange/i.test(r.name) || (r.ptr && /_mvrxchange/i.test(r.ptr))); if (mx.length && !mx.some(r => r.type === 16 && r.txt && up(r.txt.StationUUID) === X.uuid) ){
       const t = mx.filter(r => r.ttl !== 0).map(r => r.type === 12 ? `PTR ${r.name} → ${r.ptr}` : r.type === 33 ? `SRV ${r.name} → ${r.target}:${r.port}` : r.type === 16 ? `TXT ${r.name} { ${Object.entries(r.txt || {}).map(([k, v]) => k + '=' + v).join(' ; ')} }` : `${TN[r.type] || r.type} ${r.name}`).join(' | ');
       if (t && !seenA.has(t) && seenA.size < 20){ seenA.add(t); jl(`mDNS, annonce de ${from.address}:${from.port} : ${t}`); } } }
   /* une réponse : on recolle PTR → SRV / TXT → A. Un poste = une instance « quelquechose.<groupe>._mvrxchange._tcp.local » (ou « <groupe>._mvrxchange… », comme BlenderDMX) */
   const low = SVC.toLowerCase(), names = new Set(); for (const r of m.rrs){ if (r.type === 12 && r.ptr && r.ptr.toLowerCase().endsWith('.' + low)) names.add(r.ptr); if ((r.type === 33 || r.type === 16) && r.name.toLowerCase().endsWith('.' + low)) names.add(r.name); }
   for (const n of names){ const same = r => r.name.toLowerCase() === n.toLowerCase(), srv = m.rrs.find(r => r.type === 33 && same(r)), txt = m.rrs.find(r => r.type === 16 && same(r)), gone = m.rrs.some(r => (r.type === 12 ? r.ptr === n : same(r)) && r.ttl === 0);
-    const key = n.toLowerCase(); let st = [...X.stations.values()].find(q => q.inst === key);
+    const key = n.toLowerCase(), tu = up(txt && txt.txt && txt.txt.StationUUID); let st = tu ? X.stations.get(tu) : [...X.stations.values()].find(q => q.inst === key && (!q.ip || q.ip === from.address));          /* 4.97.3 : chez grandMA3 le nom est celui du groupe, commun à tous ses postes */
     if (gone){ if (st){ X.stations.delete(st.uuid); jl(`${st.name} (${st.group}) a quitté le réseau.`); } continue; }
-    const uuid = up(txt && txt.txt && txt.txt.StationUUID) || (st && st.uuid); if (!uuid || uuid === X.uuid) continue;          /* sans identifiant, on ne peut rien lui envoyer ; le nôtre : on s'entend soi-même */
+    const uuid = tu || (st && st.uuid); if (!uuid || uuid === X.uuid) continue;          /* sans identifiant, on ne peut rien lui envoyer ; le nôtre : on s'entend soi-même */
     const pre = n.slice(0, n.length - SVC.length - 1).split('.'), group = pre[pre.length - 1], a = srv && m.rrs.find(r => r.type === 1 && r.name.toLowerCase() === String(srv.target).toLowerCase());
     if (!st){ st = { uuid, inst: key, name: '', group, ip: '', port: 0, provider: '', joined: false, err: '', seen: 0, files: [] }; X.stations.set(uuid, st); }
     if (txt && txt.txt.StationName) st.name = txt.txt.StationName; if (!st.name) st.name = pre[0]; st.group = group; if (srv){ st.port = srv.port; st.ip = (a && a.ip) || from.address; } st.seen = Date.now();
@@ -107,7 +115,7 @@ async function join(st){ if (!X.on || !st.port || st.joining) return; st.joining
 // ------------------------------------------------------------------ ce que la passerelle appelle
 function start(o){ const group = String((o && o.group) || 'Default').trim().slice(0, 40) || 'Default', name = String((o && o.name) || '').trim().slice(0, 60) || ('StageFactory ' + os.hostname()), uuid = up((o && o.uuid) || crypto.randomUUID());
   return new Promise(ok => { const go = () => { X.on = true; X.group = group; X.name = name; X.uuid = uuid; X.host = `sf-${uuid.slice(0, 8).toLowerCase()}.local`; X.stations.clear(); X.remote = []; seenQ.clear(); seenA.clear();
-      tcpStart(() => { if (X.tcpErr){ X.on = false; return ok(state()); } mdnsStart(); jl(`MVR-xchange en marche : « ${X.name} », groupe « ${X.group} », port ${X.port}, carte(s) ${ifs().join(', ')}.`); jl(`Notre annonce mDNS : PTR ${SVC} → ${inst()} | SRV → ${X.host}:${X.port} | TXT { StationName=${X.name} ; StationUUID=${X.uuid} }`);
+      tcpStart(() => { if (X.tcpErr){ X.on = false; return ok(state()); } mdnsStart(); jl(`MVR-xchange en marche : « ${X.name} », groupe « ${X.group} », port ${X.port}, carte(s) ${ifs().join(', ')}.`); jl(`Notre annonce mDNS : PTR ${grpSvc()} → ${inst()} | A ${grpSvc()} | SRV ${grpSvc()} → ${grpSvc()}:${X.port} | TXT ${grpSvc()} { StationName=${X.name} ; StationUUID=${X.uuid} }`);
         X.timers = [setInterval(ask, 10000), setInterval(() => announce(), 30000), setInterval(() => { const now = Date.now(); for (const st of X.stations.values()){ if (st.inst && now - st.seen > 45000){ X.stations.delete(st.uuid); jl(`« ${st.name} » ne répond plus : retiré de la liste.`); } else if (!st.joined && sameGroup(st) && st.port && now - (st.tried || 0) > 15000){ st.tried = now; join(st); } } }, 5000)]; X.timers.forEach(t => t.unref && t.unref());
         setTimeout(() => ok(state()), 150); }); };
     if (X.on) stop().then(go); else go(); }); }
