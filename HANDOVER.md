@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 174.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 175.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,7 +1652,7 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.97.0** (4.96.0 livrée une demi-heure avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.97.1** (4.97.0 + le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
@@ -1676,6 +1676,12 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 175. « À propos » affichait toujours 4.79.0 — 4.97.1 (5.12.2026, 18 h 54 : « tu n'as pas changé le à propos »)
+
+- Benjamin installe la 4.97.0, ouvre « À propos » : « StageFactory 4.79.0 · Alpha 1 ». Le numéro était écrit en dur dans `about()` (`app/app.js`) depuis le 1er décembre ; dix-huit versions sont sorties avec ce faux numéro. Il a cru, avec raison, être sur une ancienne version (ses captures grandMA3 de 18 h 45 venaient pourtant bien d'une version récente ou non : **à lui redemander**).
+- **Fait** : le titre lit `A.version` (`<h1 id="abVer">`). Vérifié dans la page de la version construite : « StageFactory 4.97.1 · Alpha 1 ». Aucun autre essai repassé (une ligne changée).
+- **À retenir** : pour savoir quelle version tourne chez lui, la commande PowerShell `(Select-String -Path "$env:LOCALAPPDATA\Programs\OnexPreviz\app\app.js" -Pattern "A\.version = '([\d.]+)'").Matches.Value`.
 
 ## 174. Positions suivies en direct dans grandMA3, par OSC — 4.97.0 (5.12.2026, même demande que le point 173 : le « 4 »)
 

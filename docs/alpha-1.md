@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.97.0, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.97.1, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,10 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.97.1 (5 décembre) : « À propos » affiche le vrai numéro de version
+
+- La fenêtre Aide → À propos affichait « 4.79.0 » quelle que soit la version installée. Elle lit maintenant le numéro réel.
 
 ## 4.97.0 (5 décembre) : les déplacements suivis en direct dans grandMA3 (OSC)
 
