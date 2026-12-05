@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 175.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 176.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,7 +1652,7 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.97.1** (4.97.0 + le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.97.2** (point 176 : premier essai réel contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
@@ -1676,6 +1676,27 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 176. Premier essai réel de MVR-xchange contre grandMA3 onPC 2.5.1.1 (même PC) — 4.97.2 (5.12.2026, 19 h 15 à 19 h 25)
+
+**Ce que ses captures montrent (4.97.0, StageFactory et grandMA3 onPC sur le même PC, carte 192.168.1.9)** :
+- StageFactory VOIT grandMA3 par mDNS (« DESKTOP-7DVO1T9-gMA3 », groupe Default, port 42424, Provider « GrandMA3 »), le rejoint (`MVR_JOIN_RET` OK) et son `MVR_COMMIT` est accepté (`MVR_COMMIT_RET` OK).
+- Dans grandMA3, onglet **Files** : `Sans_titre.mvr` est bien listé (commentaire, taille 1628603, Version Major 1), mais la colonne **« On Stations » est vide** et le bouton **Request est grisé**.
+- Onglet **Services** : grandMA3 ne liste QUE lui-même. StageFactory n'y est pas. Et notre journal n'a aucune ligne « nous a rejoints » : grandMA3 ne nous a jamais envoyé de `MVR_JOIN`.
+- **Lecture** : grandMA3 reçoit nos messages TCP mais ne nous connaît pas comme poste (il ne lit pas, ou ne comprend pas, notre annonce mDNS), donc il ne sait pas à qui demander le fichier. Hypothèse, pas un fait.
+- **L'import** : dans grandMA3 2.5 il n'y a plus de « Patch → Import MVR ». C'est Menu → Show Creator → Partial Show Read, boutons MVR et User à droite, liste de fichiers, cases (Fixtures, Group Objects, Scene Objects, Focus Points, Supports, Trusses, Video Screens, Projectors), puis Select. (Aide 2.5 : `patch.html` « Import of MVR can be found in the Partial Show Read section », notes de version 2.4.) L'import par cette voie vide le programmeur et ne s'annule pas par Oops. Mes consignes venaient de l'aide 2.3.
+- Le suivi OSC a envoyé 28 commandes : sans effet possible, les appareils n'étaient pas encore dans grandMA3.
+- onPC sans matériel MA : aucune sortie DMX, Art-Net et sACN compris (aide 2.5, `qsg_output_dmx.html`). L'essai « DMX depuis ta console » du document d'étapes ne peut donc se faire qu'avec Titan + T1. **Pas encore corrigé dans le document d'étapes.**
+
+**Fait dans la 4.97.2 (`local/mvrx.js`)**, deux causes probables traitées sans savoir laquelle est la bonne :
+- une question mDNS venue d'un port autre que 5353 (résolveur « à l'ancienne ») reçoit en plus une réponse directe, avec son identifiant et sa question (RFC 6762 § 6.7). Avant : réponse en multidiffusion seulement ;
+- le sous-service du groupe répond aussi sous les formes DNS-SD `<groupe>._sub._mvrxchange._tcp.local` et `_<groupe>._sub.…` (PTR ajoutés à l'annonce) ;
+- nos propres questions portent l'identifiant `0x5346` pour ne pas être prises pour celles d'un autre ;
+- **journal** : « Notre annonce mDNS : … », « mDNS, annonce de … : PTR … | SRV … | TXT { … } » (ce que l'autre poste annonce, mot pour mot, une fois par annonce différente), « mDNS, question de ip:port : nom (type, réponse directe demandée) » (une fois par question différente, avec « nous n'y répondons pas » le cas échéant).
+- `app/mvrx.js` : les consignes d'import disent Show Creator → Partial Show Read.
+- t213 : 33 contrôles (question venue d'un port quelconque, sous-types, lignes du journal). Bon deux fois de suite. Rien d'autre repassé.
+
+**SI grandMA3 ne liste toujours pas StageFactory** : lire dans le journal la ligne « mDNS, annonce de … » de grandMA3 et **copier sa forme exacte** (nom d'instance, cible du SRV, clés du TXT) ; lire les lignes « question de … » pour voir ce qu'il cherche. Autres pistes : il attend peut-être des champs de plus dans `MVR_JOIN` ; la multidiffusion entre deux programmes du même PC.
 
 ## 175. « À propos » affichait toujours 4.79.0 — 4.97.1 (5.12.2026, 18 h 54 : « tu n'as pas changé le à propos »)
 

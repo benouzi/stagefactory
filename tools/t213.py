@@ -89,6 +89,16 @@ try:
     chk('en marche : port TCP ouvert, identifiant en majuscules, pas d\'erreur mDNS', st['on'] and st['port']>1024 and re.fullmatch(r'[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}',st['uuid']) and not st['mdnsErr'], st)
     mine=wait(lambda: next((i for n,i in seen.items() if i and i.properties.get(b'StationUUID')==st['uuid'].encode()),None))
     chk('zeroconf (mDNS indépendant) lit notre annonce : « ….Default._mvrxchange._tcp.local. », TXT StationName et StationUUID, bon port, bonne adresse', bool(mine) and mine.name.endswith('.Default.'+TYPE) and mine.properties.get(b'StationName')==b'R\xc3\xa9gie SF' and mine.port==st['port'] and IP in mine.parsed_addresses(), mine)
+    # ---- 4.97.2 : une question « à l'ancienne » (venue d'un port quelconque) reçoit sa réponse directement, avec son identifiant ; les sous-types DNS-SD aussi
+    def legacy(name):
+        q=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); q.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_IF,socket.inet_aton(IP)); q.bind((IP,0)); q.settimeout(3)
+        d=struct.pack('!HHHHHH',0x1234,0,1,0,0,0)+b''.join(bytes([len(l)])+l.encode() for l in name.split('.'))+b'\0'+struct.pack('!HH',12,1); q.sendto(d,('224.0.0.251',5353))
+        try: r,_=q.recvfrom(9000)
+        except Exception: r=b''
+        q.close(); return r
+    r1=legacy('_mvrxchange._tcp.local'); r2=legacy('_Default._sub._mvrxchange._tcp.local'); r3=legacy('Default._sub._mvrxchange._tcp.local')
+    chk('question mDNS venue d\'un port quelconque : réponse directe, même identifiant, avec notre port et notre identifiant de poste', all(len(r)>60 and r[:2]==b'\x12\x34' and (r[2]&0x80) and struct.pack('!H',st['port']) in r and st['uuid'].encode() in r for r in (r1,r2,r3)), [len(r1),len(r2),len(r3)])
+    lg0='\n'.join(api('state')[1]['log']); chk('journal : notre annonce mot pour mot, et les questions reçues', 'Notre annonce mDNS : PTR _mvrxchange._tcp.local → ' in lg0 and 'mDNS, question de' in lg0 and '_Default._sub._mvrxchange._tcp.local' in lg0, lg0[-900:])
     t=txtOf(); chk('fenêtre : sans poste, elle donne la marche à suivre dans grandMA3 (In & Out → MVR, Interface, Group, Enable)', 'Aucun poste' in t and 'In & Out' in t and 'Enable' in t and 'Interface' in t, t[:700])
     # ---- 3. un poste du groupe arrive : vu, rejoint
     MA=Poste(zc,'Console','Default','AAAAAAAA-1111-4222-8333-BBBBBBBBBBBB','gMA3 faux')
@@ -112,7 +122,7 @@ try:
     try: z=zipfile.ZipFile(io.BytesIO(f1)); xml1=z.read('GeneralSceneDescription.xml').decode()
     except Exception as e: xml1='ERR '+str(e)
     chk('MVR_REQUEST → un paquet de type 1 : le fichier, de la taille annoncée, un vrai MVR avec les 2 appareils et leurs adresses', T==1 and len(f1)==cm.get('FileSize') and xml1.count('<Fixture ')==2 and '<Address break="0">1</Address>' in xml1 and '<Address break="0">21</Address>' in xml1, [T,len(f1 or b''),xml1[:300]])
-    pg.wait_for_function("!!document.querySelector('#mxDone')"); t=txtOf(); chk('fenêtre : « demandé et envoyé », la consigne d\'attente a disparu', 'demandé et envoyé' in t and not ev("!!document.querySelector('#mxWait')"), t[:900])
+    pg.wait_for_function("!!document.querySelector('#mxDone')"); t=txtOf(); chk('fenêtre : « demandé et envoyé », la consigne d\'attente a disparu', 'demandé et envoyé' in t and 'Partial Show Read' in t and not ev("!!document.querySelector('#mxWait')"), t[:900])
     # ---- 7. fichier inconnu ; « le dernier »
     T,bb=talk(st['port'],{'Type':'MVR_REQUEST','FileUUID':'00000000-0000-4000-8000-000000000000','FromStationUUID':[st['uuid']]}); r=json.loads(bb) if T==0 else {}
     chk('fichier inconnu → MVR_REQUEST_RET, OK faux, message', T==0 and r.get('Type')=='MVR_REQUEST_RET' and r.get('OK') is False and r.get('Message'), [T,r])
@@ -130,6 +140,7 @@ try:
     T,_=talk(st['port'],None,raw=b'GET / HTTP/1.1\r\nHost: x\r\n\r\n'+b'x'*40); T2,_=talk(st['port'],None,raw=struct.pack('!IIIIIQ',778682,1,0,1,0,7)+b'pas{json'); T3,bb=talk(st['port'],{'Type':'MVR_COMMIT','verMajor':1,'verMinor':6,'FileSize':10,'FileUUID':'EEEEEEEE-1111-4222-8333-FFFFFFFFFFFF','StationUUID':MA.uuid,'ForStationsUUID':[],'Comment':'show du soir','FileName':'console.mvr'})
     chk('paquets abîmés (pas un paquet MVR, JSON illisible) : connexion close, la passerelle tient ; un MVR_COMMIT reçu → MVR_COMMIT_RET', T is None and T2 is None and T3==0 and json.loads(bb).get('Type')=='MVR_COMMIT_RET' and api('state')[1]['on'], [T,T2,T3])
     chk('… et le fichier annoncé par la console est noté (son nom, son commentaire)', any(q['name']=='console.mvr' and q['comment']=='show du soir' for q in api('state')[1]['remote']), api('state')[1]['remote'])
+    chk('journal : ce que l\'autre poste annonce, mot pour mot (PTR, SRV, TXT)', 'mDNS, annonce de' in '\n'.join(api('state')[1]['log']) and 'TXT Console.Default._mvrxchange._tcp.local { StationName=Console ; StationUUID=AAAAAAAA' in '\n'.join(api('state')[1]['log']), '\n'.join(api('state')[1]['log'])[-1200:])
     lg=ev("document.querySelector('#mxLog').textContent"); chk('journal : la vue du poste, l\'arrivée dans le groupe, l\'annonce, la demande', 'Poste vu sur le réseau' in lg and 'Groupe rejoint' in lg and 'a reçu l\'annonce' in lg and 'fichier envoyé' in lg, lg[-900:])
     # ---- export fichier : inchangé
     chk('l\'export MVR en fichier donne toujours le même contenu que l\'envoi (mêmes identifiants)', ev("STAGE.mvrBuild().then(r=>r.bytes.length>300 && /2 appareils/.test(r.msg))"))

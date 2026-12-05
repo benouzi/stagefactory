@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.97.1, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.97.2, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,12 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.97.2 (5 décembre) : MVR-xchange, après le premier essai contre grandMA3
+
+- grandMA3 recevait l'annonce du fichier mais ne listait pas StageFactory dans ses postes, et son bouton Request restait grisé. Deux corrections de la découverte réseau, à confirmer par un nouvel essai.
+- Le journal montre ce que la console annonce et ce qu'elle demande sur le réseau.
+- L'import dans grandMA3 2.4 et plus : Menu → Show Creator → Partial Show Read (et non plus Patch → Import MVR).
 
 ## 4.97.1 (5 décembre) : « À propos » affiche le vrai numéro de version
 
