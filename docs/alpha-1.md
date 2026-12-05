@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.100.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.101.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,16 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.101.0 (6 décembre) : nouveau pupitre, sur le modèle de grandMA3
+
+- **Feuille des appareils** : une ligne par appareil, ses valeurs ; en rouge celles du programmeur, en bleu celles qui viennent d'un preset.
+- **Pools numérotés** : groupes (un appareil peut être dans plusieurs) et presets par famille (Dimmer, Position, Gobo, Color, Beam, Focus, Shapers, All). Une mémoire qui se sert d'un preset le suit quand on le modifie.
+- **Barre d'encodeurs** par famille, avec « Répartir » : éventail de pan, dégradé d'intensité sur la sélection.
+- **Touches Store, Label, Delete** : on arme la touche, puis on clique une case ou une cue.
+- **Ligne de commande** à la syntaxe de grandMA3 : At 10 Thru 100, At + 10, Attribute "Pan" At 20, Preset 4.3, Store Preset, Store Group, Copy, Move, Go+ Sequence 2, Top, Pause… L'ancienne syntaxe marche toujours.
+- **Mémoires** : délai, déclenchement Go, Follow ou Time. **Exécuteurs** : fader Master ou Temp, trois touches au choix.
+- Changement : les anciens presets de zoom (« Faisceaux », 5.x) sont maintenant dans le pool 6 Focus, comme sur la console.
 
 ## 4.100.0 (6 décembre) : le programmeur pilote grandMA3
 

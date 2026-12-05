@@ -78,7 +78,7 @@ export function initPanels(A, ST){
        def : où elle s'ouvre la première fois (le pupitre en bas sur toute la largeur, les autres en fenêtre flottante près de la vue 3D) ; ensuite sa dernière place est retenue ('dvExt'). */
     const hudEl = () => $('#hud'), helpEl = () => $('#help');
     const EXT = {
-      desk: { sel: '#desk', get: () => !!(window.DESK && DESK.isOpen()), set: v => window.DESK && DESK.toggle(v), def: 'below', h: 378 },
+      desk: { sel: '#desk', get: () => !!(window.DESK && DESK.isOpen()), set: v => window.DESK && DESK.toggle(v), def: 'below', h: 440 },
       ai: { sel: '#aiPanel', get: () => !!(window.AI && AI.isOpen()), set: v => window.AI && AI.toggle(v), box: { w: 420, h: 520, ax: 'r', ay: 'b' } },
       aud: { sel: '#audPanel', get: () => !!(window.AUDIO && AUDIO.isOpen()), set: v => window.AUDIO && AUDIO.toggle(v), box: { w: 500, h: 420, ax: 'l', ay: 'b' } },
       led: { sel: '#ledPanel', get: () => !!(ST.LED && ST.LED.isOpen()), set: v => ST.LED && ST.LED.toggle(v), box: { w: 410, h: 440, ax: 'r', ay: 't' } },

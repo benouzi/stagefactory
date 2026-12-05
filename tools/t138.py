@@ -45,7 +45,8 @@ with sync_playwright() as p:
     ok(am[0]>.9 and am[1][1:3]=='ff' and am[1][5:7]=='00' and am[1][3:5] not in ('00','ff'),'DMX : un canal Ambre seul donne une lumière ambrée',am)
     # pupitre
     ev("STAGE.S.haze=0;STAGE.select([STAGE.S.objs[0].id]);DESK.toggle(true)"); pg.wait_for_timeout(1500)
-    d=ev("(()=>{const e=document.querySelector('#desk .dk-beam');if(!e)return null;e.open=true;return [...e.querySelectorAll('[data-dp]')].map(x=>x.dataset.dp)})()"); ok(d and set(['cw','cto','gobo','iris','focus','prism','b1','b4r']).issubset(set(d)),'pupitre : volet « Faisceau » avec roue, CTO, gobo, iris, netteté, prisme, couteaux',d)
-    pg.wait_for_timeout(300); pg.select_option('#desk select[data-dp=prism]','5'); pg.wait_for_timeout(600); ok(ev("STAGE.S.objs[0].prism")==5 and ev("!!document.querySelector('#desk .dk-beam')?.open"),'pupitre : choisir « 5 facettes » l\'applique, le volet reste ouvert',ev("STAGE.S.objs[0].prism"))
+    # 4.101 (refonte du pupitre) : le volet « Faisceau » est devenu des onglets d'encodeurs par famille, comme sur la console : Gobo, Color, Beam, Focus, Shapers
+    d=ev("(()=>{const out=[];for(const n of [3,4,5,6,8]){document.querySelector('#desk [data-ef=\"'+n+'\"]').click();out.push(...[...document.querySelectorAll('#desk .dq-encs [data-dp]')].map(x=>x.dataset.dp))}return out})()"); ok(d and set(['cw','cto','gobo','iris','focus','prism','b1','b4r']).issubset(set(d)),'pupitre : onglets Gobo, Color, Beam, Focus, Shapers avec roue, CTO, gobo, iris, netteté, prisme, couteaux',d)
+    pg.click('#desk [data-ef="5"]'); pg.wait_for_timeout(300); pg.select_option('#desk select[data-dp=prism]','5'); pg.wait_for_timeout(600); ok(ev("STAGE.S.objs[0].prism")==5 and ev("document.querySelector('#desk .dq-fams a.on').dataset.ef")=='5','pupitre : choisir « 5 facettes » l\'applique, l\'onglet Beam reste affiché',ev("STAGE.S.objs[0].prism"))
     pg.screenshot(path=OUT+'/t138-l-pupitre.png')
     ok(not errs,'aucune erreur de script',errs[:3]); print('ÉCHECS :',bad or 'aucun'); b.close()
