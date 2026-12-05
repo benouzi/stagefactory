@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.99.0, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.99.1, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,12 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.99.1 (5 décembre) : suivi OSC, une commande par axe
+
+- grandMA3 2.5.1 n'applique qu'une propriété par commande : la position part maintenant en trois commandes (Pos X, Pos Y, Pos Z). Avant, l'axe jardin-cour restait en place.
+- Pendant un geste, seuls les axes qui changent partent ; la position finale repart deux fois une fois l'appareil immobile. Plus de quatre appareils déplacés ensemble : la position part à la fin du geste.
+- Essayé avec grandMA3 onPC 2.5.1 sur une scène d'un pont et d'un projecteur.
 
 ## 4.99.0 (5 décembre) : OSC, un bouton « Tester »
 

@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 182.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 183.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,13 +1652,13 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.99.0** (point 182 : l'OSC est reçu ET exécuté par grandMA3, lire avant le 181 ; point 179 : mur LED dans le calque Vidéo ; points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.99.1** (point 183 : une commande OSC par axe, À LIRE EN PREMIER ; point 182 : l'OSC est reçu et exécuté ; point 179 : mur LED dans le calque Vidéo ; points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
 **En attente de son retour** :
 1. **MVR-xchange vers grandMA3 onPC** : MARCHE depuis la 4.97.4 d'après lui (point 180). Reste à confirmer : Request abouti, import par Partial Show Read, ce qui se passe au deuxième envoi (doublons ?).
-2. **Suivi OSC** : reçu et exécuté par grandMA3 (point 182). Lui faire glisser un appareil pour voir le mouvement ; le texte de la fenêtre dit encore « n'a pas encore marché » : à corriger au prochain lot.
+2. **Suivi OSC** : une commande par axe depuis la 4.99.1 (point 183). Attendre son essai du glissé en direct. Demande suivante : faire suivre pan, tilt, couleur, intensité — sens à préciser.
 3. **MVR dans grandMA3 par fichier** : scène simple BONNE ; il essaie une scène plus complexe pour valider les angles (4.94), objets tournés, cercle, rideaux, deux univers.
 4. **Titan** : T1 = pas d'API web (point 171). À essayer sur une vraie console ou un T2.
 
@@ -1676,6 +1676,26 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 183. OSC : grandMA3 ne prend qu'UNE propriété par commande — 4.99.1 (5.12.2026, 22 h 33 à 22 h 57, scène « test osc »)
+
+**La méthode qui a marché, proposée par Benjamin** : « je reprends tout depuis le début, une scène test osc, un seul pont, un seul fixture, et on teste chaque étape ». À refaire ainsi dès qu'un échange avec un autre logiciel déraille : une scène minimale, un objet LOIN DU CENTRE, une étape à la fois.
+
+**Mes erreurs dans ce fil, à ne pas refaire** : (1) j'ai conclu que les trois axes étaient bons d'après l'appareil 5, qui était à X −0,06 et Y −0,25, presque au centre : l'essai ne prouvait rien ; (2) j'ai lu deux fois ses images de travers (un axe Y inversé, puis un import décalé) et bâti dessus ; (3) j'ai cru à un pivot sur un mot qu'il a retiré la minute suivante. **Ne rien déduire d'une image de vue 3D quand un chiffre ou un essai tapé peut trancher.**
+
+**Constats sur grandMA3 onPC 2.5.1.1 (un pont de 16,5 m, un Arolla Profile HP n° 1 à X 7,77 / hauteur 4,97 / 11 cm du nez de scène)** :
+- import MVR par MVR-xchange : juste ;
+- `Set Fixture 1 Property "PosX" 7.77`, puis `"PosY" -0.11`, puis `"PosZ" 4.97`, tapées une par une : aucune ne le fait bouger (les valeurs de l'import sont donc celles du MVR) ;
+- `"PosX" 2` : il va à 2 m du centre côté cour ; `"PosY" -3` : il avance de 3 m vers le public. **Axes de grandMA3 = axes du MVR : X positif à cour, Y positif au lointain, Z vers le haut, en mètres.** Pas de pivot.
+- **`Set Fixture 1 Property "PosX" 7.77 "PosY" -0.11 "PosZ" 4.97` (envoyée par OSC, puis tapée à la main) : Y et Z appliqués, X PAS appliqué** — « il reste où il est ». Benjamin : « il ne peut recevoir qu'un mouvement par commande ». La forme à plusieurs propriétés du forum (fil 8506) n'est donc pas fiable ; le System Monitor répondait pourtant « OK ».
+- C'est ce qui a fait croire, sur la grande scène, à un décalage vers cour : les X restaient ceux d'avant.
+- Le show « test osc » neuf avait sa ligne OSC revenue à No partout (Receive Command compris) : **ces réglages sont dans le show, pas dans le poste.**
+
+**Fait (`app/mvrx.js`)** : `oscCmds(o, k, axes)` — une commande par axe, la forme validée à la main. Pendant un geste, seuls les axes changés partent (toutes les 250 ms) ; au-delà de 4 appareils déplacés ensemble, rien ne part pendant le geste ; 0,8 s après le dernier mouvement d'un appareil, sa position complète repart, deux fois (`O.settle`). « Tout envoyer » : 3 commandes par appareil. Texte de la fenêtre mis à jour (essayé avec grandMA3 onPC 2.5.1, le pont ne suit pas).
+- t214 : 29 contrôles (forme à une propriété, axes changés seulement, confirmation finale, geste en six pas, six appareils d'un coup). t213 repassé. Rien d'autre.
+- **PAS VÉRIFIÉ chez lui** : le glissé en direct avec la 4.99.1 (étape 4 de son protocole), et le déplacement d'un pont (étape 5).
+
+**Sa demande suivante (22 h 57), pas commencée** : « pour la position des machines c'est bien en temps réel mais ce n'est pas le plus important, le plus important serait que les pan et tilt et couleur et intensité etc. suivent ». **Sens à lui faire préciser** (StageFactory → programmeur de grandMA3 par OSC, faisable ; grandMA3 → StageFactory, impossible avec onPC sans matériel MA puisqu'il ne sort aucun DMX).
 
 ## 182. OSC : en fait grandMA3 REÇOIT et EXÉCUTE — capture du System Monitor, 5.12.2026, 21 h 52 (aucun changement de code)
 

@@ -55,35 +55,55 @@ try:
         mm=ev("STAGE.mvrBuild().then(async r=>{const Z=await STAGE.zipLib();const x=new TextDecoder().decode(Z.unzipSync(r.bytes)['GeneralSceneDescription.xml']);return x})"); mA=re.search(r'<Fixture name="A"[^>]*><Matrix>\{[^}]*\}\{[^}]*\}\{[^}]*\}\{([^}]*)\}',mm).group(1).split(',')
         # ---- 2. la fenêtre
         ev("MVRX.open()"); pg.wait_for_function("!!document.querySelector('#oxHost')"); t=ev("document.querySelector('#modal').innerText")
-        chk('fenêtre : dit ce qui est validé (la commande) et ce qui ne l\'est pas (sa réception par OSC) ; marche à suivre grandMA3 (In & Out → OSC, Enable Input, Receive Command sur Yes)', 'pas encore marché sur un vrai grandMA3' in t and 'Tester' in t and 'Receive Command' in t and 'Enable Input' in t and 'pas l\'orientation' in t, t[-1500:])
+        chk('fenêtre : dit ce qui est validé (la commande) et ce qui ne l\'est pas (sa réception par OSC) ; marche à suivre grandMA3 (In & Out → OSC, Enable Input, Receive Command sur Yes)', 'Essayé avec grandMA3 onPC 2.5.1' in t and 'reste à sa place dans grandMA3' in t and 'Tester' in t and 'Receive Command' in t and 'Enable Input' in t and 'pas l\'orientation' in t, t[-1500:])
         chk('… 127.0.0.1 et 8000 d\'origine ; l\'appareil sans numéro est signalé', ev("[document.querySelector('#oxHost').value,document.querySelector('#oxPort').value]")==['127.0.0.1','8000'] and '1 appareil sans numéro' in t, t[-600:])
         pg.fill('#oxPort',str(OP)); pg.click('[data-mx=oscOn]'); pg.wait_for_function("!!document.querySelector('#oxOn')"); pg.wait_for_timeout(900)
         chk('ouvrir la fenêtre puis « Suivre les déplacements » : rien ne part tant que rien ne bouge', RX==[] and '0 commande' in ev("document.querySelector('#oxOn').textContent"), RX)
-        # ---- 3. un déplacement
-        ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='A');o.pos[0]=-3.25;o.pos[2]=-4;STAGE.touch&&STAGE.touch()})()"); wait(lambda: len(RX)>=1); pg.wait_for_timeout(700)
-        exp='Set Fixture %d Property "PosX" -3.25 "PosY" 4 "PosZ" %s'%(N[0],('%g'%(float(mA[2])/1000)))
-        chk('A déplacé → UNE commande, à /cmd, type chaîne : « %s »'%exp, RX==[('/cmd',',s',exp)] and not BAD, [RX,BAD])
+        # ---- 3. un déplacement. 4.99.1 : UNE COMMANDE PAR AXE (la forme à trois propriétés laissait PosX en place sur grandMA3 2.5.1.1), seulement les axes qui ont changé pendant le geste,
+        #         puis la position finale en entier, deux fois, une fois l'appareil immobile.
+        FORME=re.compile(r'^Set Fixture \d+ Property "Pos[XYZ]" -?\d+(\.\d+)?$')
+        def etat(L):          # ce qu'une console aurait retenu : la dernière valeur de chaque axe, par appareil
+            E={}
+            for a,t,c in L:
+                m=re.match(r'Set Fixture (\d+) Property "(Pos[XYZ])" (-?[\d.]+)$',c); E.setdefault(int(m.group(1)),{})[m.group(2)]=float(m.group(3))
+            return E
+        ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='A');o.pos[0]=-3.25;o.pos[2]=-4;STAGE.touch&&STAGE.touch()})()"); wait(lambda: len(RX)>=2); pg.wait_for_timeout(300); live=list(RX)
+        chk('A déplacé en X et en profondeur → pendant le geste, deux commandes, une par axe changé, rien pour la hauteur', [c for a,t,c in live]==['Set Fixture %d Property "PosX" -3.25'%N[0],'Set Fixture %d Property "PosY" 4'%N[0]] and all(a=='/cmd' and t==',s' for a,t,c in live) and not BAD, [live,BAD])
+        wait(lambda: len(RX)>=8,5); pg.wait_for_timeout(1200); fin=[c for a,t,c in RX[2:]]; zA='%g'%(float(mA[2])/1000)
+        chk('… puis, l\'appareil immobile, la position finale repart en entier, deux fois (3 axes × 2), et plus rien ensuite', fin==['Set Fixture %d Property "PosX" -3.25'%N[0],'Set Fixture %d Property "PosY" 4'%N[0],'Set Fixture %d Property "PosZ" %s'%(N[0],zA)]*2, fin)
+        chk('… toutes les commandes ont la forme validée à la main sur grandMA3 : une seule propriété', all(FORME.match(c) for a,t,c in RX), [c for a,t,c in RX if not FORME.match(c)])
         mm2=ev("STAGE.mvrBuild().then(async r=>{const Z=await STAGE.zipLib();return new TextDecoder().decode(Z.unzipSync(r.bytes)['GeneralSceneDescription.xml'])})"); m2=[float(q)/1000 for q in re.search(r'<Fixture name="A"[^>]*><Matrix>\{[^}]*\}\{[^}]*\}\{[^}]*\}\{([^}]*)\}',mm2).group(1).split(',')]
-        got=[float(q) for q in re.findall(r'"Pos[XYZ]" (-?[\d.]+)',RX[0][2])] if RX else []
-        chk('… la position envoyée est celle que le MVR donne au même appareil (mm → m, mêmes axes)', len(got)==3 and all(abs(a-b)<0.0011 for a,b in zip(got,m2)), [got,m2])
-        pg.wait_for_function("document.querySelector('#oxOn').textContent.includes('1 commande partie')"); lg=ev("document.querySelector('#oxLog').textContent"); chk('… la fenêtre compte « 1 commande partie », le journal montre la commande', exp in lg, lg[-400:])
-        # ---- 4. sans numéro : pas suivi ; sans changement : rien
-        RX.clear(); ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='C');o.pos[0]=6;STAGE.touch&&STAGE.touch()})()"); pg.wait_for_timeout(1000); chk('l\'appareil sans numéro bouge : rien ne part', RX==[], RX)
-        ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='B');o.pos[1]=6.5;STAGE.touch&&STAGE.touch()})()"); wait(lambda: len(RX)>=1); pg.wait_for_timeout(700)
-        chk('B monte à 6,5 m → une commande pour B seulement (hauteur dans PosZ)', len(RX)==1 and RX[0][2].startswith('Set Fixture %d Property "PosX" 1 "PosY" 2 "PosZ" '%N[1]) and abs(float(RX[0][2].split('"PosZ" ')[1])-6.5)<0.6, RX)
+        E=etat(RX).get(N[0],{}); got=[E.get('PosX'),E.get('PosY'),E.get('PosZ')]
+        chk('… la position retenue par la console est celle que le MVR donne au même appareil (mm → m, mêmes axes)', None not in got and all(abs(a-b)<0.0011 for a,b in zip(got,m2)), [got,m2])
+        pg.wait_for_function("document.querySelector('#oxOn').textContent.includes('8 commandes parties')"); lg=ev("document.querySelector('#oxLog').textContent"); chk('… la fenêtre compte les commandes parties, le journal les montre', 'Set Fixture %d Property "PosX" -3.25'%N[0] in lg, lg[-400:])
+        # ---- 4. sans numéro : pas suivi ; un seul axe change : une seule commande pendant le geste
+        RX.clear(); ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='C');o.pos[0]=6;STAGE.touch&&STAGE.touch()})()"); pg.wait_for_timeout(2600); chk('l\'appareil sans numéro bouge : rien ne part, ni pendant ni après', RX==[], RX)
+        ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='B');o.pos[1]=6.5;STAGE.touch&&STAGE.touch()})()"); wait(lambda: len(RX)>=1); pg.wait_for_timeout(300); l1=[c for a,t,c in RX]
+        chk('B monte à 6,5 m → une seule commande pendant le geste, pour B, sur PosZ', len(l1)==1 and l1[0].startswith('Set Fixture %d Property "PosZ" '%N[1]) and abs(float(l1[0].split('"PosZ" ')[1])-6.5)<0.6, l1)
+        wait(lambda: len(RX)>=7,5); pg.wait_for_timeout(1200); EB=etat(RX).get(N[1],{}); chk('… et sa position finale complète repart deux fois : X 1, Y 2, hauteur ~6,5', len(RX)==7 and EB.get('PosX')==1 and EB.get('PosY')==2 and abs(EB.get('PosZ',0)-6.5)<0.6, [len(RX),EB])
+        # ---- un geste qui dure : la confirmation n'arrive qu'après le dernier mouvement
+        RX.clear()
+        for i in range(6): ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='A');o.pos[0]=-3+%d*0.5;STAGE.touch&&STAGE.touch()})()"%i); pg.wait_for_timeout(300)
+        pend=[c for a,t,c in RX]; wait(lambda: len(RX)>=len(pend)+6,5); pg.wait_for_timeout(1200); EA=etat(RX).get(N[0],{})
+        chk('glissé en six pas : pendant le geste, seulement des « PosX » ; la position finale (X −0,5) est celle qui reste', len(pend)>=4 and all('"PosX"' in c for c in pend) and EA.get('PosX')==-0.5 and [c for a,t,c in RX][-3:]==['Set Fixture %d Property "PosX" -0.5'%N[0],'Set Fixture %d Property "PosY" 4'%N[0],'Set Fixture %d Property "PosZ" %s'%(N[0],zA)], [pend,EA])
+        # ---- plus de quatre appareils déplacés ensemble (un pont entier) : rien pendant le geste, tout à la fin
+        ev("AI.run('add_objects',{items:[1,2,3,4,5,6].map(i=>({type:'par-zoom',x:-6+i,y:5,z:6,name:'G'+i}))})"); pg.wait_for_timeout(1200); ev("MVRX.oscOff();MVRX.oscOn()"); pg.wait_for_timeout(500); RX.clear()
+        ev("(()=>{for(const o of STAGE.S.objs)if(/^G\\d/.test(o.name))o.pos[2]=3;STAGE.touch&&STAGE.touch()})()"); pg.wait_for_timeout(500); mid=len(RX); wait(lambda: len(RX)>=36,6); pg.wait_for_timeout(1300); EG=etat(RX)
+        chk('six appareils déplacés d\'un coup : rien pendant le geste, puis chacun reçoit sa position finale complète, deux fois (6 × 3 × 2 = 36)', mid==0 and len(RX)==36 and len(EG)==6 and all(v.get('PosY')==-3 for v in EG.values()), [mid,len(RX),EG])
+        ev("STAGE.S.objs.filter(o=>/^G\\d/.test(o.name)).forEach(o=>{o.n=0});STAGE.touch&&STAGE.touch()"); pg.wait_for_timeout(300)
         # ---- la fenêtre fermée : le suivi continue, et ne la rouvre pas
-        pg.click('#modal [data-a=close]'); pg.wait_for_timeout(300); RX.clear(); ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='A');o.pos[0]=0;STAGE.touch&&STAGE.touch()})()"); wait(lambda: len(RX)>=1); pg.wait_for_timeout(600)
-        chk('fenêtre fermée : le suivi continue, et la fenêtre ne se rouvre pas toute seule', len(RX)==1 and ev("document.querySelector('#modal').style.display")=='none', [RX,ev("document.querySelector('#modal').style.display")])
+        pg.click('#modal [data-a=close]'); pg.wait_for_timeout(300); RX.clear(); ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='A');o.pos[0]=0;STAGE.touch&&STAGE.touch()})()"); wait(lambda: len(RX)>=1); pg.wait_for_timeout(2600)
+        chk('fenêtre fermée : le suivi continue (1 commande pendant le geste + 6 de confirmation), et la fenêtre ne se rouvre pas toute seule', len(RX)==7 and ev("document.querySelector('#modal').style.display")=='none', [RX,ev("document.querySelector('#modal').style.display")])
         # ---- 7. arrêt, puis 5. préfixe, 6. tout envoyer
         ev("MVRX.open()"); pg.wait_for_function("!!document.querySelector('#oxOn')"); pg.click('[data-mx=oscOff]'); pg.wait_for_function("!document.querySelector('#oxOn')"); RX.clear()
-        ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='A');o.pos[0]=2;STAGE.touch&&STAGE.touch()})()"); pg.wait_for_timeout(900); chk('« Arrêter le suivi » : plus rien ne part', RX==[], RX)
-        pg.fill('#oxPrefix','/gma3/'); pg.click('[data-mx=oscAll]'); wait(lambda: len(RX)>=2); pg.wait_for_timeout(500)
-        chk('« Tout envoyer » avec le préfixe gma3 : une commande par appareil numéroté (2), à /gma3/cmd ; pas l\'appareil sans numéro', sorted(m[2].split(' Property')[0] for m in RX)==sorted('Set Fixture %d'%n for n in N) and all(m[0]=='/gma3/cmd' and m[1]==',s' for m in RX), RX)
+        ev("(()=>{const o=STAGE.S.objs.find(q=>q.name==='A');o.pos[0]=2;STAGE.touch&&STAGE.touch()})()"); pg.wait_for_timeout(2600); chk('« Arrêter le suivi » : plus rien ne part, pas même une confirmation', RX==[], RX)
+        pg.fill('#oxPrefix','/gma3/'); pg.click('[data-mx=oscAll]'); wait(lambda: len(RX)>=6); pg.wait_for_timeout(500)
+        chk('« Tout envoyer » avec le préfixe gma3 : trois commandes (une par axe) par appareil numéroté (2 × 3), à /gma3/cmd ; pas les appareils sans numéro', len(RX)==6 and sorted(set(m[2].split(' Property')[0] for m in RX))==sorted('Set Fixture %d'%n for n in N) and all(m[0]=='/gma3/cmd' and m[1]==',s' and FORME.match(m[2]) for m in RX), RX)
         chk('… port et préfixe gardés sur ce poste', ev("[localStorage.getItem('onex.oscPort'),localStorage.getItem('onex.oscPrefix')]")==[str(OP),'"gma3"'], ev("[localStorage.getItem('onex.oscPort'),localStorage.getItem('onex.oscPrefix')]"))
         # ---- 8. adresse refusée par la passerelle : dit, le suivi ne se met pas à mentir
         pg.fill('#oxHost','8.8.8.8'); pg.click('[data-mx=oscAll]'); pg.wait_for_function("!!document.querySelector('#oxErr')"); chk('adresse hors réseau local : l\'erreur est affichée', 'hors réseau local' in ev("document.querySelector('#oxErr').textContent"))
         pg.fill('#oxHost','127.0.0.1'); pg.fill('#oxPort','18999'); n0=ev("MVRX.O.sent"); pg.click('[data-mx=oscAll]'); pg.wait_for_function("!document.querySelector('#oxErr')"); t=ev("document.querySelector('#modal').innerText")
-        chk('console absente (personne n\'écoute) : l\'envoi part quand même, et la fenêtre rappelle que l\'OSC ne renvoie rien', ev("MVRX.O.sent")==n0+2 and 'pas encore marché' in t, t[-500:])
+        chk('console absente (personne n\'écoute) : l\'envoi part quand même, et la fenêtre rappelle que l\'OSC ne renvoie rien', ev("MVRX.O.sent")==n0+6 and 'Essayé avec grandMA3 onPC 2.5.1' in t, t[-500:])
         # ---- 4.99 : « Tester » — qui écoute sur le port ; message d'essai
         RX.clear(); pg.fill('#oxPort',str(OP)); pg.click('[data-mx=oscTest]'); pg.wait_for_function("!!document.querySelector('#oxTest')"); wait(lambda: len(RX)>=1); t=ev("document.querySelector('#oxTest').textContent")
         chk('« Tester » sur le port de la fausse console : « un programme écoute », et le message d\'essai lui arrive (/stagefactory/essai)', 'Un programme écoute sur le port UDP %d'%OP in t and len(RX)==1 and RX[0][0]=='/stagefactory/essai' and RX[0][1]==',s' and RX[0][2].startswith('Essai StageFactory'), [t,RX])
