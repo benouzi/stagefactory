@@ -1665,7 +1665,7 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 - `tools/t210.py` : 40 contrôles ; deux fausses consoles (4430 qui répond « unavailable », 4431 lancée quand on « active » le réglage).
 
 **NON VÉRIFIÉ, à lire dans son prochain journal** : que le 4431 de Titan Go 19.2 accepte `Patch/SetCurrentDmxAssignment`, `set/2/Patch/CurrentUserNumber` et `Fixtures/PatchFixturesToVacantHandles` (peut-être soumis lui aussi à une compatibilité « pre19 ») ; les trois incertitudes du point 168 restent entières.
-- **Essais de la 4.93.0** : seuls `titan.js` et `serveur.js` ont changé depuis la suite complète de la 4.92 : les 25 essais qui passent par la passerelle + t182 repassés sur le dist final : 26 sur 26 bons. Suite entière non relancée. Livrée le 5.12.2026 vers 10 h 45.
+- **Essais de la 4.93.0** : seuls `titan.js` et `serveur.js` ont changé depuis la suite complète de la 4.92 : les 25 essais qui passent par la passerelle + t182 repassés sur le dist final : 26 sur 26 bons. Suite entière non relancée. Livrée le 5.12.2026 à 9 h 55 (commit d172dc6).
 
 ## 169. Sélection sur le plan : le calque du dessus gagne ; premier essai réel de Titan — 4.92.0 (5.12.2026, 0 h 05, capture du plan avec le panneau Calques : « toujours ce problème de sélection, le calque lumière est en haut et c'est pourtant la structure que je sélectionne en cliquant »)
 
