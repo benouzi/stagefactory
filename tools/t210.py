@@ -19,6 +19,8 @@ open(LIBD+'/Acme_TestSpot.d4','w').write(D4('Acme','TestSpot',[('Standard, 6 DMX
 open(LIBD+'/Generic_Dimmer.d4','w').write(D4('Generic','Dimmer',[('1 DMX',1,'<Attribute ID="Dimmer" ChannelOffset="1"/>')]))
 open(LIBD+'/Generic_RGB Par.d4','w').write(D4('Generic','RGB Par',[('3 DMX',3,'<Attribute ID="Dimmer" ChannelOffset="1"/>'),('5 DMX',5,'<Attribute ID="Dimmer" ChannelOffset="1"/>')]))
 KNOWN={('Acme','TestSpot','Standard, 6 DMX'),('Acme','TestSpot','Extended, 8 DMX'),('Generic','Dimmer','1 DMX'),('Generic','RGB Par','3 DMX'),('Generic','RGB Par','5 DMX')}
+# la réponse EXACTE reçue par Benjamin le 5.12.2026 (Titan Go 19.2 pas lancé ou pas fini de démarrer) : le service web répond, le moteur Titan non
+MOTEUR=json.dumps({'type':'https://api.avolites.com','title':'Titan is unavailable.','status':500,'detail':'We were unable to connect to the Titan engine at this time, please check that the lighting console has started and is running correctly.'})
 TI={'fx':[],'addr':None,'un':None,'calls':[],'mode':'ok','next':2000}
 class H(BaseHTTPRequestHandler):
     def log_message(s,*a): pass
@@ -26,6 +28,7 @@ class H(BaseHTTPRequestHandler):
         d=body.encode() if isinstance(body,str) else body; s.send_response(code); s.send_header('content-type',ct); s.send_header('content-length',str(len(d))); s.end_headers(); s.wfile.write(d)
     def do_GET(s):
         u=urllib.parse.urlsplit(s.path); q=dict(urllib.parse.parse_qsl(u.query,keep_blank_values=True)); TI['calls'].append(['GET',u.path,q])
+        if TI['mode']=='moteur': return s.out(500,MOTEUR)
         if u.path=='/titan/get/System/SoftwareVersion': return s.out(200,'"18.1.2"')
         if u.path=='/titan/handles/Fixtures': return s.out(200,json.dumps([{'titanId':f['id'],'type':'fixtureHandle','userNumber':f['un'],'legend':f['nm']} for f in TI['fx']]))
         if u.path=='/titan/script/2/Patch/SetCurrentDmxAssignment':
@@ -39,12 +42,15 @@ class H(BaseHTTPRequestHandler):
         s.out(404,json.dumps({'error':'unknown'}))
     def do_POST(s):
         b=s.rfile.read(int(s.headers.get('content-length',0))).decode(); TI['calls'].append(['POST',s.path,b])
+        if TI['mode']=='moteur': return s.out(500,MOTEUR)
         if s.path=='/titan/set/2/Patch/CurrentUserNumber':
             if TI['mode']=='nonum': return s.out(400,json.dumps({'error':'Cannot convert value to AcwUserNumber'}))
             TI['un']=b; return s.out(200,'')
         s.out(404,json.dumps({'error':'unknown'}))
 srv=HTTPServer(('127.0.0.1',TP),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
-env=dict(os.environ,APPDATA='/tmp/appdata210',PORT=str(PORT),ARTNET_PORT='16510',SACN_PORT='15610',TITAN_LIB=LIBD,TITAN_PORT=str(TP))
+WD='/tmp/titanwebapi210'; os.system('rm -rf %s; mkdir -p %s/19.2.104.5'%(WD,WD))
+open(WD+'/19.2.104.5/WebAPIService.dll.config','w').write('<?xml version="1.0" encoding="utf-8"?>\n<configuration><appSettings>\n<add key="webapi.enabled" value="true" />\n<add key="webapi.port" value="4430" />\n<add key="webapi.pre19Compatibility" value="false" />\n</appSettings></configuration>')
+env=dict(os.environ,TITAN_WEBAPI_DIR=WD,TITAN_DIAG_PROCS='explorer.exe,WebAPIService.exe',APPDATA='/tmp/appdata210',PORT=str(PORT),ARTNET_PORT='16510',SACN_PORT='15610',TITAN_LIB=LIBD,TITAN_PORT=str(TP))
 g=subprocess.Popen(['node',GW,'--no-open'],env=env,stdout=open('/tmp/t210.log','w'),stderr=subprocess.STDOUT); time.sleep(2.5)
 try:
   with sync_playwright() as p:
@@ -54,6 +60,7 @@ try:
     # ---- 1. la passerelle
     j=ev(CALL,{'host':'exemple.test','calls':[{'path':'/titan/get/System/SoftwareVersion'}]}); chk('passerelle : un nom de machine est refusé (IP en chiffres ou localhost seulement), rien ne part', 'adresse IP' in (j.get('error') or '') and not TI['calls'], j)
     j=ev(CALL,{'host':'127.0.0.1','calls':[{'path':'/autre/chose'},{'path':'/titan/get/System/SoftwareVersion'}]}); chk('passerelle : un chemin hors /titan/ est refusé, le suivant passe', j['results'][0].get('err')=='chemin refusé' and j['results'][1]['status']==200 and '18.1.2' in j['results'][1]['body'] and len(TI['calls'])==1, j)
+    j=ev(CALL,{'host':'10.239.208.284','calls':[{'path':'/titan/get/System/SoftwareVersion'}]}); chk('passerelle : « 10.239.208.284 » (la faute de frappe de Benjamin) → le nombre trop grand est nommé', '284' in (j.get('error') or '') and '0 à 255' in j['error'], j)
     TI['calls'].clear()
     # ---- le projet : 3 lyres importées de Titan (2 patchées en « Standard », 1 sans adresse), 1 projecteur générique patché
     ev("AI.run('new_project',{name:'Patch Titan',plein_air:true})"); pg.wait_for_timeout(400)
@@ -106,6 +113,16 @@ try:
     # ---- 8. la console refuse le réglage du numéro : les appareils passent, et c'est dit
     TI['mode']='nonum'; TI['un']=None; pg.click('#modal [data-a=close]'); ev("TITAN.open()"); pg.wait_for_function("!!document.querySelector('#tiWin')"); pg.wait_for_timeout(300); pg.click('[data-ti=all]'); pg.wait_for_function("document.querySelector('#tiSum') && document.querySelector('#tiSum').textContent.includes('acceptés')"); sm=ev("document.querySelector('#tiSum').textContent")
     chk('numéro refusé par la console : les 3 appareils sont patchés quand même, et le bilan dit que Titan a numéroté lui-même', len(TI['fx'])==3 and all(f['un'] is None for f in TI['fx']) and 'numéros n\'ont pas été pris' in sm, sm)
+    # ---- 8 bis. le service web d'Avolites répond, mais Titan n'est pas lancé (le cas réel de Benjamin)
+    TI['mode']='moteur'; TI['fx'].clear(); pg.click('#modal [data-a=close]'); ev("TITAN.open()"); pg.wait_for_function("!!document.querySelector('#tiWin')"); pg.click('[data-ti=test]'); pg.wait_for_function("document.querySelector('#tiVer').textContent.length>3"); vt=ev("document.querySelector('#tiVer').textContent")
+    chk('« Titan is unavailable » : le logiciel dit que le service répond mais que Titan n\'est pas joignable, et quoi faire (plus « pas de réponse »)', 'Titan lui-même n\'est pas joignable' in vt and 'Lance Titan Go' in vt and 'Pas de réponse' not in vt, vt)
+    pg.wait_for_function("!!document.querySelector('#tiDiag')"); dg=ev("document.querySelector('#tiDiag').textContent")
+    chk('… constat sur le poste : Titan pas lancé (aucun « Titan.exe »), service web 19.2.104.5 activé sur le port 4430', 'Titan n\'est pas lancé sur cet ordinateur' in dg and '19.2.104.5' in dg and 'activé, port 4430' in dg, dg)
+    chk('… et le réglage « webapi.pre19Compatibility = false » est signalé, avec le fichier à modifier et la marche à suivre (rien n\'est modifié par le logiciel)', 'webapi.pre19Compatibility' in dg and '« false »' in dg and 'WebAPIService.dll.config' in dg and 'administrateur' in dg and 'value="false"' in open(WD+'/19.2.104.5/WebAPIService.dll.config').read(), dg)
+    chk('… le constat est aussi dans le journal à copier', 'webapi.pre19Compatibility=false' in ev("document.querySelector('#tiLog').textContent") and 'Titan.exe : pas trouvé' in ev("document.querySelector('#tiLog').textContent"))
+    TI['calls'].clear(); pg.click('[data-ti=all]'); pg.wait_for_function("!!document.querySelector('#tiSum')"); sm=ev("document.querySelector('#tiSum').textContent"); npatch=len([c for c in TI['calls'] if 'PatchFixturesToVacantHandles' in c[1]])
+    chk('… envoi dans cet état : arrêt au premier appareil, même explication, rien d\'annoncé comme envoyé', npatch==1 and 'Lance Titan Go' in sm and '0 appareil accepté' in sm and not TI['fx'], [npatch,sm])
+    TI['mode']='ok'
     # ---- 9. console éteinte
     srv.shutdown(); srv.server_close(); pg.click('#modal [data-a=close]'); ev("TITAN.open()"); pg.wait_for_function("!!document.querySelector('#tiWin')"); pg.click('[data-ti=test]'); pg.wait_for_function("document.querySelector('#tiVer').textContent.length>3")
     chk('console éteinte : « Pas de réponse », avec le motif', 'Pas de réponse' in ev("document.querySelector('#tiVer').textContent") and 'refusée' in ev("document.querySelector('#tiVer').textContent"), ev("document.querySelector('#tiVer').textContent"))

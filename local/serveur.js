@@ -32,7 +32,8 @@ function titanRoute(req, res){
   const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
   if (req.method !== 'POST') return jsonOut(res, 405, { error: 'POST attendu' });
   bodyOf(req).then(async b => { const host = String(b.host || '').trim(), calls = Array.isArray(b.calls) ? b.calls.slice(0, 60) : [];
-    const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host); if (host !== 'localhost' && !(ip && ip.slice(1).every(n => +n <= 255))) return jsonOut(res, 200, { error: 'Adresse de la console : une adresse IP en chiffres (par exemple 192.168.1.30), ou localhost.' });
+    const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host); if (ip && !ip.slice(1).every(n => +n <= 255)) return jsonOut(res, 200, { error: `« ${host} » n'est pas une adresse IP : chaque nombre va de 0 à 255 (${ip.slice(1).filter(n => +n > 255).join(', ')} est trop grand).` });
+    if (host !== 'localhost' && !(ip && ip.slice(1).every(n => +n <= 255))) return jsonOut(res, 200, { error: 'Adresse de la console : une adresse IP en chiffres (par exemple 192.168.1.30), ou localhost.' });
     const out = []; for (const c of calls){ const pth = String(c.path || ''), m = c.m === 'POST' ? 'POST' : 'GET'; if (!/^\/titan\/[\w\-./%?&=+,:~!*'()@]*$/.test(pth) || pth.length > 2000){ out.push({ err: 'chemin refusé' }); if (b.stop) break; continue; }
       const t0 = Date.now(), r = await new Promise(ok => { const data = m === 'POST' ? Buffer.from(String(c.body ?? '')) : null;
         const q = http.request({ host: host === 'localhost' ? '127.0.0.1' : host, port: TITAN_PORT, path: pth, method: m, timeout: 8000, headers: data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {} }, rs => { const ch = []; let n = 0; rs.on('data', d => { n += d.length; if (n < 4e6) ch.push(d); }); rs.on('end', () => ok({ status: rs.statusCode, body: Buffer.concat(ch).toString('utf8') })); rs.on('error', e => ok({ err: e.message })); });
@@ -40,6 +41,21 @@ function titanRoute(req, res){
       /* le corps complet sert à compter (liste des poignées) ; on n'en renvoie qu'un extrait, avec le nombre d'identifiants qu'il contient */
       const body = r.body || ''; out.push({ status: r.status, err: r.err, ms: Date.now() - t0, len: body.length, ids: (body.match(/"titanId"/g) || []).length, body: body.slice(0, 1500) }); if (b.stop && (r.err || !(r.status >= 200 && r.status < 300))) break; }
     jsonOut(res, 200, { port: TITAN_PORT, results: out }); }); }
+/* 4.92 — premier essai réel (Benjamin, Titan Go 19.2, 5.12.2026) : « Titan is unavailable — unable to connect to the Titan engine ». Pour comprendre SUR SON POSTE, en lecture seule :
+   - Titan (le moteur) tourne-t-il ? Processus « Titan.exe » (forum Avolites : le moteur apparaît sous ce nom dans le gestionnaire des tâches) ;
+   - depuis Titan 19, l'API web du port 4430 est un service à part, réglé par Program Files\Avolites\WebAPI\<version>\WebAPIService.dll.config : webapi.enabled, webapi.port, webapi.pre19Compatibility
+     (relevé sur un poste Titan 19.2 par l'auteur d'un outil tiers, github.com/thomasshepley/SLAPP ; notes de version 19.2 citées : « Older call types can now be accessed by setting 'pre19Compatibility' to true in the config file »).
+   Rien n'est modifié : on lit, on dit. TITAN_WEBAPI_DIR et TITAN_DIAG_PROCS servent aux essais. */
+function titanDiag(req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  const out = { win: process.platform === 'win32', cfg: [], engine: null, procs: [] }, dirs = process.env.TITAN_WEBAPI_DIR ? [process.env.TITAN_WEBAPI_DIR] : [process.env['ProgramFiles'], process.env['ProgramFiles(x86)']].filter(Boolean).map(b => path.join(b, 'Avolites', 'WebAPI'));
+  for (const d of dirs){ let l = []; try { l = fs.readdirSync(d); } catch (_){ continue; } for (const v of l) for (const f of ['WebAPIService.dll.config', 'WebAPIService.exe.config']){ const fp = path.join(d, v, f); let t; try { t = fs.readFileSync(fp, 'utf8'); } catch (_){ continue; }
+      const k = n => { const m = new RegExp('key="' + n.replace(/\./g, '\\.') + '"\\s+value="([^"]*)"', 'i').exec(t); return m ? m[1] : null; }; out.cfg.push({ file: fp, ver: v, enabled: k('webapi.enabled'), port: k('webapi.port'), pre19: k('webapi.pre19Compatibility') }); } }
+  const done = names => { if (names){ out.engine = names.some(n => /^Titan\.exe$/i.test(n)); out.procs = [...new Set(names.filter(n => /titan|avolites|webapi/i.test(n)))].slice(0, 20); } jsonOut(res, 200, out); };
+  if (process.env.TITAN_DIAG_PROCS != null) return done(process.env.TITAN_DIAG_PROCS.split(',').filter(Boolean));
+  if (!out.win) return done(null);
+  exec('tasklist /FO CSV /NH', { timeout: 7000, windowsHide: true }, (e, so) => done(e ? null : String(so).split(/\r?\n/).map(l => (l.split('","')[0] || '').replace(/"/g, '')).filter(Boolean)));
+}
 function aiRoute(p, req, res){
   const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
   const c = cfgRead();
@@ -270,6 +286,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/venues') return venueRoute(p, req, res);
   if (p.startsWith('/api/ai/')) return aiRoute(p, req, res);
   if (p === '/api/titan/call') return titanRoute(req, res);
+  if (p === '/api/titan/diag') return titanDiag(req, res);
   if (p.startsWith('/api/img/')) return imgRoute(p, req, res);
   if (p.startsWith('/api/mcp/')) return mcpRoute(p, req, res);
   if (p.startsWith('/api/ndi/')) return ndiRoute(p, req, res);

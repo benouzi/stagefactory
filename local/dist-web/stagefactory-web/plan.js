@@ -395,15 +395,18 @@ export function initPlan(A, ST){
   const world = e => { const r = cv.getBoundingClientRect(), u = (e.clientX - r.left - P.ox) / P.s, v = (e.clientY - r.top - P.oy) / P.s; return CP() ? [u, -v] : [u, v]; };          // en coupe : [profondeur z, hauteur y]
   function hit(x, z){
     if (CP()) return hitC(x, z);
-    const objs = ST.S.objs, R = Math.max(.45, SYM() * .55); let best = null, bd = 1e9;
+    /* 4.92 — Benjamin, 5.12.2026, 0 h 05 : « le calque lumière est en haut et c'est pourtant la structure que je sélectionne ». Entre deux objets sous le clic, on prenait le plus PROCHE.
+       Or un praticable (ou tout objet à emprise) est à distance 0 partout sur sa surface : il passait devant le projecteur posé ou accroché au-dessus de lui, puis le pont — au-dessus du
+       praticable dans les calques — prenait le clic. Maintenant : d'abord le calque du dessus (ordre du panneau « Calques », celui du dessin), et seulement à calque égal le plus proche. */
+    const objs = ST.S.objs, R = Math.max(.45, SYM() * .55), RK = window.LAYERS && LAYERS.rank ? new Map(LAYERS.order().map((id, i) => [id, i])) : null, rk = o => RK ? (RK.get(LAYERS.ofObj(o)) ?? 0) : 0; let best = null, bd = 1e9, bk = -1, far = null, fd = 1e9, fk = -1; const TIGHT = Math.min(R, SYM() * .55);          /* un symbole ponctuel (projecteur, enceinte) ne passe devant ce qui est dessous que si l'on clique SUR lui ; sa marge de confort (45 cm) ne sert que s'il n'y a rien d'autre sous le clic */
     for (const o of objs){ if (hidP(o) || lockP(o)) continue; const t = ST.typeOf(o); let d = Math.hypot(o.pos[0] - x, o.pos[2] - z), r = R;
       if (t.cat === 'str' && t.fp){ d = Math.hypot(o.pos[0] - x, o.pos[2] - z); r = Math.max(.3, Math.min(t.fp[0], t.fp[1]) / 2); }
       if (t.kind === 'circtruss' && ST.CERC){ const I = ST.CERC.info(o); d = Math.abs(d - I.R); r = I.sec / 2 + .12; }
       else if (t.kind === 'drape' && o.hang === 'cercle' && o.arcR > 0){ d = Math.abs(d - o.arcR); r = .06; }          /* 4.84 : un rideau en arc se prend sur son arc, pas sur toute la largeur de son tissu */          /* 4.82 : un cercle se prend par son anneau, pas par son centre (ce qui est dedans reste cliquable) */
       else if (t.kind === 'prim'){ const z2 = o.size || t.size; r = Math.max(.3, Math.min(z2[0], z2[1]) / 2); }
       else if (t.cat === 'str' && (o.size || o.len || t.kind === 'ledwall')){ const a = (o.yaw || 0) * Math.PI / 180, dx = x - o.pos[0], dz = z - o.pos[2], lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), hw = (o.len || (o.size ? o.size[0] : t.kind === 'ledwall' && ST.LED && ST.LED.info ? ST.LED.info(o).w : 1)) / 2          /* 4.79.1 : un mur LED n'a ni longueur ni taille à lui (sa largeur vient de ses dalles) — lire o.size[0] faisait échouer tout clic sur le plan dès qu'un mur LED était dans le projet */, hd = t.kind === 'screen' ? .25 : (o.size ? o.size[1] / 2 : .2); d = Math.max(Math.abs(lx) - hw, Math.abs(lz) - hd, 0); r = .15; }
-      if (d <= r && d < bd){ bd = d; best = o; } }
-    return best;
+      if (d <= r){ const k = rk(o); if (d <= (r === R ? TIGHT : r)){ if (k > bk || (k === bk && d < bd)){ bk = k; bd = d; best = o; } } else if (k > fk || (k === fk && d < fd)){ fk = k; fd = d; far = o; } } }
+    return best || far;
   }
   // Outil du plan : 'sel' (flèche, par défaut) — glisser dans le vide trace un cadre de sélection ; 'pan' (main) — glisser déplace la vue.
   // La vue se déplace aussi au bouton du milieu, ou en tenant Espace. Au doigt, glisser déplace toujours la vue.

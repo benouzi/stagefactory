@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.91.0, 4 décembre 2026)
+# StageFactory — Alpha 1 (version 4.92.0, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,22 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## Corrections de la 4.92.0 (5 décembre) : sur le plan, le clic prend l'objet du calque du dessus ; Titan, après le premier essai
+
+Benjamin, 0 h 05 : « toujours ce problème de sélection, le calque lumière est en haut et c'est pourtant la structure que je sélectionne en cliquant ».
+
+- **Cause 1.** Entre deux objets sous le clic, le plan prenait le plus proche. Un praticable compte comme « à distance zéro » sur toute sa surface : il passait devant le projecteur posé ou accroché au-dessus de lui. Et comme le pont est au-dessus du praticable dans les calques, c'est le pont qui prenait le clic.
+- **Cause 2.** Quand un pont ou une structure est déjà choisi, ses poignées du plan (deux flèches, un anneau) prenaient le clic avant le projecteur placé dessous.
+- **Maintenant** : c'est le calque du dessus qui gagne, dans l'ordre du panneau « Calques ». À calque égal, le plus proche. Un projecteur cliqué sur son symbole passe aussi devant les poignées d'un pont ; juste à côté, la poignée se prend comme avant.
+- Ce qui est dessous reste cliquable à côté : le pont entre deux projecteurs, le praticable à côté d'un projecteur.
+- Si tu descends le calque Lumière sous « Ponts et structures », le même clic prend le pont : l'ordre des calques décide.
+
+**Envoi à Titan : après le premier essai réel** (Titan Go 19.2)
+
+- Quand la console répond « Titan is unavailable », le logiciel le dit clairement : le service web d'Avolites tourne, mais Titan lui-même n'est pas joignable. Il faut lancer Titan Go et attendre la fin de son démarrage.
+- La fenêtre affiche alors un **constat sur le poste** : Titan est-il lancé, et comment le service web d'Avolites est réglé. Si le réglage `webapi.pre19Compatibility` ne vaut pas `true`, elle donne le fichier à modifier et la marche à suivre. Le logiciel ne modifie rien dans Titan.
+- Une adresse IP mal tapée est expliquée (quel nombre est trop grand).
 
 ## Nouveautés et correction de la 4.91.0 (4 décembre) : patch envoyé à Titan, MVR complet, travée qui suit
 
