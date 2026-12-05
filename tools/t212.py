@@ -25,7 +25,7 @@ try:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); pg=b.new_page(viewport={'width':1500,'height':900}); pg.set_default_timeout(120000); errs=[]; seen=[]
     pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('response',lambda r: '/api/lib/gdtf/' in r.url and r.request.method in ('GET','POST') and 'gdtf/get' not in r.url and seen.append(r.text()))
     def openlib():
-        pg.goto('http://localhost:%d/'%PORT); pg.wait_for_function("window.STAGE && window.FLIB && document.querySelector('#loader').style.display==='none'"); pg.evaluate("document.querySelector('#modal').style.display='none'"); pg.wait_for_timeout(1200)
+        pg.goto('http://localhost:%d/'%PORT); pg.wait_for_function("window.STAGE && window.FLIB && document.querySelector('#loader').style.display==='none'"); pg.evaluate("document.querySelector('#modal').style.display='none'"); pg.wait_for_function("!!document.querySelector('#dvRoot .dv-shell') || localStorage.getItem('onex.dv')==='false'"); pg.wait_for_timeout(1200)          # 4.96 : sur une machine lente, les panneaux n'étaient pas prêts au bout de 1,2 s et la fenêtre ouverte trop tôt restait cachée
         pg.evaluate("FLIB.toggle(true)"); pg.wait_for_timeout(600); pg.click('[data-ltab=gdtf]'); pg.wait_for_function("!FLIB.L.busy && (!!document.querySelector('#libU') || !!FLIB.L.gdtf)"); pg.wait_for_timeout(300)
     ev=pg.evaluate; F="(u)=>fetch(u).then(r=>r.json())"
     # ---- 1. sans cocher

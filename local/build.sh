@@ -2,7 +2,7 @@
 # Assemble la version locale (PC / Mac) à partir des fichiers de l'application.
 set -e
 D=/home/claude/local/dist/StageFactory; NM=/home/claude/npmx/node_modules; rm -rf /home/claude/local/dist; mkdir -p $D/app/lib/three/build $D/app/lib/three/examples/jsm $D/app/lib/three-mesh-bvh $D/app/lib/fflate $D/app/lib/pdfjs $D/app/vendor
-cp /home/claude/app/{index.html,journal.js,retours.js,depart.js,alpha.json,licences.txt,disque.js,stage.js,app.js,plan.js,rig.js,dmx.js,audio.js,ai.js,desk.js,prog.js,cine.js,lib.js,titan.js,led.js,cercle.js,rideau.js,ledcfg.js,plugins.js,files.js,venue.js,cad.js,wins.js,view.js,parc.js,dock.js,ponts.js,scenes.js,video.js,import3d.js,layers.js,objlist.js,libwin.js,panels.js,drawer.js,decor.js,catalog.js,draw.js,render.js,truss-data.js,thumbs.js,gdtf3d.js,catalog-data.js,decor-list.js,publish.js,linearray.js,la-data.js,sceno-core.js,sceno-props.js,scene-data.json} $D/app/
+cp /home/claude/app/{index.html,journal.js,retours.js,depart.js,alpha.json,licences.txt,disque.js,stage.js,app.js,plan.js,rig.js,dmx.js,audio.js,ai.js,desk.js,prog.js,cine.js,lib.js,titan.js,mvrx.js,led.js,cercle.js,rideau.js,ledcfg.js,plugins.js,files.js,venue.js,cad.js,wins.js,view.js,parc.js,dock.js,ponts.js,scenes.js,video.js,import3d.js,layers.js,objlist.js,libwin.js,panels.js,drawer.js,decor.js,catalog.js,draw.js,render.js,truss-data.js,thumbs.js,gdtf3d.js,catalog-data.js,decor-list.js,publish.js,linearray.js,la-data.js,sceno-core.js,sceno-props.js,scene-data.json} $D/app/
 cp -r /home/claude/app/plugins $D/app/          # 4.76 : les modules livrés avec le logiciel (LED by garageCube, module d'exemple)
 # 4.79 : le lecteur DWG est un module livré, dans son dossier, avec sa licence (GPL-3.0) ; sa bibliothèque LibreDWG vient de node_modules
 mkdir -p $D/app/plugins/dwg-libredwg/dist $D/app/plugins/dwg-libredwg/wasm; cp $NM/@mlightcad/libredwg-web/dist/libredwg-web.js $D/app/plugins/dwg-libredwg/dist/; cp $NM/@mlightcad/libredwg-web/wasm/libredwg-web.js $NM/@mlightcad/libredwg-web/wasm/libredwg-web.wasm $D/app/plugins/dwg-libredwg/wasm/
@@ -22,7 +22,7 @@ s2=s2.replace('<script type="importmap">','<script>window.ONEX_LIBS = { fflate: 
 s2=re.sub(r'<link[^>]+fonts\.googleapis[^>]*>','',s2); s2=re.sub(r'<link[^>]+fonts\.gstatic[^>]*>','',s2)
 open(p,'w').write(s2)
 PY
-cp /home/claude/local/serveur.js /home/claude/local/mcp.js /home/claude/local/ndi.js /home/claude/local/migr.html $D/; mkdir -p $D/coque; cp /home/claude/local/coque/main.js /home/claude/local/coque/preload.js /home/claude/local/coque/package.json $D/coque/;   # coque = la fenêtre StageFactory (Electron) ; migr.html = reprise des réglages de l'ancienne fenêtre
+cp /home/claude/local/serveur.js /home/claude/local/mcp.js /home/claude/local/ndi.js /home/claude/local/mvrx.js /home/claude/local/migr.html $D/; mkdir -p $D/coque; cp /home/claude/local/coque/main.js /home/claude/local/coque/preload.js /home/claude/local/coque/package.json $D/coque/;   # coque = la fenêtre StageFactory (Electron) ; migr.html = reprise des réglages de l'ancienne fenêtre
  [ -f /home/claude/local/mcp-tools.json ] && cp /home/claude/local/mcp-tools.json $D/
 printf '@echo off\r\ntitle StageFactory\r\ncd /d "%%~dp0"\r\nwhere node >nul 2>nul\r\nif errorlevel 1 (\r\n  echo Node.js n est pas installe sur ce PC.\r\n  echo Installe la version LTS depuis https://nodejs.org puis relance ce fichier.\r\n  start "" https://nodejs.org\r\n  pause\r\n  exit /b 1\r\n)\r\nnode serveur.js\r\npause\r\n' > $D/Lancer-Windows.bat
 cat > $D/Lancer-Mac.command <<'SH'

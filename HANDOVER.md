@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 168 à 172.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 174.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1650,27 +1650,71 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 4. 16 h 03, capture d'un gril où les tés se chevauchent : « pont à plusieurs travées c'est bien mais il faut que ça reste réaliste, s'il n'y a pas la place pour mettre les angles on ne peut pas ajouter plus de travées ».
 5. 16 h 09 : « et pourquoi je ne peux pas choisir le modèle pour l'assistant IA ? » — répondu : champ texte « Modèle » dans ⚙ ; promis : une vraie liste des modèles que sa clé peut utiliser (demandée à l'API), champ libre en secours.
 
-## ► REPRISE — où on en est le 5.12.2026 à 15 h (Benjamin passe dans une autre conversation)
+## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.95.0.** Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.97.0** (4.96.0 livrée une demi-heure avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
-**Ce que Benjamin a dit en partant** : « 13 min pour répondre à ça c'est long ». Il demandait une case « se souvenir » ; j'ai tout fait (code, essais, build, pack) avant de lui répondre. **Dans la prochaine conversation : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire.** La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
+**Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
-**En attente de son retour (ne rien toucher avant)** :
-1. **MVR dans grandMA3 onPC** : premier import réel BON sur une scène simple (« tout fonctionnait à part les angles ») ; angles ajoutés en 4.94 ; il essaie une scène plus complexe pour valider (objets tournés, cercle, rideaux, appareils avec / sans GDTF, deux univers).
-2. **Titan** : il a un T1 → pas d'API web (point 171). À essayer sur une vraie console ou un T2 ; demander alors le journal (« Copier le journal »). Aucun de nos appels de patch n'a encore atteint un moteur Titan (incertitudes au point 168).
+**En attente de son retour** :
+1. **MVR-xchange vers grandMA3 onPC** (point 173) : premier essai réel à venir. Lui demander le journal de la fenêtre. Incertain : découverte sur le même PC, ce que grandMA3 fait du fichier après Request, fusion au deuxième envoi.
+2. **Suivi OSC** (point 174) : idem, avec le « Journal OSC » et le System Monitor de grandMA3. La commande vient d'un forum.
+3. **MVR dans grandMA3 par fichier** : scène simple BONNE ; il essaie une scène plus complexe pour valider les angles (4.94), objets tournés, cercle, rideaux, deux univers.
+4. **Titan** : T1 = pas d'API web (point 171). À essayer sur une vraie console ou un T2.
 
 **Proposé, sans réponse (à reproposer en points numérotés, ne pas faire d'office)** :
 - écrire dans la fenêtre Titan « pas d'API avec un T1 » et retirer le conseil de modifier `Titan Go.dll.config` dans ce cas ;
-- feuille de patch (CSV / impression) aux noms Titan exacts, pour patcher à la main ;
-- « Envoyer à grandMA3 » par MVR-xchange ; suivi en direct des positions par OSC (point 171 C) ;
+- feuille de patch (CSV / impression) aux noms Titan exacts ;
 - chiffrer le mot de passe GDTF Share (DPAPI / trousseau) ;
-- envoyer aussi légendes et groupes à Titan ; lire le patch depuis Titan ; exporter la salle et les VP (Projector) dans le MVR ;
-- plus anciennes : scan de salle au téléphone (attend sa réponse : photo, AR, ou les deux ; version web en https ?), mur LED qui éclaire la salle, etc. (voir les points 162 à 166).
+- envoyer aussi légendes et groupes à Titan ; lire le patch depuis Titan ; exporter la salle et les VP dans le MVR ;
+- la fenêtre des bibliothèques ouverte avant que les panneaux soient prêts reste cachée (point 174, fin) ;
+- suites possibles de 173 / 174, selon son essai : recevoir un MVR de grandMA3 (la liste des fichiers annoncés existe déjà : `remote`), envoyer aussi l'orientation, renvoyer le MVR tout seul à chaque changement ;
+- plus anciennes : scan de salle au téléphone (attend sa réponse), mur LED qui éclaire la salle, etc. (points 162 à 166).
 
-**À faire au premier lot suivant** : relancer la suite complète (dernière : 4.92 ; depuis, seulement des séries ciblées). Le texte du site (`docs/site-alpha/textes.md`) dit encore « contenu d'essai » → projet Claude « Site web ».
+**À faire au premier lot suivant** : relancer la suite complète (dernière : 4.92). Le texte du site (`docs/site-alpha/textes.md`) dit encore « contenu d'essai » → projet Claude « Site web ».
 
-**Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer (catalogues des marques) ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+**Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
+
+**Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 174. Positions suivies en direct dans grandMA3, par OSC — 4.97.0 (5.12.2026, même demande que le point 173 : le « 4 »)
+
+**Lu le 5.12.2026** :
+- help.malighting.com/grandMA3/2.0 et 2.1, « OSC » : toute la ligne de commande est accessible à l'adresse `/cmd`, type `s` ; avec un préfixe : `/<préfixe>/cmd` ; il faut « Receive Command » sur Yes (réglage à part de « Receive »). Page « QLab » : port 8000 d'origine. Un outil tiers (ma3-osc) : « Receive Command » est sur No d'origine, « Enable Input » nécessaire.
+- forum.malighting.com, fil 8506 (juin 2023) : `Set Fixture 1 Property "PosX" -2.5 "PosY" 3 "PosZ" 8 "RotX" 0 "RotY" 0 "RotZ" 45`. **C'est un message de forum, pas le manuel.**
+- un projet tiers (gma3-mcp, relevé sur onPC 2.5.1) : X positif à jardin (« stage left »), Y positif au lointain, Z vers le haut ; mètres et degrés. Un autre (grandmcp) : `rotX 0` = suspendu, `rotX 180` = posé au sol.
+
+**Fait** :
+- `local/serveur.js` : route `/api/osc/send` (`{ host, port, msgs: [{ addr, s }] }`), UDP, un message OSC par commande (adresse, `,s`, texte, chacun complété à un multiple de 4). Hôte : IPv4 d'un réseau privé ou de ce poste ; port 1024 à 65535 ; adresse `/[\w\-/]+` ; texte d'une seule ligne, 600 caractères au plus ; 200 messages par demande ; origine locale.
+- `app/mvrx.js` : bloc « Suivi en direct des positions (OSC) » dans la même fenêtre, que MVR-xchange soit en marche ou non. `O` (hôte, port, préfixe gardés : `onex.oscHost`, `onex.oscPort`, `onex.oscPrefix`). À la mise en marche : relevé des positions SANS rien envoyer ; puis toutes les 250 ms, une commande pour chaque appareil numéroté dont la position a changé : `Set Fixture <n> Property "PosX" <x> "PosY" <y> "PosZ" <z>`, en mètres, au millimètre, avec les axes du MVR (`[x, -z, y]` de `posOf`, comme `a2m`). « Tout envoyer » : tous les appareils numérotés. Erreur de la passerelle → le suivi s'arrête et le dit.
+- **Choix** : seule la position part. L'orientation (RotX / RotY / RotZ) n'est pas envoyée : l'ordre des angles de grandMA3 n'est pas documenté, et l'import MVR a déjà posé les appareils dans le bon sens.
+- La fenêtre ne se rouvre plus toute seule (`shown()` : à l'écran, et c'est bien elle), et garde ce qui est en cours de saisie quand elle se redessine.
+- `tools/t214.py` : 20 contrôles, avec une fausse console (une prise UDP qui lit l'OSC). La position envoyée est comparée à celle que le MVR donne au même appareil.
+
+**PAS VÉRIFIÉ** : que grandMA3 accepte cette commande telle quelle (hors du patch ? avec « Property » ?) ; que ses PosX / PosY / PosZ sont bien ceux du MVR pour un appareil rangé dans un groupe ou un calque ; le débit pendant un glissé (une commande par appareil toutes les 250 ms) ; **le déplacement à la vraie souris** (dans l'essai, l'appareil est déplacé par programme : le suivi lit la position, quel que soit le geste, mais le geste n'a pas été rejoué). Demander à Benjamin le « Journal OSC » et ce que montre le System Monitor de grandMA3 (« Echo Input » sur Yes).
+- **Essais de la 4.97.0** : t214 (nouveau) ; t213 repassé sur le code final : bon 8 fois sur 9 — **un passage à 30 contrôles sur 31, non retrouvé** (sortie non gardée ; à surveiller : un essai qui dépend du réseau). Livrée le 5.12.2026 à 16 h (installeur Windows seul ; ni Mac ni version web refaits : `local/dist-web` du dépôt est encore la 4.95). Suite complète non relancée (dernière : 4.92). La route OSC a été ajoutée à `serveur.js` après le passage de t210 et t212 : ils n'ont pas été repassés depuis (une route de plus, rien d'autre de touché).
+- **Vu en passant, pas corrigé** : t212 tombait sur cette machine parce que la fenêtre des bibliothèques, ouverte dans la première seconde, avant que les panneaux soient prêts, reste cachée (`#libPanel` sans la classe `dvin`). L'essai attend maintenant les panneaux. Dans le logiciel, le cas ne se présente que si on ouvre la fenêtre tout de suite au lancement : à proposer à Benjamin.
+
+## 173. « Envoyer à grandMA3 par le réseau » : MVR-xchange — 4.96.0 (5.12.2026, 15 h 11 : « fais 3 et 4 j'ai envie d'essayer ça »)
+
+Les points 3 et 4 de la liste reproposée à la reprise : 3 = MVR-xchange (ici), 4 = positions en direct par OSC (point 174).
+
+**Lu le 5.12.2026** :
+- la norme : github.com/mvrdevelopment/spec, `mvr-spec.md`, « TCP Mode of protocol », tableaux 65 à 75 (clonée dans `/home/claude/ref-spec/spec`, hors dépôt). Service mDNS `_mvrxchange._tcp.local.`, sous-service `<groupe>._mvrxchange._tcp.local.`, TXT `StationName` / `StationUUID`. Paquet : `uint32` 778682, `uint32` version 1, `uint32` numéro, `uint32` nombre, `uint32` type (0 = JSON, 1 = fichier), `uint64` longueur, gros-boutiste, puis la charge. Messages `MVR_JOIN` / `MVR_LEAVE` / `MVR_COMMIT` / `MVR_REQUEST` et leurs `_RET`.
+- gdtf-share.com/help/developers/recipes/mvr_xchange_docs : connexions courtes (une par échange), réponse sur la même connexion.
+- help.malighting.com/grandMA3/2.0/HTML/remote_inputs_mvr.html : Menu → In & Out → MVR ; Enable ; Interface ; Group (« Default » d'origine) ; onglet Services (vert = relié, Join / Leave) ; onglet Files (Commit MVR, Request). **La page ne dit pas ce que devient le fichier demandé** (importé tout seul, ou à importer par Patch → Import MVR) : la fenêtre donne les deux.
+- le code de BlenderDMX (GPL, lu pour les faits de protocole seulement, rien de copié) et du client Rust `mvr-gdtf` : identifiants en MAJUSCULES ; `MVR_REQUEST` → directement un paquet de type 1 ; un seul paquet par message ; grandMA3 envoie `StationUUID` (pas `FromStationUUID`) dans `MVR_LEAVE` ; certains envoient `Files` au lieu de `Commits`.
+- **La norme ne tranche pas le nom de l'instance mDNS.** BlenderDMX annonce `<groupe>._mvrxchange._tcp.local.` (instance = groupe) ; DMXRouter, Perastage et un autre projet annoncent `<poste>.<groupe>._mvrxchange…` avec un PTR depuis le service ET depuis le sous-service du groupe. Retenu : la seconde forme (`<nom>-<8 premiers caractères de l'uuid>.<groupe>.…`). À la lecture, les deux sont comprises : le groupe = le dernier nom avant `_mvrxchange`.
+
+**Fait** :
+- `local/mvrx.js` (nouveau, aucune dépendance, ajouté à `build.sh` et aux deux lignes de `pack.sh`) : mDNS écrit à la main (UDP 5353, une prise par carte réseau, `reuseAddr`, réponses aux questions, question toutes les 10 s, annonce toutes les 30 s, adieu à l'arrêt) ; serveur TCP sur un port libre ; client (JOIN à tout poste du même groupe dès qu'il est vu, nouvel essai toutes les 15 s ; COMMIT à l'envoi). Garde les 5 derniers fichiers. Variables d'essai : `MVRX_MDNS_PORT`, `MVRX_TCP_PORT`.
+- `local/serveur.js` : routes `/api/mvrx/state`, `start` (`{ group, name }`), `stop`, `join`, `commit?name=&comment=` (corps = le fichier). Origine locale seulement. L'identifiant du poste est gardé dans `config.json` (`mvrxUuid`). **Rien n'écoute tant que « Mettre en marche » n'a pas été cliqué.**
+- `app/mvrx.js` (nouveau) : fenêtre `MVRX.open()`, menu Fichier `xmvrx` (après `xmvr`). Groupe et nom gardés (`onex.mvrxGroup`, `onex.mvrxName`). Postes vus (relié / autre groupe), dernier envoi (annonce reçue, fichier demandé), marche à suivre grandMA3, journal à copier. Fermer la fenêtre n'arrête pas l'échange.
+- `app/stage.js` : `exportMvr` coupé en `mvrBuild()` (rend `{ bytes, msg, bad, nF, nG }`, exposé dans `STAGE`) + enregistrement. **Les `uuid` du MVR ne sont plus tirés au hasard** : calculés sur l'identifiant de l'objet (`o:<id>`, `s:<id>` pour un pont, `n:<nom>@<place>` pour une jonction, `l:<nom>` pour un calque). Vaut aussi pour l'export en fichier.
+- `tools/t213.py` : 31 contrôles. Les faux postes sont annoncés avec **python-zeroconf** (`pip install zeroconf --break-system-packages`), un mDNS indépendant du nôtre : il lit notre annonce (nom, TXT, port, adresse) et la voit partir à l'arrêt.
+
+**PAS VÉRIFIÉ** : un vrai grandMA3 (ni la découverte, ni le Request, ni ce qu'il fait du fichier, ni s'il fusionne par uuid ou par Fixture ID au deuxième envoi) ; Windows (partage du port 5353 avec le service mDNS de Windows ou Bonjour, pare-feu : le serveur TCP écoute sur toutes les cartes) ; grandMA3 onPC et StageFactory sur le MÊME poste ; plusieurs cartes réseau. **Demander le journal (« Copier le journal ») au premier essai.**
+- **Essais de la 4.96.0** : t213 (nouveau), t159, t188, t208 (MVR), t210 (Titan, passerelle), t212 (GDTF Share, passerelle). Suite complète non relancée (dernière : 4.92). Livrée le 5.12.2026 à 15 h 40 (installeur Windows).
 
 ## 172. GDTF Share : « Se souvenir de moi » — 4.95.0 (5.12.2026, 14 h 26 : « il faudrait pouvoir se rappeler du mot de passe et identifiant GDTF Share car je dois le retaper à chaque fois »)
 

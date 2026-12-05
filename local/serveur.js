@@ -194,6 +194,34 @@ function libRoute(p, req, res){
   if (p === '/api/lib/gdtf/get') return void (async () => { try { const rid = parseInt(q.get('rid')); if (!(rid > 0)) return jsonOut(res, 400, { error: 'rid manquant' }); let r = await gdtfReq('GET', 'downloadFile.php?rid=' + rid); if ((r.code === 401 || r.code === 403) && await gdtfAuto()) r = await gdtfReq('GET', 'downloadFile.php?rid=' + rid); if (r.code === 401 || r.code === 403){ LIBS.cookies = ''; LIBS.gdtf = null; return jsonOut(res, 401, { error: 'session GDTF Share expirée', login: true }); } if (r.code !== 200 || /json/.test(r.type) || r.buf.length < 100) return jsonOut(res, 502, { error: 'téléchargement refusé (' + r.code + ')' }); res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); res.end(r.buf); } catch (e){ jsonOut(res, 502, { error: e.message }); } })();
   jsonOut(res, 404, { error: 'inconnu' });
 }
+// ------------------------------------------------------------------ 4.96 : MVR-xchange (voir mvrx.js) — le MVR du projet annoncé sur le réseau à grandMA3, Vectorworks, Capture…
+// Rien n'écoute tant que la fenêtre « Envoyer à grandMA3 » ne l'a pas mis en marche. L'identifiant du poste est gardé (la norme le veut stable d'un lancement à l'autre).
+let MVRX = null; const mvrxMod = () => { if (MVRX === null){ try { MVRX = require('./mvrx.js'); } catch (e){ MVRX = false; } } return MVRX; };
+function mvrxRoute(p, req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  const M = mvrxMod(); if (!M) return jsonOut(res, 200, { error: 'MVR-xchange absent de cette installation.' });
+  if (p === '/api/mvrx/state') return jsonOut(res, 200, M.state());
+  if (req.method !== 'POST') return jsonOut(res, 405, { error: 'POST attendu' });
+  if (p === '/api/mvrx/start') return void bodyOf(req).then(async b => { const c = cfgRead(); if (!c.mvrxUuid){ c.mvrxUuid = crypto.randomUUID().toUpperCase(); try { cfgWrite(c); } catch (_){ } } jsonOut(res, 200, await M.start({ group: b.group, name: b.name, uuid: c.mvrxUuid })); });
+  if (p === '/api/mvrx/stop') return void M.stop().then(s => jsonOut(res, 200, s));
+  if (p === '/api/mvrx/join') return void bodyOf(req).then(async b => jsonOut(res, 200, await M.join(b.uuid)));
+  if (p === '/api/mvrx/commit'){ const q = new URL(req.url, 'http://x').searchParams; return void rawBody(req).then(async buf => { if (!buf) return jsonOut(res, 200, { error: 'fichier trop gros' }); const r = await M.commit(buf, q.get('name'), q.get('comment')); jsonOut(res, 200, { ...r, state: M.state() }); }); }
+  jsonOut(res, 404, { error: 'inconnu' }); }
+// ------------------------------------------------------------------ 4.97 : OSC sortant — des commandes texte vers une console (grandMA3 : adresse /cmd, un argument chaîne = la ligne de commande).
+// La page ne peut pas envoyer d'UDP : la passerelle le fait, et seulement cela. { host, port, msgs: [{ addr, s }] } ; hôte = IPv4 d'un réseau privé ou de ce poste ; 200 messages au plus par demande.
+// UDP : aucune réponse n'existe. « envoyé » veut dire « parti de ce poste », pas « reçu ni accepté par la console ».
+let oscS = null; const oscStr = t => { const b = Buffer.from(String(t), 'utf8'); return Buffer.concat([b, Buffer.alloc(4 - b.length % 4)]); };
+function oscRoute(req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  if (req.method !== 'POST') return jsonOut(res, 405, { error: 'POST attendu' });
+  bodyOf(req).then(b => { const host = String(b.host || '').trim(), port = Math.round(+b.port), msgs = Array.isArray(b.msgs) ? b.msgs.slice(0, 200) : [];
+    const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host); if (!ip || !ip.slice(1).every(n => +n <= 255)) return jsonOut(res, 200, { error: 'Adresse de la console : une adresse IP en chiffres (par exemple 192.168.1.30, ou 127.0.0.1 pour ce poste).' });
+    if (!/^(10\.|127\.|2\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return jsonOut(res, 200, { error: 'Adresse hors réseau local : refusée.' });
+    if (!(port >= 1024 && port <= 65535)) return jsonOut(res, 200, { error: 'Port OSC : entre 1024 et 65535 (grandMA3 : 8000 d\'origine).' });
+    if (!oscS){ oscS = dgram.createSocket('udp4'); oscS.on('error', () => { }); oscS.unref(); }
+    let n = 0, refus = 0, left = 0; const fin = () => { if (--left <= 0) jsonOut(res, 200, { ok: true, n, refus }); };
+    const L = msgs.filter(m => { const okk = m && /^\/[\w\-\/]{1,80}$/.test(String(m.addr)) && typeof m.s === 'string' && m.s.length <= 600 && !/[\0\r\n]/.test(m.s); if (!okk) refus++; return okk; }); left = L.length; if (!left) return jsonOut(res, 200, { ok: true, n: 0, refus });
+    for (const m of L) oscS.send(Buffer.concat([oscStr(m.addr), oscStr(',s'), oscStr(m.s)]), port, host, e => { if (!e) n++; fin(); }); }); }
 // ------------------------------------------------------------------ NDI (récepteur natif, voir ndi.js)
 // /api/ndi/status · /api/ndi/sources?wait=ms · /api/ndi/frame?src=NOM&after=N&w=LARGEUR&bw=low|high → image RGBA brute (en-têtes X-W, X-H, X-Seq), 204 si rien de neuf
 let NDI = null; const ndiMod = () => { if (NDI === null){ try { NDI = require('./ndi.js'); } catch (e){ NDI = { status: () => ({ ok: false, err: 'récepteur NDI absent de cette installation : ' + e.message }), sources: async () => ({ ok: false, err: e.message, sources: [] }), frame: async () => ({ err: e.message }) }; } } return NDI; };
@@ -307,6 +335,8 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/ai/')) return aiRoute(p, req, res);
   if (p === '/api/titan/call') return titanRoute(req, res);
   if (p === '/api/titan/diag') return titanDiag(req, res);
+  if (p.startsWith('/api/mvrx/')) return mvrxRoute(p, req, res);
+  if (p === '/api/osc/send') return oscRoute(req, res);
   if (p.startsWith('/api/img/')) return imgRoute(p, req, res);
   if (p.startsWith('/api/mcp/')) return mcpRoute(p, req, res);
   if (p.startsWith('/api/ndi/')) return ndiRoute(p, req, res);

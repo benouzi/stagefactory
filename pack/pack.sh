@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 /home/claude/local/build.sh >/dev/null
-SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.95.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
+SRC=/home/claude/local/dist/StageFactory; P=/home/claude/pack; OUT=$P/out; VER=4.97.0; rm -rf $OUT $P/win $P/mac; mkdir -p $OUT $P/win
 # ---------------- récepteur NDI : koffi (appel de la bibliothèque NDI installée sur l'ordinateur) et son binaire par plateforme. pack/* n'est pas dans git : on les reprend de npm s'ils manquent.
 # (les quatre paquets en UNE commande : installés en deux fois, la seconde retirait koffi)
 KS=$P/koffi-src; KV=3.3.8
@@ -16,7 +16,7 @@ elzip(){ # $1 = plateforme (win32, darwin), $2 = processeur : rend le chemin du 
 # ---------------- exécutables Node (pack/rt n'est pas dans git) : repris de npm s'ils manquent
 NV=22.23.4; for pk in node-win-x64 $([ "$SF_ONLY" = win ] || echo node-bin-darwin-arm64 node-darwin-x64); do [ -d $P/rt/$pk-$NV/package ] || { mkdir -p $P/rt/$pk-$NV; (cd $P/rt/$pk-$NV && npm pack $pk@$NV >/dev/null 2>&1 && tar xzf $pk-$NV.tgz && rm $pk-$NV.tgz); }; done
 # ---------------- Windows : installateur NSIS
-cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/migr.html $SRC/mcp-tools.json $P/win/; koffi $P/win win32-x64; cp $P/rt/node-win-x64-22.23.4/package/bin/node.exe $P/win/; cp $P/icon.ico $P/win/
+cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/mvrx.js $SRC/migr.html $SRC/mcp-tools.json $P/win/; koffi $P/win win32-x64; cp $P/rt/node-win-x64-22.23.4/package/bin/node.exe $P/win/; cp $P/icon.ico $P/win/
 cp $P/icon.png $P/win/
 # fenêtre StageFactory : Electron dans win/coque, renommé, avec notre icône et notre nom ; l'application de la coque (main.js) dans resources/app
 mkdir -p $P/win/coque; unzip -qo "$(elzip win32 x64)" -d $P/win/coque; mv $P/win/coque/electron.exe $P/win/coque/StageFactory.exe; rm -f $P/win/coque/resources/default_app.asar
@@ -151,7 +151,7 @@ if [ -x $P/nsis/linux/makensis ]; then NSISDIR=$P/nsis $P/nsis/linux/makensis -V
 # ---------------- Mac : application dans un zip, une par type de processeur
 mac(){ # $1 = nom, $2 = binaire node
   local A="$P/mac/$1/StageFactory.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
-  cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/migr.html $SRC/mcp-tools.json "$A/Contents/Resources/"; koffi "$A/Contents/Resources" "$3"; cp "$2" "$A/Contents/Resources/node"; chmod +x "$A/Contents/Resources/node"; cp $P/icon.icns $P/icon.png "$A/Contents/Resources/"
+  cp -r $SRC/app $SRC/serveur.js $SRC/mcp.js $SRC/ndi.js $SRC/mvrx.js $SRC/migr.html $SRC/mcp-tools.json "$A/Contents/Resources/"; koffi "$A/Contents/Resources" "$3"; cp "$2" "$A/Contents/Resources/node"; chmod +x "$A/Contents/Resources/node"; cp $P/icon.icns $P/icon.png "$A/Contents/Resources/"
   # fenêtre StageFactory : l'Electron officiel, posé TEL QUEL (sa signature reste valide, indispensable sur Apple Silicon) ; notre application de coque est à côté et lui est passée en argument
   mkdir -p "$A/Contents/Resources/coque"; cp $SRC/coque/main.js $SRC/coque/preload.js $SRC/coque/package.json "$A/Contents/Resources/coque/"; unzip -qo "$(elzip darwin ${3#darwin-})" -d "$A/Contents/Resources/el"; mv "$A/Contents/Resources/el/Electron.app" "$A/Contents/Resources/Electron.app"; rm -rf "$A/Contents/Resources/el"
   cat > "$A/Contents/Info.plist" <<PL

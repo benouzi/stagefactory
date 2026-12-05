@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.95.0, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.97.0, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,27 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.97.0 (5 décembre) : les déplacements suivis en direct dans grandMA3 (OSC)
+
+- Dans la même fenêtre (Fichier → « grandMA3… : envoyer par le réseau… »), en bas : **« Suivre les déplacements »**. Tant que le suivi est en marche, chaque appareil que tu déplaces
+  dans StageFactory est déplacé dans grandMA3, par son numéro d'appareil. « Tout envoyer » envoie la position de tous les appareils numérotés, d'un coup.
+- Dans grandMA3 : Menu → In & Out → OSC, « Enable Input » allumé, une ligne avec le port (8000 d'origine) et **« Receive Command » sur Yes**.
+- Il faut les mêmes numéros d'appareils des deux côtés : envoie d'abord le projet en MVR. Un appareil sans numéro n'est pas suivi.
+- Seule la position part (pas l'orientation, pas l'adresse). L'OSC ne renvoie rien : StageFactory sait qu'une commande est partie, pas qu'elle a été acceptée.
+- **La commande vient du forum de MA Lighting, pas du manuel, et n'a jamais été essayée sur un vrai grandMA3.** Sauvegarde ton show avant.
+
+## 4.96.0 (5 décembre) : envoyer le projet à grandMA3 par le réseau (MVR-xchange)
+
+Benjamin : « StageFactory pourrait commander grandMA3 onPC, je place mes fixtures et ça les place en même temps ? »
+
+- **Fichier → « grandMA3… : envoyer par le réseau (MVR-xchange)… »** (version installée). Le projet part en MVR vers les logiciels du réseau qui parlent MVR-xchange
+  (grandMA3 2.0 et plus, Vectorworks, Capture, BlenderDMX…), sans clé USB ni dossier à retrouver.
+- Marche à suivre : 1. dans la fenêtre, « Mettre en marche » (groupe « Default », comme grandMA3) ; 2. dans grandMA3, Menu → In & Out → MVR : choisir l'Interface, le même Group, allumer Enable ;
+  3. la console apparaît dans la liste, « relié » ; 4. « Envoyer le projet » ; 5. dans grandMA3, onglet Files : choisir le fichier, Request. La fenêtre passe au vert quand la console l'a pris.
+- Rien n'écoute sur le réseau tant que tu n'as pas cliqué « Mettre en marche ». Windows peut demander d'autoriser StageFactory dans le pare-feu.
+- Les appareils gardent le même identifiant d'un envoi à l'autre (et d'un export MVR à l'autre) : le logiciel qui reçoit peut les reconnaître.
+- **Écrit d'après la norme (DIN SPEC 15801), essayé contre un autre logiciel de découverte réseau, jamais contre un vrai grandMA3.** Le journal de la fenêtre se copie d'un clic.
 
 ## 4.95.0 (5 décembre) : GDTF Share se souvient de toi
 
