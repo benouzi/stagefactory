@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.92.0, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.93.0, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,17 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.93.0 (5 décembre) : envoi à Titan par l'API propre de Titan Go (port 4431)
+
+Deuxième essai réel de Benjamin (Titan Go 19.2) : Titan tourne, le réglage `pre19Compatibility` est à `true`, et le service web du port 4430 répond toujours « Titan is unavailable ».
+
+- Titan Go porte aussi **sa propre API, sur le port 4431**, désactivée d'origine. Elle tourne dans Titan lui-même, sans passer par le service du port 4430.
+- La fenêtre a maintenant un champ **Port** (4430 d'origine, 4431 pour l'API de Titan Go).
+- Le constat sur le poste lit aussi le réglage de Titan Go (`Titan Go.dll.config`). Si son API est désactivée, il donne le fichier et les cinq étapes pour l'activer. Le logiciel ne modifie toujours rien dans Titan.
+- Quand le port choisi ne répond pas, les autres ports connus sont essayés tout seuls, en lecture. Si l'un répond, un bouton « Utiliser le port … » le propose.
+
+**Pas vérifié** : que l'API du port 4431 accepte les appels de patch sur un vrai Titan Go 19.2. Un utilisateur rapporte y lire la version et les poignées ; le patch reste à essayer.
 
 ## Corrections de la 4.92.0 (5 décembre) : sur le plan, le clic prend l'objet du calque du dessus ; Titan, après le premier essai
 

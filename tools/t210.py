@@ -27,30 +27,33 @@ class H(BaseHTTPRequestHandler):
     def out(s,code,body,ct='application/json'):
         d=body.encode() if isinstance(body,str) else body; s.send_response(code); s.send_header('content-type',ct); s.send_header('content-length',str(len(d))); s.end_headers(); s.wfile.write(d)
     def do_GET(s):
-        u=urllib.parse.urlsplit(s.path); q=dict(urllib.parse.parse_qsl(u.query,keep_blank_values=True)); TI['calls'].append(['GET',u.path,q])
-        if TI['mode']=='moteur': return s.out(500,MOTEUR)
+        u=urllib.parse.urlsplit(s.path); q=dict(urllib.parse.parse_qsl(u.query,keep_blank_values=True)); s.server.ti['calls'].append(['GET',u.path,q])
+        if s.server.ti['mode']=='moteur': return s.out(500,MOTEUR)
         if u.path=='/titan/get/System/SoftwareVersion': return s.out(200,'"18.1.2"')
-        if u.path=='/titan/handles/Fixtures': return s.out(200,json.dumps([{'titanId':f['id'],'type':'fixtureHandle','userNumber':f['un'],'legend':f['nm']} for f in TI['fx']]))
+        if u.path=='/titan/handles/Fixtures': return s.out(200,json.dumps([{'titanId':f['id'],'type':'fixtureHandle','userNumber':f['un'],'legend':f['nm']} for f in s.server.ti['fx']]))
         if u.path=='/titan/script/2/Patch/SetCurrentDmxAssignment':
             a=q.get('address',''); 
             if not a or '.' not in a: return s.out(500,json.dumps({'error':'Cannot parse DmxAssignment'}))
-            TI['addr']=a; return s.out(200,'')
+            s.server.ti['addr']=a; return s.out(200,'')
         if u.path=='/titan/script/2/Fixtures/PatchFixturesToVacantHandles':
             k=(q.get('fixtureManufacturer'),q.get('fixtureName'),q.get('fixtureMode'))
-            if q.get('group')!='Fixtures' or k not in KNOWN or TI['mode']=='refus': return s.out(500,json.dumps({'error':'Personality not found: %s / %s / %s'%k}))
-            TI['next']+=1; TI['fx'].append({'id':TI['next'],'un':TI['un'],'addr':TI['addr'],'k':k,'nm':k[1],'qty':q.get('currentFixtureQuantity'),'sp':q.get('currentDmxSpacing')}); TI['un']=None; TI['addr']=None; return s.out(200,'')
+            if q.get('group')!='Fixtures' or k not in KNOWN or s.server.ti['mode']=='refus': return s.out(500,json.dumps({'error':'Personality not found: %s / %s / %s'%k}))
+            s.server.ti['next']+=1; s.server.ti['fx'].append({'id':s.server.ti['next'],'un':s.server.ti['un'],'addr':s.server.ti['addr'],'k':k,'nm':k[1],'qty':q.get('currentFixtureQuantity'),'sp':q.get('currentDmxSpacing')}); s.server.ti['un']=None; s.server.ti['addr']=None; return s.out(200,'')
         s.out(404,json.dumps({'error':'unknown'}))
     def do_POST(s):
-        b=s.rfile.read(int(s.headers.get('content-length',0))).decode(); TI['calls'].append(['POST',s.path,b])
-        if TI['mode']=='moteur': return s.out(500,MOTEUR)
+        b=s.rfile.read(int(s.headers.get('content-length',0))).decode(); s.server.ti['calls'].append(['POST',s.path,b])
+        if s.server.ti['mode']=='moteur': return s.out(500,MOTEUR)
         if s.path=='/titan/set/2/Patch/CurrentUserNumber':
-            if TI['mode']=='nonum': return s.out(400,json.dumps({'error':'Cannot convert value to AcwUserNumber'}))
-            TI['un']=b; return s.out(200,'')
+            if s.server.ti['mode']=='nonum': return s.out(400,json.dumps({'error':'Cannot convert value to AcwUserNumber'}))
+            s.server.ti['un']=b; return s.out(200,'')
         s.out(404,json.dumps({'error':'unknown'}))
-srv=HTTPServer(('127.0.0.1',TP),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
-WD='/tmp/titanwebapi210'; os.system('rm -rf %s; mkdir -p %s/19.2.104.5'%(WD,WD))
-open(WD+'/19.2.104.5/WebAPIService.dll.config','w').write('<?xml version="1.0" encoding="utf-8"?>\n<configuration><appSettings>\n<add key="webapi.enabled" value="true" />\n<add key="webapi.port" value="4430" />\n<add key="webapi.pre19Compatibility" value="false" />\n</appSettings></configuration>')
-env=dict(os.environ,TITAN_WEBAPI_DIR=WD,TITAN_DIAG_PROCS='explorer.exe,WebAPIService.exe',APPDATA='/tmp/appdata210',PORT=str(PORT),ARTNET_PORT='16510',SACN_PORT='15610',TITAN_LIB=LIBD,TITAN_PORT=str(TP))
+srv=HTTPServer(('127.0.0.1',TP),H); srv.ti=TI; threading.Thread(target=srv.serve_forever,daemon=True).start()
+TP2=8813; TI2={'fx':[],'addr':None,'un':None,'calls':[],'mode':'ok','next':5000}          # l'API propre de Titan Go (port 4431), lancée plus bas, quand on « l'active »
+WD='/tmp/titanavo210'; PROCS='/tmp/titanprocs210.txt'; SVC=WD+'/WebAPI/19.2.104.5/WebAPIService.dll.config'; GOC=WD+'/Titan Go/Titan Go.dll.config'
+os.system('rm -rf %s; mkdir -p "%s/WebAPI/19.2.104.5" "%s/Titan Go" "%s/Autre"'%(WD,WD,WD,WD)); open(PROCS,'w').write('explorer.exe,WebAPIService.exe')
+CFG=lambda en,port,pre=None:'<?xml version="1.0" encoding="utf-8"?>\n<configuration><appSettings>\n<add key="webapi.enabled" value="%s" />\n<add key="webapi.port" value="%s" />\n%s</appSettings></configuration>'%(en,port,'<add key="webapi.pre19Compatibility" value="%s" />\n'%pre if pre else '')
+open(SVC,'w').write(CFG('true','4430','false')); open(GOC,'w').write(CFG('false','4431')); open(WD+'/Autre/Sans rapport.dll.config','w').write('<configuration><appSettings><add key="autre" value="1" /></appSettings></configuration>')
+env=dict(os.environ,TITAN_AVO_DIR=WD,TITAN_DIAG_PROCS='@'+PROCS,TITAN_PORT_4431=str(TP2),APPDATA='/tmp/appdata210',PORT=str(PORT),ARTNET_PORT='16510',SACN_PORT='15610',TITAN_LIB=LIBD,TITAN_PORT=str(TP))
 g=subprocess.Popen(['node',GW,'--no-open'],env=env,stdout=open('/tmp/t210.log','w'),stderr=subprocess.STDOUT); time.sleep(2.5)
 try:
   with sync_playwright() as p:
@@ -117,12 +120,28 @@ try:
     TI['mode']='moteur'; TI['fx'].clear(); pg.click('#modal [data-a=close]'); ev("TITAN.open()"); pg.wait_for_function("!!document.querySelector('#tiWin')"); pg.click('[data-ti=test]'); pg.wait_for_function("document.querySelector('#tiVer').textContent.length>3"); vt=ev("document.querySelector('#tiVer').textContent")
     chk('« Titan is unavailable » : le logiciel dit que le service répond mais que Titan n\'est pas joignable, et quoi faire (plus « pas de réponse »)', 'Titan lui-même n\'est pas joignable' in vt and 'Lance Titan Go' in vt and 'Pas de réponse' not in vt, vt)
     pg.wait_for_function("!!document.querySelector('#tiDiag')"); dg=ev("document.querySelector('#tiDiag').textContent")
-    chk('… constat sur le poste : Titan pas lancé (aucun « Titan.exe »), service web 19.2.104.5 activé sur le port 4430', 'Titan n\'est pas lancé sur cet ordinateur' in dg and '19.2.104.5' in dg and 'activé, port 4430' in dg, dg)
-    chk('… et le réglage « webapi.pre19Compatibility = false » est signalé, avec le fichier à modifier et la marche à suivre (rien n\'est modifié par le logiciel)', 'webapi.pre19Compatibility' in dg and '« false »' in dg and 'WebAPIService.dll.config' in dg and 'administrateur' in dg and 'value="false"' in open(WD+'/19.2.104.5/WebAPIService.dll.config').read(), dg)
+    chk('… constat sur le poste : Titan pas lancé (aucun « Titan.exe »), service web 19.2.104.5 activé sur le port 4430', 'Titan n\'est pas lancé sur cet ordinateur' in dg and '19.2.104.5' in dg and '(port 4430) : activé' in dg, dg)
+    chk('… et le réglage « webapi.pre19Compatibility = false » est signalé, avec le fichier à modifier et la marche à suivre (rien n\'est modifié par le logiciel)', 'webapi.pre19Compatibility' in dg and '« false »' in dg and 'WebAPIService.dll.config' in dg and 'administrateur' in dg and 'value="false"' in open(SVC).read(), dg)
     chk('… le constat est aussi dans le journal à copier', 'webapi.pre19Compatibility=false' in ev("document.querySelector('#tiLog').textContent") and 'Titan.exe : pas trouvé' in ev("document.querySelector('#tiLog').textContent"))
     TI['calls'].clear(); pg.click('[data-ti=all]'); pg.wait_for_function("!!document.querySelector('#tiSum')"); sm=ev("document.querySelector('#tiSum').textContent"); npatch=len([c for c in TI['calls'] if 'PatchFixturesToVacantHandles' in c[1]])
     chk('… envoi dans cet état : arrêt au premier appareil, même explication, rien d\'annoncé comme envoyé', npatch==1 and 'Lance Titan Go' in sm and '0 appareil accepté' in sm and not TI['fx'], [npatch,sm])
-    TI['mode']='ok'
+    # ---- 8 ter. le cas réel du 5.12 au matin : Titan tourne, pre19Compatibility = true, le service du 4430 répond toujours « unavailable » → l'API propre de Titan Go (port 4431)
+    chk('constat : l\'API propre de Titan Go (port 4431) est vue, désactivée, avec le fichier et les étapes pour l\'activer ; le fichier sans rapport est ignoré', 'Titan Go a sa propre API, sur le port 4431, désactivée' in dg and 'Titan Go.dll.config' in dg and 'la voie à essayer' in dg and 'Sans rapport' not in dg, dg)
+    chk('… le port 4431 a été essayé tout seul (en lecture) et, fermé, n\'est pas proposé', 'Essai du port 4431' in ev("document.querySelector('#tiLog').textContent") and not ev("!!document.querySelector('[data-ti=useport]')"))
+    open(PROCS,'w').write('explorer.exe,Titan Go.exe,Titan.exe,WebAPIService.exe'); open(SVC,'w').write(CFG('true','4430','true')); pg.click('[data-ti=test]'); pg.wait_for_function("document.querySelector('#tiDiag') && document.querySelector('#tiDiag').textContent.includes('Titan tourne sur cet ordinateur')"); dg=ev("document.querySelector('#tiDiag').textContent")
+    chk('Titan lancé et réglage à true, toujours « unavailable » : le logiciel dit que c\'est le service qui est en cause et renvoie vers l\'API de Titan Go (plus de demande de changer pre19Compatibility)', 'c\'est ce service-là qui est en cause' in dg and 'Réglage à changer' not in dg and 'la voie à essayer' in dg, dg)
+    try: ev("document.querySelector('#tiDiag').scrollIntoView({block:'center'})"); pg.screenshot(path='/tmp/rep/titan2.png')
+    except Exception: pass
+    open(GOC,'w').write(CFG('true','4431')); pg.click('[data-ti=test]'); pg.wait_for_function("document.querySelector('#tiDiag') && document.querySelector('#tiDiag').textContent.includes('activée, sur le port 4431')"); dg=ev("document.querySelector('#tiDiag').textContent")
+    chk('réglage activé mais Titan Go pas relancé (le port ne répond pas encore) : c\'est dit', 'relance Titan Go' in dg and not ev("!!document.querySelector('[data-ti=useport]')"), dg)
+    srv2=HTTPServer(('127.0.0.1',TP2),H); srv2.ti=TI2; threading.Thread(target=srv2.serve_forever,daemon=True).start()
+    pg.click('[data-ti=test]'); pg.wait_for_function("!!document.querySelector('[data-ti=useport]')"); dg=ev("document.querySelector('#tiDiag').textContent")
+    chk('Titan Go relancé : « Le port 4431 répond », avec la version, et un bouton pour l\'utiliser (le port n\'est pas changé tout seul)', 'Le port 4431 répond' in dg and '18.1.2' in dg and ev("document.querySelector('#tiPort').value")=='4430' and TI2['calls']==[['GET','/titan/get/System/SoftwareVersion',{}]], [dg,TI2['calls']])
+    pg.click('[data-ti=useport]'); pg.wait_for_function("document.querySelector('#tiPort').value==='4431'"); chk('« Utiliser le port 4431 » : le port est retenu (et gardé sur le poste), la version affichée', 'Titan répond · version 18.1.2' in ev("document.querySelector('#tiVer').textContent") and ev("localStorage.getItem('onex.titanPort')")=='4431')
+    TI['calls'].clear(); TI['fx'].clear(); pg.click('[data-ti=all]'); pg.wait_for_function("document.querySelector('#tiSum') && document.querySelector('#tiSum').textContent.includes('acceptés')"); sm=ev("document.querySelector('#tiSum').textContent")
+    chk('envoi par le port 4431 : les 3 appareils arrivent dans l\'API de Titan Go, rien ne part vers le service du 4430', len(TI2['fx'])==3 and not TI['fx'] and not TI['calls'] and 'Vérifié : Titan compte bien 3 appareils de plus' in sm and 'port 4431' in ev("document.querySelector('#tiLog').textContent"), [sm,TI2['fx'],TI['calls']])
+    j=ev(CALL,{'host':'127.0.0.1','port':8080,'calls':[{'path':'/titan/get/System/SoftwareVersion'}]}); chk('passerelle : un port hors 4430–4439 est refusé', '4430 et 4439' in (j.get('error') or ''), j)
+    srv2.shutdown(); srv2.server_close(); pg.fill('#tiPort','4430'); TI['mode']='ok'
     # ---- 9. console éteinte
     srv.shutdown(); srv.server_close(); pg.click('#modal [data-a=close]'); ev("TITAN.open()"); pg.wait_for_function("!!document.querySelector('#tiWin')"); pg.click('[data-ti=test]'); pg.wait_for_function("document.querySelector('#tiVer').textContent.length>3")
     chk('console éteinte : « Pas de réponse », avec le motif', 'Pas de réponse' in ev("document.querySelector('#tiVer').textContent") and 'refusée' in ev("document.querySelector('#tiVer').textContent"), ev("document.querySelector('#tiVer').textContent"))
