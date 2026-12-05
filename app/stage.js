@@ -1566,6 +1566,10 @@ async function mvrBuild(){
     /* 4.90, relu sur la norme MVR 1.6 (DIN SPEC 15801:2023-12) le 4.12.2026 : FixtureID et FixtureIDNumeric obligatoires (appareil ET objet) ; GDTFSpec seulement si la fiche est DANS l'archive (tout fichier cité doit y être) ; Geometries obligatoire hors Fixture */
     if (t.cat === 'lum'){ const d = o.pan !== undefined ? dirOf(o.pan, o.tilt, new THREE.Vector3()) : new THREE.Vector3(0, -1, 0);
       const w = new THREE.Vector3(...a2m(d)).negate(), ref = Math.abs(w.z) > .95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), u = new THREE.Vector3().crossVectors(ref, w).normalize(), v = new THREE.Vector3().crossVectors(w, u);
+      /* 4.100 — UNE LYRE PART BASE DROITE. Jusqu'ici tout projecteur partait tourné vers son point visé : juste pour un PAR ou une découpe (on les règle en les tournant), faux pour une lyre
+         (sa base reste droite, c'est la tête qui bouge) et surtout incompatible avec le suivi du pan et du tilt par OSC (ma3.js) : la console compte ses angles depuis la position de repos de la fiche.
+         Repère de la fiche GDTF : faisceau au repos vers -Z. Suspendue : Z de la fiche vers le haut ; posée : retournée autour de X. */
+      if (t.mover){ const hg = o.hang ? 1 : -1; u.set(1, 0, 0); v.set(0, hg, 0); w.set(0, 0, hg); }
       const P = a2m(p).map(q => q * 1000), mtx = `{${f(u.x)},${f(u.y)},${f(u.z)}}{${f(v.x)},${f(v.y)},${f(v.z)}}{${f(w.x)},${f(w.y)},${f(w.z)}}{${f(P[0])},${f(P[1])},${f(P[2])}}`;
       const gd = t.raw && t.gdtf ? t.gdtf : '', md = t.modes[o.mode || 0]?.[0] || ''; if (gd) files[gd] = t.raw; else nG++;
       put(o.grp || 'Lumière', `<Fixture name="${esc(o.name)}" uuid="${g('o:' + o.id)}"><Matrix>${mtx}</Matrix>${gd ? `<GDTFSpec>${esc(gd)}</GDTFSpec>` : ''}${md ? `<GDTFMode>${esc(md)}</GDTFMode>` : ''}<Addresses>${o.addr ? `<Address break="0">${(o.uni - 1) * 512 + o.addr}</Address>` : ''}</Addresses><FixtureID>${num}</FixtureID><FixtureIDNumeric>${num}</FixtureIDNumeric><UnitNumber>${num}</UnitNumber><FixtureTypeId>0</FixtureTypeId><CustomId>0</CustomId></Fixture>`); nF++; continue; }
@@ -2164,6 +2168,7 @@ export function init(APP){
   import('./lib.js').then(m => m.initLib(A, window.STAGE)).catch(e => console.error(e));
   import('./titan.js').then(m => m.initTitan(A, window.STAGE)).catch(e => console.error(e));
   import('./mvrx.js').then(m => m.initMvrx(A, window.STAGE)).catch(e => console.error(e));
+  import('./ma3.js').then(m => m.initMa3(A, window.STAGE)).catch(e => console.error(e));
   import('./audio.js').then(m => m.initAudio(A, window.STAGE, AUD)).catch(e => console.error(e));
   import('./dmx.js').then(m => m.initDmx(A, window.STAGE, DMXIN)).catch(e => console.error(e));
   import('./rig.js').then(m => m.initRig(A, window.STAGE)).catch(e => console.error(e));

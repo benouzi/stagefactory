@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.99.1, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.100.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,13 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.100.0 (6 décembre) : le programmeur pilote grandMA3
+
+- **Fichier → grandMA3… : lien en direct du programmeur (OSC)** : ce qui est réglé à la main dans StageFactory (intensité, couleur, pan, tilt, zoom) part dans le programmeur de grandMA3 ; Clear le vide aussi ; la sélection suit.
+- **Banc d'essai** dans la même fenêtre : une commande à la fois, avec ce que la console doit montrer, et une commande libre.
+- **Export MVR** : une lyre part base droite (avant, tournée vers son point visé). Dans la console, sa tête pointe vers le bas jusqu'à l'envoi des valeurs.
+- Pas encore essayé sur une vraie console : le canal OSC est validé, ces commandes-ci non. Le sens du pan et du tilt se cale dans la fenêtre.
 
 ## 4.99.1 (5 décembre) : suivi OSC, une commande par axe
 
