@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 177.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 178.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,7 +1652,7 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.97.3** (points 176 et 177 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.97.4** (points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
@@ -1676,6 +1676,20 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 178. Annonce réduite aux quatre lignes de grandMA3, paquet brut au journal — 4.97.4 (5.12.2026, 20 h 40, journal de la 4.97.3)
+
+**Avec la 4.97.3** : notre annonce a la bonne forme dans le journal, grandMA3 pose sa question (`Default._mvrxchange._tcp.local`, PTR) à 20:39:35 en même temps qu'il s'annonce (donc au moment où Enable s'allume), on lui répond, on le rejoint, il accepte notre `MVR_COMMIT`. Mais toujours aucune ligne « nous a rejoints » ni « a demandé » : il ne prend pas notre annonce.
+- **Acquis** : grandMA3 ENTEND nos paquets en multidiffusion sur le même PC — il a répondu dans la seconde à nos questions (19:32:55, 19:38:18). Ce n'est donc pas un problème de réception entre deux programmes du même poste. C'est le contenu de notre réponse qu'il n'accepte pas… ou il écarte exprès les réponses venues de sa propre adresse (possible, non vérifié : **l'essai qui trancherait = StageFactory sur le second PC de Benjamin**).
+- À noter : selon la norme, c'est le poste qui ARRIVE qui envoie `MVR_JOIN`. grandMA3 déjà en marche n'a pas à nous rejoindre ; l'absence de `MVR_JOIN` ne prouve rien tant qu'il n'a pas été rallumé après nous. À 20:39:35 il venait de s'allumer et n'a pas rejoint : là, ça compte.
+
+**Fait (`local/mvrx.js`)** :
+- deux paquets au lieu d'un. `recMA` : uniquement PTR, A, SRV, TXT sous le nom du groupe, dans l'ordre de grandMA3, sans bit « vider le cache ». `recRest` : tout le reste (services DNS-SD, PTR du service, sous-types, ancienne forme). À la question de grandMA3, seule `recMA` part ;
+- le nom d'instance est le nom du poste seul (`StageFactory.Default.…`), sans les 8 caractères d'identifiant : chez grandMA3 c'est exactement son `StationName` ;
+- **journal** : « mDNS, paquet brut (N octets ; questions, réponses, autorité, supplément ; durées) : <hexadécimal> » pour chaque annonce différente d'un autre poste ; « Connexion de <ip> fermée sans aucun message lisible ».
+- t213 : 35 contrôles, bon deux fois. Rien d'autre repassé.
+
+**Si ça échoue encore** : décoder le paquet brut de grandMA3 (ordre, sections, durées, compression des noms, bits de classe) et le reproduire à l'octet. Puis l'essai sur deux PC. Puis seulement douter du contenu de `MVR_JOIN`.
 
 ## 177. L'annonce mDNS refaite à la façon de grandMA3 — 4.97.3 (5.12.2026, 19 h 40, journal de la 4.97.2)
 

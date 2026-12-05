@@ -34,7 +34,7 @@ function parse(b){ if (b.length < 12) return null; const m = { id: b.readUInt16B
   return m; }
 /* 4.97.2 : le « sous-service » de la norme peut se demander de trois façons ; on répond aux trois (grandMA3 2.5.1 ne listait pas StageFactory dans son onglet Services) */
 const subs = () => [grpSvc(), `${lab(X.group)}._sub.${SVC}`, `_${lab(X.group)}._sub.${SVC}`];
-const inst = () => `${lab(X.name)}-${X.uuid.slice(0, 8)}.${lab(X.group)}.${SVC}`, grpSvc = () => `${lab(X.group)}.${SVC}`;
+const inst = () => `${lab(X.name)}.${lab(X.group)}.${SVC}`, grpSvc = () => `${lab(X.group)}.${SVC}`;
 /* tout ce que nous annonçons, pour une carte réseau donnée (l'adresse A est celle de cette carte) */
 /* 4.97.3 — la forme de l'annonce est celle de grandMA3 2.5.1.1, relevée dans le journal de Benjamin le 5.12.2026 à 19 h 32 :
      PTR Default._mvrxchange._tcp.local → DESKTOP-7DVO1T9-gMA3.Default._mvrxchange._tcp.local | A Default._mvrxchange._tcp.local
@@ -42,26 +42,30 @@ const inst = () => `${lab(X.name)}-${X.uuid.slice(0, 8)}.${lab(X.group)}.${SVC}`
    Le port, le nom et l'identifiant sont donc rangés sous le NOM DU GROUPE (« <groupe>._mvrxchange._tcp.local »), que tous les postes du groupe partagent, et la cible du SRV est ce même nom.
    grandMA3 ne posait que cette question-là (PTR sur le nom du groupe) et ne suivait pas notre PTR vers « <poste>.<groupe>… » : il ne nous listait pas, « On Stations » restait vide.
    Ces enregistrements partagés partent SANS le bit « vider le cache » (sinon chaque poste effacerait ceux des autres). L'ancienne forme (tout sous « <poste>.<groupe>… ») reste annoncée à côté. */
-function records(ip, ttl0){ const T = ttl0 === 0 ? 0 : 4500, t = ttl0 === 0 ? 0 : 120, i = inst(), g = grpSvc(), A = Buffer.from(ip.split('.').map(Number)), srv = Buffer.alloc(6); srv.writeUInt16BE(X.port, 4); const txt = txtBuf({ StationName: X.name, StationUUID: X.uuid });
-  return [rr('_services._dns-sd._udp.local', 12, nameBuf(SVC), T), rr(SVC, 12, nameBuf(g), T), ...subs().map(n => rr(n, 12, nameBuf(i), T)),
-    rr(g, 33, Buffer.concat([srv, nameBuf(g)]), t), rr(g, 16, txt, T), rr(g, 1, A, t),
-    rr(i, 33, Buffer.concat([srv, nameBuf(X.host)]), t, true), rr(i, 16, txt, T, true), rr(X.host, 1, A, t, true)]; }
+/* 4.97.4 : deux paquets. Le premier (recMA) ne contient QUE les quatre lignes de grandMA3, dans son ordre (PTR, A, SRV, TXT) : avec la 4.97.3 il entendait nos questions mais ne prenait pas
+   notre annonce, où ces lignes étaient mêlées à d'autres. Le second (recRest) porte le reste, pour les autres logiciels (BlenderDMX, Perastage…). */
+function recMA(ip, ttl0){ const T = ttl0 === 0 ? 0 : 4500, t = ttl0 === 0 ? 0 : 120, g = grpSvc(), srv = Buffer.alloc(6); srv.writeUInt16BE(X.port, 4);
+  return [rr(g, 12, nameBuf(inst()), T), rr(g, 1, Buffer.from(ip.split('.').map(Number)), t), rr(g, 33, Buffer.concat([srv, nameBuf(g)]), t), rr(g, 16, txtBuf({ StationName: X.name, StationUUID: X.uuid }), T)]; }
+function recRest(ip, ttl0){ const T = ttl0 === 0 ? 0 : 4500, t = ttl0 === 0 ? 0 : 120, i = inst(), g = grpSvc(), srv = Buffer.alloc(6); srv.writeUInt16BE(X.port, 4);
+  return [rr('_services._dns-sd._udp.local', 12, nameBuf(SVC), T), rr(SVC, 12, nameBuf(g), T), ...subs().slice(1).map(n => rr(n, 12, nameBuf(i), T)),
+    rr(i, 33, Buffer.concat([srv, nameBuf(X.host)]), t, true), rr(i, 16, txtBuf({ StationName: X.name, StationUUID: X.uuid }), T, true), rr(X.host, 1, Buffer.from(ip.split('.').map(Number)), t, true)]; }
+const records = (ip, ttl0) => [...recMA(ip, ttl0), ...recRest(ip, ttl0)];
 const QID = 0x5346, seenQ = new Set(), seenA = new Set(), TN = { 1: 'A', 12: 'PTR', 16: 'TXT', 28: 'AAAA', 33: 'SRV', 47: 'NSEC', 255: 'ANY' };
 const sendOn = (s, buf) => { try { s.sock.send(buf, MPORT, MADDR, () => { }); } catch (_){ } };
-const announce = ttl0 => { for (const s of X.socks) sendOn(s, msg(0x8400, [], records(s.ip, ttl0))); }, ask = () => { for (const s of X.socks) sendOn(s, msg(0, [question(SVC, 12), question(grpSvc(), 12)], [], QID)); };
+const announce = ttl0 => { for (const s of X.socks){ sendOn(s, msg(0x8400, [], recMA(s.ip, ttl0))); sendOn(s, msg(0x8400, [], recRest(s.ip, ttl0))); } }, ask = () => { for (const s of X.socks) sendOn(s, msg(0, [question(SVC, 12), question(grpSvc(), 12)], [], QID)); };
 function onMdns(b, from, s){ const m = parse(b); if (!m) return;
   if (!m.resp){ if (m.id === QID) return;          /* notre propre question, revenue par la carte */
     const mine = new Set([SVC, ...subs(), inst(), X.host, '_services._dns-sd._udp.local'].map(n => n.toLowerCase())), hit = m.qs.filter(q => mine.has(q.name.toLowerCase()));
     /* journal : chaque question différente sur MVR-xchange, une fois — c'est ainsi qu'on sait ce que l'autre logiciel cherche */
     for (const q of m.qs) if (/_mvrxchange/i.test(q.name)){ const k = `${from.address}:${from.port} ${q.name} ${q.type} ${q.qu}`; if (!seenQ.has(k) && seenQ.size < 40){ seenQ.add(k); jl(`mDNS, question de ${from.address}:${from.port} : ${q.name} (${TN[q.type] || q.type}${q.qu ? ', réponse directe demandée' : ''})${mine.has(q.name.toLowerCase()) ? '' : ' — nous n\'y répondons pas'}.`); } }
-    if (!hit.length) return; sendOn(s, msg(0x8400, [], records(s.ip)));
+    if (!hit.length) return; sendOn(s, msg(0x8400, [], recMA(s.ip))); if (hit.some(q => q.name.toLowerCase() !== grpSvc().toLowerCase())) sendOn(s, msg(0x8400, [], recRest(s.ip)));
     /* 4.97.2 : une question venue d'un autre port que 5353 (résolveur « à l'ancienne ») n'écoute que la réponse qu'on lui renvoie à lui, avec son identifiant et sa question (RFC 6762, § 6.7) */
-    if (from.port !== MPORT){ try { s.sock.send(msg(0x8400, hit.map(q => question(q.name, q.type)), records(s.ip), m.id), from.port, from.address, () => { }); } catch (_){ } }
+    if (from.port !== MPORT){ try { s.sock.send(msg(0x8400, hit.map(q => question(q.name, q.type)), hit.every(q => q.name.toLowerCase() === grpSvc().toLowerCase()) ? recMA(s.ip) : records(s.ip), m.id), from.port, from.address, () => { }); } catch (_){ } }
     return; }
   /* journal : ce qu'un autre poste annonce, mot pour mot, une fois par annonce différente */
   { const mx = m.rrs.filter(r => /_mvrxchange/i.test(r.name) || (r.ptr && /_mvrxchange/i.test(r.ptr))); if (mx.length && !mx.some(r => r.type === 16 && r.txt && up(r.txt.StationUUID) === X.uuid) ){
       const t = mx.filter(r => r.ttl !== 0).map(r => r.type === 12 ? `PTR ${r.name} → ${r.ptr}` : r.type === 33 ? `SRV ${r.name} → ${r.target}:${r.port}` : r.type === 16 ? `TXT ${r.name} { ${Object.entries(r.txt || {}).map(([k, v]) => k + '=' + v).join(' ; ')} }` : `${TN[r.type] || r.type} ${r.name}`).join(' | ');
-      if (t && !seenA.has(t) && seenA.size < 20){ seenA.add(t); jl(`mDNS, annonce de ${from.address}:${from.port} : ${t}`); } } }
+      if (t && !seenA.has(t) && seenA.size < 20){ seenA.add(t); jl(`mDNS, annonce de ${from.address}:${from.port} : ${t}`); jl(`mDNS, paquet brut (${b.length} octets ; questions ${b.readUInt16BE(4)}, réponses ${b.readUInt16BE(6)}, autorité ${b.readUInt16BE(8)}, supplément ${b.readUInt16BE(10)} ; durées ${mx.map(r => r.ttl).join(',')}) : ${b.subarray(0, 700).toString('hex')}`); } } }
   /* une réponse : on recolle PTR → SRV / TXT → A. Un poste = une instance « quelquechose.<groupe>._mvrxchange._tcp.local » (ou « <groupe>._mvrxchange… », comme BlenderDMX) */
   const low = SVC.toLowerCase(), names = new Set(); for (const r of m.rrs){ if (r.type === 12 && r.ptr && r.ptr.toLowerCase().endsWith('.' + low)) names.add(r.ptr); if ((r.type === 33 || r.type === 16) && r.name.toLowerCase().endsWith('.' + low)) names.add(r.name); }
   for (const n of names){ const same = r => r.name.toLowerCase() === n.toLowerCase(), srv = m.rrs.find(r => r.type === 33 && same(r)), txt = m.rrs.find(r => r.type === 16 && same(r)), gone = m.rrs.some(r => (r.type === 12 ? r.ptr === n : same(r)) && r.ttl === 0);
@@ -76,7 +80,7 @@ const sameGroup = st => st.group.toLowerCase() === lab(X.group).toLowerCase();
 function mdnsStart(){ X.mdnsErr = ''; for (const ip of ifs()){ const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true }), s = { ip, sock };
     sock.on('error', e => { if (!X.mdnsErr) X.mdnsErr = e.code === 'EADDRINUSE' ? `le port ${MPORT} (mDNS) est tenu par un autre logiciel qui ne le partage pas` : e.message; jl('mDNS, carte ' + ip + ' : ' + (e.code || e.message)); try { sock.close(); } catch (_){ } X.socks = X.socks.filter(q => q !== s); });
     sock.on('message', (b, from) => { try { onMdns(b, from, s); } catch (_){ } });
-    sock.bind(MPORT, () => { try { sock.addMembership(MADDR, ip); sock.setMulticastInterface(ip); sock.setMulticastTTL(255); sock.setMulticastLoopback(true); } catch (e){ jl('mDNS, carte ' + ip + ' : ' + e.message); } sendOn(s, msg(0x8400, [], records(ip))); sendOn(s, msg(0, [question(SVC, 12)], [], QID)); });
+    sock.bind(MPORT, () => { try { sock.addMembership(MADDR, ip); sock.setMulticastInterface(ip); sock.setMulticastTTL(255); sock.setMulticastLoopback(true); } catch (e){ jl('mDNS, carte ' + ip + ' : ' + e.message); } sendOn(s, msg(0x8400, [], recMA(ip))); sendOn(s, msg(0x8400, [], recRest(ip))); sendOn(s, msg(0, [question(SVC, 12), question(grpSvc(), 12)], [], QID)); });
     X.socks.push(s); } }
 
 // ------------------------------------------------------------------ paquets MVR-xchange : en-tête de 28 octets (5 × uint32 + uint64, gros-boutiste), puis la charge
@@ -91,7 +95,8 @@ const noteRemote = (st, list) => { for (const c of Array.isArray(list) ? list : 
 const stOf = u => X.stations.get(up(u)), who = (u, sock) => { const st = stOf(u); return st ? `« ${st.name} »` : (sock.remoteAddress || '').replace(/^::ffff:/, ''); };
 
 function tcpStart(done){ X.tcpErr = ''; const srv = net.createServer(sock => { sock.setTimeout(20000, () => sock.destroy()); sock.on('error', () => { }); const ip = (sock.remoteAddress || '').replace(/^::ffff:/, '');
-    reader(sock, p => { if (p.bad) return jl(`Reçu de ${ip} : ${p.bad}.`); if (p.file) return; const j = p.json, T = j.Type, send = (o, type) => { try { sock.write(packet(o, type)); } catch (_){ } };
+    let lu = false; sock.on('close', () => { if (!lu) jl(`Connexion de ${ip} fermée sans aucun message lisible.`); });
+    reader(sock, p => { lu = true; if (p.bad) return jl(`Reçu de ${ip} : ${p.bad}.`); if (p.file) return; const j = p.json, T = j.Type, send = (o, type) => { try { sock.write(packet(o, type)); } catch (_){ } };
       if (T === 'MVR_JOIN'){ const u = up(j.StationUUID); let st = stOf(u); if (!st && u && u !== X.uuid){ st = { uuid: u, inst: '', name: String(j.StationName || ip), group: lab(X.group), ip, port: 0, provider: '', joined: false, err: '', seen: Date.now(), files: [], known: true }; X.stations.set(u, st); }
         if (st){ st.joined = true; st.err = ''; st.provider = String(j.Provider || st.provider); if (j.StationName) st.name = String(j.StationName); st.seen = Date.now(); noteRemote(st, j.Commits || j.Files); }
         jl(`${who(u, sock)} nous a rejoints (MVR_JOIN${j.Provider ? ', ' + j.Provider : ''}).`); return send({ Type: 'MVR_JOIN_RET', OK: true, Message: '', ...me() }); }
