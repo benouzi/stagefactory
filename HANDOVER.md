@@ -10,7 +10,7 @@ StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Be
 
 ## Objectif en cours
 
-**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 181.**
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 171 à 182.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1652,13 +1652,13 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 
 ## ► REPRISE — où on en est le 5.12.2026 à 16 h (après les points 173 et 174)
 
-**Version livrée : 4.99.0** (point 181 : OSC non reçu par grandMA3, bouton « Tester » — EN COURS ; point 179 : mur LED dans le calque Vidéo ; points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+**Version livrée : 4.99.0** (point 182 : l'OSC est reçu ET exécuté par grandMA3, lire avant le 181 ; point 179 : mur LED dans le calque Vidéo ; points 176 à 178 : essais réels contre grandMA3, À LIRE EN PREMIER ; 4.97.1 = le numéro du « À propos », point 175 ; 4.96.0 livrée avant, avec le seul point 173). Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
 
 **Règle de Benjamin (5.12.2026, redite à la reprise)** : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire. La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
 
 **En attente de son retour** :
 1. **MVR-xchange vers grandMA3 onPC** : MARCHE depuis la 4.97.4 d'après lui (point 180). Reste à confirmer : Request abouti, import par Partial Show Read, ce qui se passe au deuxième envoi (doublons ?).
-2. **Suivi OSC** : la commande est validée à la main, mais grandMA3 ne reçoit pas l'OSC (point 181). Attendre le résultat du bouton « Tester » (4.99.0).
+2. **Suivi OSC** : reçu et exécuté par grandMA3 (point 182). Lui faire glisser un appareil pour voir le mouvement ; le texte de la fenêtre dit encore « n'a pas encore marché » : à corriger au prochain lot.
 3. **MVR dans grandMA3 par fichier** : scène simple BONNE ; il essaie une scène plus complexe pour valider les angles (4.94), objets tournés, cercle, rideaux, deux univers.
 4. **Titan** : T1 = pas d'API web (point 171). À essayer sur une vraie console ou un T2.
 
@@ -1676,6 +1676,14 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 **Mise en place d'une session neuve, en plus de la ligne du haut** : `pip install zeroconf --break-system-packages` (t213). Le navigateur des essais est déjà là (`PLAYWRIGHT_BROWSERS_PATH`).
 
 **Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 182. OSC : en fait grandMA3 REÇOIT et EXÉCUTE — capture du System Monitor, 5.12.2026, 21 h 52 (aucun changement de code)
+
+- **Bouton « Tester » chez lui (voie Windows, enfin vérifiée)** : « Sur le port UDP 8000 de ce poste écoute : app_gma3 (à l'adresse 0.0.0.0). »
+- **System Monitor de grandMA3 2.5.1.1** : `OSCReceiver : OSCInput: /cmd ,s Set Fixture 6 Property "PosX" 4.34 "PosY" -0.25 "PosZ" 4.856`, puis `MainTask : OK: Set Fixture 1 Property "PosX" -4.33 "PosY" -5.073 "PosZ" 4.97` pour chacun des 14 appareils (suivi de « Initialized Cue Part Matrix »). **Donc la chaîne entière marche : envoi, réception, exécution.** Le point 181 (« ne la reçoit pas ») était faux : c'était son impression, et la mienne faute de retour.
+- **Pourquoi « ça ne répond pas »** : ses journaux ne contiennent que des « Tout envoyer » (14 commandes à la même seconde), qui renvoient les positions que l'import MVR a déjà données : rien ne bouge à l'écran. Aucune ligne ne montre un appareil déplacé pendant le suivi. Hypothèse, à lui faire confirmer en glissant un appareil.
+- **Geste rejoué à la vraie souris (enfin)** : glisser dans le plan un projecteur posé au sol, puis un projecteur accroché à un pont suspendu, suivi en marche → 6 commandes partent pendant chaque glissé, avec les bonnes positions (script jetable `/tmp/p/drag2.py`, pas gardé dans `tools/`). À ajouter à t214 au prochain lot.
+- **Reste à voir** : si un appareil glissé ne bouge pas dans la vue 3D de grandMA3 alors que le System Monitor dit OK, regarder si l'import MVR l'a rangé sous un objet parent (ses PosX / PosY / PosZ seraient alors relatifs à ce parent).
 
 ## 181. OSC : la commande est bonne, grandMA3 ne la reçoit pas ; bouton « Tester » — 4.99.0 (5.12.2026, 21 h 17 à 21 h 36)
 
