@@ -9,6 +9,8 @@
 StageFactory (ex-Onex Previz) : logiciel de prévisualisation de spectacle de Benjamin (régisseur général AV, Genève). Réponses en français, simples, résultat d'abord ; commandes shell en blocs de code.
 
 ## Objectif en cours
+
+**► Pour reprendre : lire d'abord le bloc « ► REPRISE — où on en est le 5.12.2026 » (chercher « ► REPRISE » dans ce fichier), puis les points 168 à 172.**
 StageFactory est le logiciel unique : la base est Onex Previz, on y fusionne ScenoFactory (autre code, fourni à part).
 1. création de salle depuis des plans (PDF, DWG, DXF, images) — FAIT en 3.1.0, voir plus bas
 2. ponts et rigging (ponts par fabricant, palans, élingues, gestionnaire de charges) — prochaine étape
@@ -1681,7 +1683,7 @@ Juste avant (14 h 18) : **« oui tout fonctionnait à part les angles »** — p
 - À savoir : la passerelle garde la LISTE en mémoire (`LIBS.gdtf`) ; une session fermée ne se voit qu'à « actualiser » ou au téléchargement (comportement d'avant, inchangé).
 - `tools/mock-gdtf-share.js` : identifiants et port réglables (`MOCK_USER`, `MOCK_PASS`, `MOCK_PORT`), une nouvelle session par connexion, `/__expire`, `/__pass?p=`, `/__stat`. `tools/t212.py` : 18 contrôles (passerelle relancée quatre fois pour jouer « la fois suivante »).
 - **Pas vérifié** : contre le vrai gdtf-share.com ; sur un vrai Windows (emplacement du fichier, droits).
-- **Essais de la 4.95.0** : t212 (nouveau), puis t48, t49, t61, t63, t64, t65, t68, t149, t152, t155 bons sur le dist final. **La série des essais de la passerelle a été ARRÊTÉE là** (Benjamin, 14 h 40 : « 13 min pour répondre à ça c'est long, je crois que je vais passer dans une autre conversation, prépare tout ») : t157, t158, t160, t172 (repassé seul : bon), t176, t181, t182, t184, t185, t191, t193, t197, t205, t207, t208, t159, t210 **non repassés sur la 4.95** (bons sur la 4.93 / 4.94 ; aucun ne touche GDTF Share). Suite complète : la dernière date de la 4.92. Livrée le 5.12.2026 vers 15 h.
+- **Essais de la 4.95.0** : t212 (nouveau), puis t48, t49, t61, t63, t64, t65, t68, t149, t152, t155 bons sur le dist final. **La série des essais de la passerelle a été ARRÊTÉE là** (Benjamin, 14 h 40 : « 13 min pour répondre à ça c'est long, je crois que je vais passer dans une autre conversation, prépare tout ») : t157, t158, t160, t172 (repassé seul : bon), t176, t181, t182, t184, t185, t191, t193, t197, t205, t207, t208, t159, t210 **non repassés sur la 4.95** (bons sur la 4.93 / 4.94 ; aucun ne touche GDTF Share). Suite complète : la dernière date de la 4.92. Livrée le 5.12.2026 à 14 h 55 (commit 9deb8ba).
 
 ## 171. MVR : les pièces d'angle manquaient ; Titan : le T1 n'a pas l'API — 4.94.0 (5.12.2026)
 
