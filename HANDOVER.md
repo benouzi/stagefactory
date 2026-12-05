@@ -1648,6 +1648,41 @@ La conduite avec de vrais projecteurs patchés et des barres en même temps (ess
 4. 16 h 03, capture d'un gril où les tés se chevauchent : « pont à plusieurs travées c'est bien mais il faut que ça reste réaliste, s'il n'y a pas la place pour mettre les angles on ne peut pas ajouter plus de travées ».
 5. 16 h 09 : « et pourquoi je ne peux pas choisir le modèle pour l'assistant IA ? » — répondu : champ texte « Modèle » dans ⚙ ; promis : une vraie liste des modèles que sa clé peut utiliser (demandée à l'API), champ libre en secours.
 
+## ► REPRISE — où on en est le 5.12.2026 à 15 h (Benjamin passe dans une autre conversation)
+
+**Version livrée : 4.95.0.** Tout est poussé sur GitHub (`benouzi/stagefactory`, branche `main`). Document d'étapes : https://claude.ai/artifact/5pteFe2fyg41RvnDXCHZEG (Claude Docs, id `27145667-8964-4d47-b44b-a8e0f0f872f1`, nœud `573d26e4-349d`).
+
+**Ce que Benjamin a dit en partant** : « 13 min pour répondre à ça c'est long ». Il demandait une case « se souvenir » ; j'ai tout fait (code, essais, build, pack) avant de lui répondre. **Dans la prochaine conversation : répondre d'abord en deux lignes (ce que je vais faire, combien de temps), livrer ensuite ; pour une petite demande, ne repasser que les essais concernés et le dire.** La suite complète (≈ 1 h 40) se lance en fin de série, pas à chaque retouche.
+
+**En attente de son retour (ne rien toucher avant)** :
+1. **MVR dans grandMA3 onPC** : premier import réel BON sur une scène simple (« tout fonctionnait à part les angles ») ; angles ajoutés en 4.94 ; il essaie une scène plus complexe pour valider (objets tournés, cercle, rideaux, appareils avec / sans GDTF, deux univers).
+2. **Titan** : il a un T1 → pas d'API web (point 171). À essayer sur une vraie console ou un T2 ; demander alors le journal (« Copier le journal »). Aucun de nos appels de patch n'a encore atteint un moteur Titan (incertitudes au point 168).
+
+**Proposé, sans réponse (à reproposer en points numérotés, ne pas faire d'office)** :
+- écrire dans la fenêtre Titan « pas d'API avec un T1 » et retirer le conseil de modifier `Titan Go.dll.config` dans ce cas ;
+- feuille de patch (CSV / impression) aux noms Titan exacts, pour patcher à la main ;
+- « Envoyer à grandMA3 » par MVR-xchange ; suivi en direct des positions par OSC (point 171 C) ;
+- chiffrer le mot de passe GDTF Share (DPAPI / trousseau) ;
+- envoyer aussi légendes et groupes à Titan ; lire le patch depuis Titan ; exporter la salle et les VP (Projector) dans le MVR ;
+- plus anciennes : scan de salle au téléphone (attend sa réponse : photo, AR, ou les deux ; version web en https ?), mur LED qui éclaire la salle, etc. (voir les points 162 à 166).
+
+**À faire au premier lot suivant** : relancer la suite complète (dernière : 4.92 ; depuis, seulement des séries ciblées). Le texte du site (`docs/site-alpha/textes.md`) dit encore « contenu d'essai » → projet Claude « Site web ».
+
+**Rappels de méthode** (inchangés) : français, simple, résultat d'abord ; commandes en blocs de code ; mes idées en liste numérotée, ses demandes faites directement ; toujours dire ce qui n'est pas vérifié ; ne rien inventer (catalogues des marques) ; après chaque lot : HANDOVER, essais, build, pack, commit, push, fichiers envoyés, document d'étapes.
+
+## 172. GDTF Share : « Se souvenir de moi » — 4.95.0 (5.12.2026, 14 h 26 : « il faudrait pouvoir se rappeler du mot de passe et identifiant GDTF Share car je dois le retaper à chaque fois »)
+
+Juste avant (14 h 18) : **« oui tout fonctionnait à part les angles »** — premier import MVR réel dans grandMA3 onPC validé (place, échelle, sens, appareils), sur une scène simple ; il essaie une scène plus complexe avec la 4.94 pour valider les angles.
+
+- **Où** : `config.json` de la passerelle (`CFG_FILE` : `%APPDATA%\OnexPreviz\config.json` ; `~/.config/OnexPreviz/` ailleurs), clés `gdtfUser`, `gdtfPass`, à côté de `aiKey`. Écrit en droits 600 ; **en clair** (comme la clé de l'assistant). Dit tel quel dans la fenêtre et dans la documentation. Chiffrer (DPAPI de Windows, trousseau de macOS) : proposé à Benjamin, pas fait — la passerelle est un processus Node à part, pas le processus Electron (`safeStorage` n'y est pas disponible).
+- **Le mot de passe ne revient jamais vers la page.** Routes (`local/serveur.js`) : `GET /api/lib/gdtf/saved` → `{ user, has }` ; `POST /api/lib/gdtf/login` avec `{ user, password, keep }` (succès + `keep` → mémorise ; succès sans `keep` → efface ce qui était mémorisé) ou `{ saved: true }` ; `POST /api/lib/gdtf/forget`.
+- **Reconnexion automatique** : `gdtfLogin(cred)` (sorti de la route), `gdtfAuto()` (identifiants mémorisés → nouvelle session). `/api/lib/gdtf/list` : pas de session, ou 401/403 → un `gdtfAuto()` puis UN nouvel essai. `/api/lib/gdtf/get` : pareil. **Jamais plus d'un essai par demande** (un mot de passe changé ne doit pas faire marteler le service).
+- **Fenêtre** (`app/lib.js`) : case `#libK` (décochée tant que rien n'est mémorisé ; ensuite cochée), identifiant prérempli, « Oublier les identifiants mémorisés », en-tête « Connecté à GDTF Share (xxx, mémorisé) · oublier mes identifiants ». Identifiants mémorisés refusés → message « … refusés par GDTF Share (mot de passe changé ?) : retape-les ».
+- À savoir : la passerelle garde la LISTE en mémoire (`LIBS.gdtf`) ; une session fermée ne se voit qu'à « actualiser » ou au téléchargement (comportement d'avant, inchangé).
+- `tools/mock-gdtf-share.js` : identifiants et port réglables (`MOCK_USER`, `MOCK_PASS`, `MOCK_PORT`), une nouvelle session par connexion, `/__expire`, `/__pass?p=`, `/__stat`. `tools/t212.py` : 18 contrôles (passerelle relancée quatre fois pour jouer « la fois suivante »).
+- **Pas vérifié** : contre le vrai gdtf-share.com ; sur un vrai Windows (emplacement du fichier, droits).
+- **Essais de la 4.95.0** : t212 (nouveau), puis t48, t49, t61, t63, t64, t65, t68, t149, t152, t155 bons sur le dist final. **La série des essais de la passerelle a été ARRÊTÉE là** (Benjamin, 14 h 40 : « 13 min pour répondre à ça c'est long, je crois que je vais passer dans une autre conversation, prépare tout ») : t157, t158, t160, t172 (repassé seul : bon), t176, t181, t182, t184, t185, t191, t193, t197, t205, t207, t208, t159, t210 **non repassés sur la 4.95** (bons sur la 4.93 / 4.94 ; aucun ne touche GDTF Share). Suite complète : la dernière date de la 4.92. Livrée le 5.12.2026 vers 15 h.
+
 ## 171. MVR : les pièces d'angle manquaient ; Titan : le T1 n'a pas l'API — 4.94.0 (5.12.2026)
 
 **A. « Tu sais pourquoi les angles des structures ne passent pas en MVR ? »** (13 h 55, après son premier import dans grandMA3 onPC — **premier retour réel sur le MVR : le fichier s'importe et les ponts arrivent**, il ne signale que les angles ; le reste de mes questions — place, échelle, sens, appareils avec et sans GDTF — n'a pas encore de réponse).

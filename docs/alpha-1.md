@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.94.0, 5 décembre 2026)
+# StageFactory — Alpha 1 (version 4.95.0, 5 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,18 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.95.0 (5 décembre) : GDTF Share se souvient de toi
+
+Benjamin : « il faudrait pouvoir se rappeler du mot de passe et identifiant GDTF Share car je dois le retaper à chaque fois ».
+
+- La connexion à GDTF Share a une case **« Se souvenir de moi sur cet ordinateur »**. Cochée, l'identifiant et le mot de passe sont gardés, et tu n'as plus rien à taper : la liste s'ouvre toute seule au lancement suivant.
+- Si GDTF Share ferme la session en cours de route, le logiciel se reconnecte tout seul (pour la liste comme pour un téléchargement).
+- « Chercher sur GDTF Share » depuis une fiche ou depuis l'export MVR en profite aussi, sans ouvrir la fenêtre des bibliothèques.
+- Si tu changes ton mot de passe sur gdtf-share.com, le logiciel te le dit et te redemande le nouveau, identifiant prérempli.
+- **« oublier mes identifiants »** les efface de l'ordinateur.
+- **Où c'est gardé** : dans les réglages de StageFactory de ton compte Windows ou macOS, au même endroit que la clé de l'assistant, **sans chiffrement**. Ne coche pas la case sur un ordinateur partagé. Le mot de passe n'est envoyé qu'à GDTF Share.
+- Version installée seulement (la version en ligne n'a pas accès à GDTF Share).
 
 ## Correction de la 4.94.0 (5 décembre) : les angles des structures dans le MVR
 

@@ -18,10 +18,10 @@ RequestExecutionLevel user
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "French"
-VIProductVersion "4.94.0.0"
+VIProductVersion "4.95.0.0"
 VIAddVersionKey /LANG=1036 "ProductName" "StageFactory"
 VIAddVersionKey /LANG=1036 "FileDescription" "StageFactory - installation"
-VIAddVersionKey /LANG=1036 "FileVersion" "4.94.0"
+VIAddVersionKey /LANG=1036 "FileVersion" "4.95.0"
 VIAddVersionKey /LANG=1036 "LegalCopyright" "Benjamin Ducrot"
 Function Lancer
   SetOutPath "$INSTDIR"
@@ -63,7 +63,7 @@ Section "StageFactory"
   WriteRegStr HKCU "Software\Classes\StageFactory.Projet\shell\open\command" "" '"$INSTDIR\coque\StageFactory.exe" "%1"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayName" "StageFactory"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayVersion" "4.94.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayVersion" "4.95.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "Publisher" "Benjamin Ducrot"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "DisplayIcon" "$INSTDIR\icon.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnexPreviz" "UninstallString" '"$INSTDIR\Desinstaller.exe"'
