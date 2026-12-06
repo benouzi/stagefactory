@@ -10,7 +10,7 @@ export function initProg(A, ST){
   const seqs = () => [{ name: S.seqName || 'Séquence 1', cues: S.cues, main: true }, ...(Array.isArray(S.xseq) ? S.xseq : (S.xseq = []))];
   const rt = i => RTS[i] || (RTS[i] = { cue: -1, on: false, t0: 0, k: 1, dur: 0, from: {}, to: {}, cur: {}, master: 1 });
   const master = i => i === 0 ? (S.seqMaster ?? 1) : (seqs()[i]?.master ?? 1);
-  const eq = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : a === b;
+  const eq = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-6) : a === b;          /* 4.108 : « cells » (niveau de chaque lampe ou groupe d'une fiche GDTF) est un tableau */
   const snapO = o => { const s = {}; for (const k of KEYS) if (o[k] !== undefined) s[k] = o[k]; return s; };
   // état « suivi » d'une mémoire : cumul de toutes les mémoires précédentes de la séquence (tracking)
   function tracked(si, i){ const cues = seqs()[si]?.cues || [], st = {}; for (let n = 0; n <= i && n < cues.length; n++){ const s = cues[n].s || {}; for (const id in s) Object.assign(st[id] || (st[id] = {}), s[id]); } return st; }
@@ -116,7 +116,7 @@ export function initProg(A, ST){
       if (r.wait > 0){ r.wait -= dt; continue; }
       if (r.k < 1){ r.k = r.dur > 0 ? Math.min(1, r.k + dt / r.dur) : 1; const e = A.ease(r.k), cur = {};
         for (const id in r.to){ const f = r.from[id] || {}, t = r.to[id], c = cur[id] = {}; for (const a in t){ const fv = f[a], tv = t[a];
-            c[a] = fv === undefined || r.k >= 1 ? tv : NUM.has(a) ? fv + (tv - fv) * e : a === 'color' && typeof fv === 'string' ? '#' + c1.set(fv).lerp(c2.set(tv), e).getHexString() : tv; }
+            c[a] = fv === undefined || r.k >= 1 ? tv : NUM.has(a) ? fv + (tv - fv) * e : Array.isArray(fv) && Array.isArray(tv) ? tv.map((x, q) => { const f0 = fv[q] === undefined ? 1 : fv[q]; return f0 + (x - f0) * e; }) : a === 'color' && typeof fv === 'string' ? '#' + c1.set(fv).lerp(c2.set(tv), e).getHexString() : tv; }
           const rr = ST.RT.get(id); if (rr && rr.fxFrom != null){ rr.fxMix = e; if (r.k >= 1) rr.fxFrom = null; } }
         r.cur = r.k >= 1 ? r.to : cur; if (i === 0 && r.haze !== undefined) S.haze = r.hazeFrom + (r.haze - r.hazeFrom) * e; if (r.k >= 1){ ST.refreshProps(); } } }
     if (pend) for (const i of pend) go(i, RTS[i].cue + 1);

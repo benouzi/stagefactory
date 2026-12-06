@@ -46,18 +46,21 @@ export function initMa3(A, ST){
   function listOf(nums){ const a = [...new Set(nums)].sort((x, y) => x - y), out = []; for (let i = 0; i < a.length;){ let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j === i ? String(a[i]) : j === i + 1 ? a[i] + ' + ' + a[j] : a[i] + ' Thru ' + a[j]); i = j + 1; } return 'Fixture ' + out.join(' + '); }
   // pan et tilt de StageFactory → ceux de la fiche GDTF (voir l'en-tête) ; suspendu : pan égal, tilt opposé ; posé : pan opposé, tilt compté depuis le haut
   const maPanV = (o, v) => (C.panInv ? -1 : 1) * (o.hang ? 1 : -1) * (+v || 0) + (+C.panOff || 0), maTiltV = (o, v) => (C.tiltInv ? -1 : 1) * (o.hang ? -(+v || 0) : 180 - (+v || 0)) + (+C.tiltOff || 0), maPan = o => maPanV(o, o.pan), maTilt = o => maTiltV(o, o.tilt);
-  const NAMES = { dim: () => ['Dimmer'], color: () => [C.aR, C.aG, C.aB], pan: () => [C.aPan], tilt: () => [C.aTilt], zoom: () => [C.aZoom] };
+  const NAMES = { cells: () => ['Dimmer'], dim: () => ['Dimmer'], color: () => [C.aR, C.aG, C.aB], pan: () => [C.aPan], tilt: () => [C.aTilt], zoom: () => [C.aZoom] };
   // les commandes de valeur d'un appareil, par paramètre de StageFactory
   function cmdsOf(o, v){ const t = ST.typeOf(o), V = {};
     if (C.dim && v.dim !== undefined) V.dim = ['At ' + g1((+v.dim || 0) * 100)];
+    /* 4.108 (GDTF lot B) : lampes ou groupes commandés séparément = les sous-appareils de grandMA3 (« Fixture 5.3 At 40 »). Avec un gradateur général dans le mode, chaque lampe reçoit son niveau ; sans lui, son niveau multiplié par l'intensité de l'appareil
+       (« At 50 » sur l'appareil règle alors toutes ses lampes : elles sont renvoyées juste après). PAS ENCORE ESSAYÉ SUR UNE VRAIE CONSOLE. */
+    { const LM = t.lmp && t.lmp[o.mode || 0], cs = v.cells !== undefined ? v.cells : o.cells; if (C.dim && LM && LM.c && Array.isArray(cs) && (v.cells !== undefined || (v.dim !== undefined && !LM.m)) && numOf(o)){ const d = LM.m ? 1 : +(v.dim !== undefined ? v.dim : o.dim) || 0; V.cells = Array.from({ length: LM.c }, (_, k) => `Fixture ${numOf(o)}.${k + 1} At ${g1((cs[k] === undefined ? 1 : cs[k]) * d * 100)}`); } }
     if (C.col && v.color !== undefined){ const c = rgb(v.color); V.color = [`Attribute "${C.aR}" At ${c[0]}`, `Attribute "${C.aG}" At ${c[1]}`, `Attribute "${C.aB}" At ${c[2]}`]; }
     if (C.pos && t.mover){ if (v.pan !== undefined) V.pan = [`Attribute "${C.aPan}" At Absolute Physical ${g1(maPanV(o, v.pan))}`]; if (v.tilt !== undefined) V.tilt = [`Attribute "${C.aTilt}" At Absolute Physical ${g1(maTiltV(o, v.tilt))}`]; }
     if (C.zoom && v.zoom !== undefined && t.zoom && t.zoom[1] > t.zoom[0]) V.zoom = [`Attribute "${C.aZoom}" At Absolute Physical ${g1(v.zoom ?? t.zoom[0])}`];
     return V; }
-  const valsOf = (o, keys) => cmdsOf(o, { dim: keys.has('dim') ? o.dim ?? 0 : undefined, color: keys.has('color') ? o.color || '#ffffff' : undefined, pan: keys.has('pan') ? o.pan ?? 0 : undefined, tilt: keys.has('tilt') ? o.tilt ?? 0 : undefined, zoom: keys.has('zoom') ? o.zoom ?? ST.typeOf(o).zoom[0] : undefined });
+  const valsOf = (o, keys) => cmdsOf(o, { cells: keys.has('cells') ? o.cells : undefined, dim: keys.has('dim') ? o.dim ?? 0 : undefined, color: keys.has('color') ? o.color || '#ffffff' : undefined, pan: keys.has('pan') ? o.pan ?? 0 : undefined, tilt: keys.has('tilt') ? o.tilt ?? 0 : undefined, zoom: keys.has('zoom') ? o.zoom ?? ST.typeOf(o).zoom[0] : undefined });
   // « Fixture 6 + 4 + 2 » : la liste dans l'ORDRE donné (l'ordre d'un groupe compte : c'est celui des répartitions et des effets), les suites montantes regroupées
   function listOrd(nums){ const out = []; for (let i = 0; i < nums.length;){ let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++; out.push(j === i ? String(nums[i]) : j === i + 1 ? nums[i] + ' + ' + nums[j] : nums[i] + ' Thru ' + nums[j]); i = j + 1; } return 'Fixture ' + out.join(' + '); }
-  const qq = t => String(t || '').replace(/["\\\r\n]/g, ' ').trim().slice(0, 60), ORDER = ['dim', 'color', 'pan', 'tilt', 'zoom'], POOLS = [1, 2, 4, 6];
+  const qq = t => String(t || '').replace(/["\\\r\n]/g, ' ').trim().slice(0, 60), ORDER = ['dim', 'color', 'pan', 'tilt', 'zoom', 'cells'], POOLS = [1, 2, 4, 6];
   /* Les commandes qui reconstruisent le show dans la console. Les numéros sont les mêmes des deux côtés (appareils, groupes, presets, séquences, mémoires).
      Une mémoire n'envoie que ce qu'elle contient (le suivi reste le suivi) ; une valeur qui vient d'un preset part comme référence (« At Preset 4.3 ») : modifier le preset dans la console met à jour la mémoire, comme ici. */
   function showCmds(){ const K = window.DESK && DESK.K, en = window.ENG, out = [], info = { groups: 0, presets: 0, seqs: 0, cues: 0, vide: 0, sans: 0 }; if (!K || !en) return { cmds: out, info };
@@ -77,7 +80,7 @@ export function initMa3(A, ST){
      (touche, ligne de commande, enchaînement Follow / Time, fader Temp). */
   function pbPlan(){ const en = window.ENG, out = []; if (!en) return out; en.seqs().forEach((sq, k) => { const cue = en.cueOf(k), m = Math.round(en.master(k) * 100), old = L.pb[k] || (L.pb[k] = { cue: -1, m: null });
       if (cue !== old.cue){ out.push(cue < 0 ? `Off Sequence ${k + 1}` : `Goto Sequence ${k + 1} Cue ${cue + 1}`); old.cue = cue; } if (m !== old.m){ if (old.m !== null || m !== 100){ out.push(`FaderMaster Sequence ${k + 1} At ${m}`); old.mAt = Date.now(); } old.m = m; } }); return out; }
-  const ALL = new Set(['dim', 'color', 'pan', 'tilt', 'zoom']);
+  const ALL = new Set(['dim', 'color', 'pan', 'tilt', 'zoom', 'cells']);
   /* Ce qu'il faut envoyer. mode : faux = suivi (seulement ce qui a changé dans le programmeur, ce qui en est sorti, et un rappel de la valeur finale 0,7 s après le dernier changement :
      l'OSC part en UDP, un message perdu ne se voit pas) ; 'prog' = tout le programmeur ; 'all' = l'état complet de chaque appareil numéroté.
      Les appareils qui reçoivent exactement les mêmes commandes partagent une sélection : glisser un curseur sur douze appareils donne trois messages, pas trente-six. */

@@ -20,23 +20,34 @@ export function initDmx(A, ST, IN){
   };
   const NAME = { dim: 'Dimmer', dimF: 'Dimmer fin', pan: 'Pan', panF: 'Pan fin', tilt: 'Tilt', tiltF: 'Tilt fin', r: 'Rouge', g: 'Vert', b: 'Bleu', w: 'Blanc', c: 'Cyan', m: 'Magenta', y: 'Jaune', zoom: 'Zoom', strobe: 'Strobe', shutter: 'Shutter', gobo: 'Gobo', gobor: 'Gobo : orientation / rotation', iris: 'Iris', focus: 'Netteté', b1: 'Couteau haut', b1r: 'Couteau haut : angle', b2: 'Couteau droit', b2r: 'Couteau droit : angle', b3: 'Couteau bas', b3r: 'Couteau bas : angle', b4: 'Couteau gauche', b4r: 'Couteau gauche : angle', cw: 'Roue de couleurs', cto: 'CTO', gobo2: 'Gobo (roue 2)', cw2: 'Roue de couleurs 2', b1b: 'Couteau haut (bout B)', b2b: 'Couteau droit (bout B)', b3b: 'Couteau bas (bout B)', b4b: 'Couteau gauche (bout B)', brot: 'Couteaux : rotation d\'ensemble', foc0: 'Netteté (non simulée)', prism: 'Prisme', prismr: 'Prisme : orientation / rotation', a: 'Ambre', '-': '—' };
   const layout = (t, mode) => (t.chs && t.chs[mode]) || (GEN[t.id] && (GEN[t.id][mode] || GEN[t.id][0])) || null;
-  const lerp = (r, v) => r[0] + (r[1] - r[0]) * v;
+  const lerp = (r, v) => r[0] + (r[1] - r[0]) * v, LBUF = new Map(), samp = (P, u) => { const x = Math.max(0, Math.min(1, u)) * (P.length - 1), k = Math.min(P.length - 2, Math.floor(x)); return P[k] + (P[k + 1] - P[k]) * (x - k); };          /* samp : courbe d'une fiche GDTF, donnée en points régulièrement espacés */
   const OUT = {}, col = new T.Color();
   function read(o, t, c){
     if (!o.addr) return null; const lay = layout(t, o.mode || 0), buf = U.get(o.uni || 1); if (!lay || !lay.length || !buf) return null;
     const a = o.addr - 1; if (a + lay.length > 512) return null;
+    const md = o.mode || 0, F2 = t.cf2 && t.cf2[md], DP = t.dpf && t.dpf[md], LM = t.lmp && t.lmp[md]; let cm = 1;
     let dim = 0, nd = 0, dimF = 0, pan = -1, panF = 0, tilt = -1, tiltF = 0, r = 0, g = 0, b = 0, w = 0, nr = 0, ng = 0, nb = 0, nw = 0, cy = -1, mg = -1, ye = -1, zoom = -1, st = 0, sh = -1, am = 0, na = 0; const X = {}, CF = t.cfn && t.cfn[o.mode || 0], Y = CF ? {} : null;
     for (let i = 0; i < lay.length; i++){ const v = buf[a + i];
       /* fiche GDTF : la valeur est lue dans les fonctions de canal de la fiche (plages DMX, emplacements de roue, valeurs physiques) */
-      if (CF){ const fn = CF[i]; if (fn){ for (const e of fn){ if (v < e[0] || v > e[1]) continue; if (e[5]){ let q = 0; for (const z of e[5]) if (v >= z[0]) q = z[1]; Y[e[2]] = q; } else Y[e[2]] = e[3] + (e[4] - e[3]) * (e[1] > e[0] ? (v - e[0]) / (e[1] - e[0]) : 0); break; } continue; } }
+      /* 4.108 (GDTF lot B) : une fonction soumise à un autre canal (e[6] = [place du maître, de, à]) n'est active que si ce canal est dans sa plage ; l'octet fin d'un canal 16 bits affine la valeur ; la courbe de la fiche (e[7]) s'applique */
+      if (CF){ const fn = CF[i]; if (fn){ for (const e of fn){ if (v < e[0] || v > e[1]) continue; if (e[6]){ const mv = buf[a + e[6][0]]; if (mv < e[6][1] || mv > e[6][2]) continue; } if (e[5]){ let q = 0; for (const z of e[5]) if (v >= z[0]) q = z[1]; Y[e[2]] = q; } else { const fi = F2 ? F2[i] : undefined; let u = e[1] > e[0] ? Math.min(1, (v + (fi !== undefined ? buf[a + fi] / 256 : 0) - e[0]) / (e[1] - e[0] + (fi !== undefined ? 255 / 256 : 0))) : 0; if (e[7]) u = samp(e[7], u); Y[e[2]] = e[3] + (e[4] - e[3]) * u; } break; } continue; } }
       switch (lay[i]){
       case 'dim': dim += v; nd++; break; case 'dimF': dimF = v; break; case 'pan': pan = v; break; case 'panF': panF = v; break; case 'tilt': tilt = v; break; case 'tiltF': tiltF = v; break;
       case 'r': r += v; nr++; break; case 'g': g += v; ng++; break; case 'b': b += v; nb++; break; case 'w': w += v; nw++; break;
       case 'c': cy = v; break; case 'm': mg = v; break; case 'y': ye = v; break; case 'zoom': zoom = v; break; case 'strobe': st = v; break; case 'shutter': sh = v; break; case 'gobo': case 'gobor': case 'iris': case 'focus': case 'b1': case 'b1r': case 'b2': case 'b2r': case 'b3': case 'b3r': case 'b4': case 'b4r': case 'cw': case 'cto': case 'prism': case 'prismr': X[lay[i]] = v; break; case 'a': am += v; na++; break; } }
-    let lvl = nd ? (nd === 1 ? (dim * 256 + dimF) / 65535 : dim / nd / 255) : 1;
+    let lvl = nd ? (nd === 1 ? (dim * 256 + dimF) / 65535 : dim / nd / 255) : 1; if (DP && nd) lvl = samp(DP, lvl);
     if (nr || ng || nb || na){ const W = nw ? w / nw / 255 * .85 : 0, AM = na ? am / na / 255 : 0; let R = Math.min(1, (nr ? r / nr / 255 : 0) + W + AM), G = Math.min(1, (ng ? g / ng / 255 : 0) + W + AM * .55), B = Math.min(1, (nb ? b / nb / 255 : 0) + W); /* ambre : une source de plus (teinte ≈ 590 nm), ajoutée comme le blanc */ const m = Math.max(R, G, B);
-      if (m > 0) c.setRGB(R / m, G / m, B / m, T.SRGBColorSpace); lvl *= m; }
+      if (m > 0) c.setRGB(R / m, G / m, B / m, T.SRGBColorSpace); lvl *= m; cm = m; }
     else if (cy >= 0) c.setRGB(1 - cy / 255, 1 - (mg < 0 ? 0 : mg) / 255, 1 - (ye < 0 ? 0 : ye) / 255, T.SRGBColorSpace);
+    /* 4.108 (GDTF lot B) : lampes commandées séparément (fiche GDTF). Niveau d'une lampe = produit des gradateurs qui la commandent (le général, celui de son groupe, le sien), fois sa couleur si elle a ses propres canaux de couleur.
+       OUT.lamps = niveau de chaque lampe, OUT.lcol = sa couleur ; l'intensité de l'appareil est leur moyenne. */
+    OUT.lamps = OUT.lcol = undefined;
+    if (LM){ let K = LBUF.get(o.id); if (!K || K.lv.length !== LM.n) LBUF.set(o.id, K = { lv: new Float32Array(LM.n), col: new Float32Array(LM.n * 3) }); let s = 0, cr = 0, cg = 0, cb = 0;
+      for (let l = 0; l < LM.n; l++){ let x = 1; for (const d of LM.d[l]){ let q = d[1] >= 0 ? (buf[a + d[0]] * 256 + buf[a + d[1]]) / 65535 : buf[a + d[0]] / 255; if (DP) q = samp(DP, q); x *= q; }
+        if (LM.k){ const k = LM.k[l], av = L => { if (!L || !L.length) return 0; let q = 0; for (const p of L) q += buf[a + p]; return q / L.length / 255; }, W = av(k.w) * .85, AM = av(k.a), R = Math.min(1, av(k.r) + W + AM), G = Math.min(1, av(k.g) + W + AM * .55), B = Math.min(1, av(k.b) + W), m = Math.max(R, G, B);
+          if (k.r || k.g || k.b || k.w || k.a){ x *= m; K.col[l * 3] = m > 0 ? R / m : 1; K.col[l * 3 + 1] = m > 0 ? G / m : 1; K.col[l * 3 + 2] = m > 0 ? B / m : 1; cr += R; cg += G; cb += B; } else { K.col[l * 3] = K.col[l * 3 + 1] = K.col[l * 3 + 2] = 1; cr += x; cg += x; cb += x; } }
+        else x *= cm; K.lv[l] = x; s += x; }
+      lvl = s / LM.n; OUT.lamps = K.lv; OUT.lmean = lvl; if (LM.k){ OUT.lcol = K.col; const m = Math.max(cr, cg, cb); if (m > 0) c.setRGB(cr / m, cg / m, cb / m, T.SRGBColorSpace); } }
     OUT.strobe = 0;
     if (sh >= 0 && t.sh){ let k = 'open'; for (const e of t.sh) if (sh >= e[0]) k = e[1]; if (k === 'closed') lvl = 0; else if (k === 'strobe') OUT.strobe = 3 + sh / 255 * 14; }
     else if (st > 10) OUT.strobe = 2 + st / 255 * 18;
@@ -113,7 +124,7 @@ export function initDmx(A, ST, IN){
   }
   function render(){
     const rows = lums().map(o => { const t = ST.typeOf(o), lay = layout(t, o.mode || 0), n = ST.modeCh(o);
-      return `<tr><td class="mono">${o.n ?? ''}</td><td>${esc(o.name || t.name)}</td><td>${esc((t.brand ? t.brand + ' ' : '') + t.name)}</td><td>${esc(t.modes[o.mode || 0]?.[0] || '')}</td><td class="mono">${o.addr ? ST.addrStr(o) : '—'}</td><td class="mono" style="text-align:right">${n}</td><td style="color:${lay ? 'var(--mute)' : '#f0a23c'};font-size:10.5px">${lay ? (lay.length ? lay.map((k, i) => `${i + 1} ${NAME[k] || k}`).join(' · ') : 'non pilotable') : 'canaux inconnus : importe le GDTF de l\'appareil'}</td></tr>`; }).join('');
+      return `<tr><td class="mono">${o.n ?? ''}</td><td>${esc(o.name || t.name)}</td><td>${esc((t.brand ? t.brand + ' ' : '') + t.name)}</td><td>${esc(t.modes[o.mode || 0]?.[0] || '')}</td><td class="mono">${o.addr ? ST.addrStr(o) : '—'}</td><td class="mono" style="text-align:right">${n}</td><td style="color:${lay ? 'var(--mute)' : '#f0a23c'};font-size:10.5px">${lay ? (lay.length ? lay.map((k, i) => `${i + 1} ${NAME[k] || (k[0] === '@' ? k.slice(1) : k === '~' ? '(fin)' : k)}`).join(' · ') : 'non pilotable') : 'canaux inconnus : importe le GDTF de l\'appareil'}</td></tr>`; }).join('');
     $('#modal').firstElementChild.innerHTML = `<div id="dmxRoot"><h1>DMX / réseau</h1>
       <div class="sub">Réception Art-Net et sACN : grandMA3 onPC, Avolites Titan, MadMapper ou toute autre source pilotent les projecteurs de la maquette, selon leur patch.</div>
       ${LOCAL ? '' : `<div class="info" style="border:1px solid #f0a23c;color:#ffd9a0">Cette page est la version en ligne : un navigateur n'a pas le droit d'écouter le réseau. Le pilotage DMX fonctionne dans la <b>version locale</b> (dossier à télécharger, PC et Mac), qui embarque la passerelle Art-Net / sACN. Le tableau ci-dessous sert déjà à préparer le patch dans la console.</div>`}

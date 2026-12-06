@@ -53,17 +53,58 @@ function mode(M, i){ const me = M.modes[i]; if (!me) return null; const issues =
   const tree = rootEl ? walk(rootEl, null, [], 0) : null, lamps = insts.filter(q => q.type === 'Beam');
   /* canaux : un DMXChannel vaut pour CHAQUE instance de la géométrie qu'il désigne. Adresse réelle = décalage du <Break> de la répétition (pour la plage DMX du canal) + Offset − 1.
      DMXBreak « Overwrite » : la plage et le décalage sont ceux du dernier <Break> de la répétition. Sans <Break> : pas de décalage. */
-  const chans = [], foot = {}, used = new Map();
-  for (const ch of kids(kid(me, 'DMXChannels'), 'DMXChannel')){ const lcs = kids(ch, 'LogicalChannel'), attr = lcs[0] ? (lcs[0].a.Attribute || '') : '', gname = ch.a.Geometry || '';
+  const chans = [], foot = {}, used = new Map(); let chIdx = -1;
+  for (const ch of kids(kid(me, 'DMXChannels'), 'DMXChannel')){ chIdx++; const lcs = kids(ch, 'LogicalChannel'), attr = lcs[0] ? (lcs[0].a.Attribute || '') : '', gname = ch.a.Geometry || '';
     const offs = /^none$/i.test(ch.a.Offset || '') ? [] : String(ch.a.Offset || '').split(',').map(v => parseInt(v)).filter(v => v > 0);
     let targets = byName.get(gname) || []; if (!targets.length){ if (tree){ issues.push('le canal ' + (attr || '?') + ' désigne une géométrie « ' + gname + ' » absente de l\'arbre du mode'); } targets = [null]; }
     for (const inst of targets){ let brk = /^overwrite$/i.test(ch.a.DMXBreak || '') ? 0 : (parseInt(ch.a.DMXBreak) || 1), shift = 0;
       for (const ref of inst ? inst.refs : []){ const bs = kids(ref, 'Break'); if (!bs.length) continue; let b = null; if (brk === 0){ b = bs[bs.length - 1]; brk = parseInt(b.a.DMXBreak) || 1; } else b = bs.find(q => (parseInt(q.a.DMXBreak) || 1) === brk) || null; if (b) shift += dmxAddr(b.a.DMXOffset) - 1; }
       if (brk === 0) brk = 1; const addrs = offs.map(o => o + shift);
       for (const a of addrs){ foot[brk] = Math.max(foot[brk] || 0, a); const k = brk + ':' + a; if (used.has(k) && used.get(k) !== ch) issues.push('adresse ' + a + (brk > 1 ? ' (plage ' + brk + ')' : '') + ' donnée à deux canaux'); used.set(k, ch); }
-      chans.push({ el: ch, attr, attrs: lcs.map(l => l.a.Attribute || ''), geometry: gname, inst, brk, addrs, bytes: offs.length }); } }
+      chans.push({ el: ch, idx: chIdx, attr, attrs: lcs.map(l => l.a.Attribute || ''), geometry: gname, inst, brk, addrs, bytes: offs.length }); } }
   const breaks = Object.keys(foot).map(Number).sort((a, b) => a - b), total = breaks.reduce((s, b) => s + foot[b], 0);
-  return { el: me, name: me.a.Name || 'Mode', geometry: me.a.Geometry || '', tree, insts, lamps, chans, foot, breaks, total, issues: [...new Set(issues)] }; }
+  /* place de chaque canal dans le mode (0 = première adresse) : les plages d'adresses DMX sont mises bout à bout, dans l'ordre de leur numéro */
+  const base = {}; { let b0 = 0; for (const b of breaks){ base[b] = b0; b0 += foot[b]; } } for (const c of chans) c.pos = c.addrs.map(a => (base[c.brk] || 0) + a - 1);
+  return { el: me, name: me.a.Name || 'Mode', geometry: me.a.Geometry || '', tree, insts, lamps, chans, foot, breaks, base, total, issues: [...new Set(issues)] }; }
+
+/* ---------- 4. le moteur de canaux (lot B) ---------- */
+/* DMXValue « v/n » ramenée au nombre d'octets du canal. Sans « s » : les octets sont répétés (255/1 sur 16 bits = 65535) ; avec « s » : simple décalage. */
+function dmxVal(v, bytes){ const m = /^\s*(\d+)\s*\/\s*(\d+)\s*(s?)\s*$/i.exec(String(v == null ? '' : v)); if (!m) return null; let x = parseInt(m[1]), n = parseInt(m[2]) || 1; const B = Math.max(1, bytes || 1);
+  if (n === B) return x; if (n > B) return Math.floor(x / Math.pow(256, n - B)); if (m[3]) return x * Math.pow(256, B - n);
+  /* répétition des octets : la valeur sur n octets est recopiée pour remplir B octets */ let out = 0; const full = Math.pow(256, n); for (let k = 0; k < B; k += n){ const take = Math.min(n, B - k); out = out * Math.pow(256, take) + (take === n ? x : Math.floor(x / Math.pow(256, n - take))); } return out; }
+/* courbe DMX : pour x, le point au plus grand DMXPercentage ≤ x ; sortie = CFC3·d³ + CFC2·d² + CFC1·d + CFC0 (d = x − DMXPercentage). Rendue en fonction de 0..1 vers 0..1 ; null si la fiche ne la décrit pas. */
+function profile(M, name){ const pr = all(M.ft, 'DMXProfile').find(q => (q.a.Name || '') === name); if (!pr) return null; const pts = kids(pr, 'Point').map(q => ({ x: num(q.a.DMXPercentage), c: [num(q.a.CFC0), num(q.a.CFC1), num(q.a.CFC2), num(q.a.CFC3)] })).sort((a, b) => a.x - b.x); if (!pts.length) return null;
+  /* la norme compte x en pour cent (0 à 100), et la sortie de même. Une fiche dont tous les points sont entre 0 et 1, avec au moins un point après 0, est écrite en fractions : lue comme telle. */
+  const pct = pts.some(q => q.x > 0) && pts.every(q => q.x <= 1.0001) ? 1 : 100, f = u => { const x = u * pct; let P = null; for (const q of pts) if (q.x <= x + 1e-9) P = q; if (!P) return 0; const d = x - P.x; return Math.max(0, Math.min(1, (P.c[3] * d * d * d + P.c[2] * d * d + P.c[1] * d + P.c[0]) / pct)); };
+  return f; }
+/* les fonctions de chaque canal d'un mode, prêtes à lire une valeur : plages au nombre d'octets du canal, valeur par défaut, condition (ModeMaster), courbe.
+   Fin d'une fonction = début de la suivante − 1 PARMI CELLES QUI ONT LA MÊME CONDITION (des fonctions soumises à des conditions différentes se partagent la même plage). */
+function engine(M, i){ const m = typeof i === 'number' ? mode(M, i) : i; if (!m) return null; const nameOf = c => c.geometry + '_' + c.attr;
+  for (const c of m.chans){ const B = Math.max(1, c.bytes), top = Math.pow(256, B) - 1; c.max = top; c.logs = kids(c.el, 'LogicalChannel').map(lc => { const fns = kids(lc, 'ChannelFunction').map(f => ({ el: f, name: f.a.Name || '', attr: f.a.Attribute || lc.a.Attribute || '', from: dmxVal(f.a.DMXFrom, B) || 0, to: top, def: dmxVal(f.a.Default, B), pf: num(f.a.PhysicalFrom, 0), pt: num(f.a.PhysicalTo, 1), wheel: f.a.Wheel || '', prof: f.a.DMXProfile ? profile(M, String(f.a.DMXProfile).split('.').pop()) : null,
+        mm: f.a.ModeMaster || '', mf: f.a.ModeMaster ? f.a.ModeFrom || '0/1' : '', mt: f.a.ModeMaster ? f.a.ModeTo || '0/1' : '', sets: kids(f, 'ChannelSet').map(q => ({ name: q.a.Name || '', from: dmxVal(q.a.DMXFrom, B) || 0, slot: parseInt(q.a.WheelSlotIndex) || 0 })).sort((a, b) => a.from - b.from) })).sort((a, b) => a.from - b.from);
+      fns.forEach((f, k) => { const key = f.mm + '|' + f.mf + '|' + f.mt; for (let j = k + 1; j < fns.length; j++) if (fns[j].mm + '|' + fns[j].mf + '|' + fns[j].mt === key && fns[j].from > f.from){ f.to = fns[j].from - 1; break; } }); return { attr: lc.a.Attribute || '', fns }; }); }
+  /* condition d'une fonction : le canal maître est celui dont le nom (« Géométrie_Attribut ») ouvre le lien ; s'il est répété, celui de la même lampe, sinon le premier */
+  for (const c of m.chans) for (const l of c.logs) for (const f of l.fns){ if (!f.mm) continue; const nm = f.mm.split('.')[0], cand = m.chans.filter(q => nameOf(q) === nm), mc = cand.find(q => q.inst === c.inst) || cand[0] || null; f.master = mc; if (mc){ f.mlo = dmxVal(f.mf, mc.bytes) || 0; f.mhi = dmxVal(f.mt, mc.bytes); if (f.mhi == null) f.mhi = f.mlo; } }
+  m.engine = true; return m; }
+/* valeur brute d'un canal dans une trame (get(place) = octet à cette place du mode) */
+const rawOf = (c, get) => { let v = 0; for (const p of c.pos) v = v * 256 + (get(p) & 255); return v; };
+/* lecture d'une trame : pour chaque canal, sa valeur, et pour chaque canal logique la fonction active (conditions comprises) avec sa valeur physique */
+function decode(E, get){ const out = [], raw = new Map(); for (const c of E.chans) raw.set(c, c.pos.length ? rawOf(c, get) : null);
+  for (const c of E.chans){ const v = raw.get(c); if (v === null) continue; for (const l of c.logs){ let act = null; for (const f of l.fns){ if (v < f.from || v > f.to) continue; if (f.mm){ if (!f.master) continue; const mv = raw.get(f.master); if (mv === null || mv < f.mlo || mv > f.mhi) continue; } act = f; break; }
+      if (!act) continue; let u = act.to > act.from ? (v - act.from) / (act.to - act.from) : 0; if (act.prof) u = act.prof(u); let set = null; for (const q of act.sets) if (v >= q.from) set = q;
+      out.push({ chan: c, attr: act.attr, fn: act.name, raw: v, u, phys: act.pf + (act.pt - act.pf) * u, set: set ? set.name : '', slot: set ? set.slot : 0 }); } }
+  return out; }
+/* la trame au repos : la valeur par défaut de la fonction initiale de chaque canal (InitialFunction, sinon la première fonction du premier canal logique) */
+function defaults(E){ const buf = new Uint8Array(E.total); for (const c of E.chans){ if (!c.pos.length || !c.logs.length) continue; let f = null; const ini = c.el.a.InitialFunction; if (ini){ const fnm = String(ini).split('.').pop(); for (const l of c.logs) f = f || l.fns.find(q => q.name === fnm) || null; } f = f || c.logs[0].fns[0]; if (!f) continue; let v = f.def == null ? f.from : f.def; for (let k = c.pos.length - 1; k >= 0; k--){ buf[c.pos[k]] = v & 255; v = Math.floor(v / 256); } } return buf; }
+/* les lampes et ce qui les commande. Les attributs descendent l'arbre : un canal posé sur une géométrie vaut pour toutes les lampes qu'elle porte.
+   Gradateur qui porte TOUTES les lampes = le maître ; les autres découpent la machine en cellules (une lampe, un groupe), dans l'ordre de l'arbre. Idem pour les couleurs additives. */
+const COLK = { ColorAdd_R: 'r', ColorRGB_Red: 'r', ColorAdd_G: 'g', ColorRGB_Green: 'g', ColorAdd_B: 'b', ColorRGB_Blue: 'b', ColorAdd_W: 'w', ColorAdd_A: 'a' };
+function cells(m){ const L = m.lamps; if (L.length < 2) return null; const chain = l => { const s = new Set(); for (let q = l; q; q = q.parent) s.add(q); return s; }, CH = L.map(chain), order = new Map(m.insts.map((q, k) => [q, k]));
+  const covers = c => c.inst ? CH.map(s => s.has(c.inst)) : CH.map(() => true), dimC = m.chans.filter(c => c.attr === 'Dimmer' && c.pos.length), colC = m.chans.filter(c => COLK[c.attr] && c.pos.length);
+  const part = dimC.filter(c => covers(c).some(x => !x)).sort((a, b) => (order.get(a.inst) || 0) - (order.get(b.inst) || 0)), master = dimC.some(c => covers(c).every(x => x)), colPart = colC.some(c => covers(c).some(x => !x));
+  if (!part.length && !colPart) return null;
+  const cellOf = L.map((_, k) => { let best = -1, depth = -1; part.forEach((c, ci) => { if (!CH[k].has(c.inst)) return; let d = 0; for (let q = c.inst; q; q = q.parent) d++; if (d > depth){ depth = d; best = ci; } }); return best; });
+  return { n: L.length, master, cells: part.length, names: part.map(c => c.inst ? c.inst.name : ''), cellOf, dims: L.map((_, k) => dimC.filter(c => !c.inst || CH[k].has(c.inst))), col: colPart ? L.map((_, k) => { const o = {}; for (const c of colC) if (!c.inst || CH[k].has(c.inst)) (o[COLK[c.attr]] || (o[COLK[c.attr]] = [])).push(c); return o; }) : null }; }
 
 /* ---------- 3. le rapport ---------- */
 function outside(M){ const out = new Map(), seen = (k) => out.set(k, (out.get(k) || 0) + 1); const go = el => { for (const c of el.c){ const sc = SCHEMA[c.t]; if (!sc) seen('<' + c.t + '>'); else for (const a of Object.keys(c.a)) if (!sc.includes(a)) seen(c.t + ' ' + a); go(c); } }; go(M.doc); return [...out].map(([k, n]) => ({ k, n })); }
@@ -85,7 +126,7 @@ function reportText(R){ const L = [], pl = (n, w) => n + ' ' + w + (n > 1 ? 's' 
   L.push(''); L.push('PILOTÉ ET DESSINÉ (' + d.length + ')'); L.push('  ' + (d.join(', ') || 'rien'));
   L.push(''); L.push('LU, PAS ENCORE PILOTÉ (' + nd.length + ')'); L.push('  ' + (nd.join(', ') || 'rien'));
   if (R.notyet.length){ L.push(''); L.push('DANS LA FICHE, PAS ENCORE PRIS EN CHARGE'); for (const q of R.notyet) L.push('  ' + q.label + ' : ' + q.n); }
-  const fl = []; if (R.flags.secondLogical) fl.push('des canaux à plusieurs fonctions logiques (seule la première est pilotée)'); if (R.flags.modeMaster) fl.push('des fonctions qui dépendent d\'un autre canal'); if (R.flags.bytes3) fl.push('des canaux sur plus de 16 bits'); if (R.flags.multiBreak) fl.push('plusieurs plages d\'adresses DMX (elles sont mises bout à bout)');
+  const fl = []; if (R.flags.bytes3) fl.push('des canaux sur plus de 16 bits (les 16 premiers sont lus)'); if (R.flags.multiBreak) fl.push('plusieurs plages d\'adresses DMX (elles sont mises bout à bout)');
   if (fl.length){ L.push(''); L.push('À SAVOIR'); for (const q of fl) L.push('  ' + q); }
   if (R.issues.length){ L.push(''); L.push('ANOMALIES DE LA FICHE (' + R.issues.length + ')'); for (const q of R.issues.slice(0, 40)) L.push('  ' + q); if (R.issues.length > 40) L.push('  … et ' + (R.issues.length - 40) + ' autres'); }
   if (R.outside.length){ L.push(''); L.push('HORS NORME GDTF 1.2 (gardé tel quel)'); L.push('  ' + R.outside.slice(0, 30).map(q => q.k + (q.n > 1 ? ' ×' + q.n : '')).join(', ') + (R.outside.length > 30 ? ' …' : '')); }
@@ -99,6 +140,6 @@ function xmlOfZip(buf){ const zlib = require('zlib'); let e = buf.length - 22; f
     p += 46 + nl + xl + cl; }
   throw new Error('description.xml introuvable dans la fiche'); }
 
-const API = { SCHEMA, parseXml, read, mode, report, reportText, drawn, xmlOfZip };
+const API = { SCHEMA, parseXml, read, mode, report, reportText, drawn, xmlOfZip, dmxVal, profile, engine, decode, defaults, cells };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.GDTFN = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

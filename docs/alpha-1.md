@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.107.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.108.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,20 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.108.0 (6 décembre) : fiches GDTF, lot B — le moteur de canaux : intensité par lampe ou par groupe, plus aucun canal perdu
+
+Deuxième lot de la lecture selon la norme GDTF : le moteur de canaux.
+
+- **Intensité par lampe ou par groupe** : quand un mode donne un gradateur à chaque lampe ou à chaque groupe de lampes (Photon Sunstrip : 2, 5 ou 10 canaux), chaque lampe suit le sien. En DMX reçu, c'est direct. Sans DMX : curseurs « Lampe 1, 2… » dans l'inspecteur, et au pupitre la ligne de commande « Fixture 1.3 At 50 » ou « Fixture 1.1 Thru 1.5 At 0 Thru 100 », comme les sous-appareils de grandMA3. Les valeurs entrent dans le programmeur, les mémoires et leurs fondus.
+- **Gradateur général et lampes** : un gradateur posé plus haut dans l'appareil vaut pour toutes les lampes qu'il porte et se multiplie avec le leur.
+- **Couleur par lampe en DMX** : une barre à pixels rouge, vert, bleu reçus par lampe montre la couleur de chaque lampe sur ses disques.
+- **Plus aucun canal perdu** : chaque canal d'un mode est à chacune de ses adresses, avec son nom, dans le patch et le moniteur DMX — y compris ceux que StageFactory ne dessine pas encore (frost, macros, reset…), et tous les canaux logiques d'un canal.
+- **Fonctions qui dépendent d'un autre canal** : une fonction n'est active que si le canal dont elle dépend est dans la plage prévue par la fiche.
+- **Courbes et valeurs par défaut** : la courbe de gradation de la fiche est appliquée ; le zoom d'un appareil posé part de la valeur par défaut de la fiche ; l'octet fin des canaux 16 bits affine la valeur.
+- **Lien grandMA3** : les lampes réglées séparément partent comme sous-appareils (« Fixture 5.3 At 40 »). Pas encore essayé sur une vraie console.
+
+Pas encore : un faisceau par lampe dans la fumée et les vraies couleurs des sources (lot C) ; roues d'animation, frost, macros (lot D).
 
 ## 4.107.0 (6 décembre) : fiches GDTF, lot A — le socle : lecture selon la norme
 
