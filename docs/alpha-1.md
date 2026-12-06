@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.102.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.103.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,13 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.103.0 (6 décembre) : un seul show, envoyé à grandMA3
+
+- **Lien grandMA3 → Envoyer le show** : les groupes, les presets (Dimmer, Position, Color, Focus), les séquences et leurs mémoires sont reconstruits dans grandMA3, aux mêmes numéros. Une valeur liée à un preset part comme référence au preset.
+- **Restitution en miroir** : un Go, un Off ou un master d'ici part vers la séquence de même numéro.
+- **Banc d'essai** : cinq lignes de plus pour ces commandes, sur des numéros 999.
+- Pas encore essayé sur une vraie console. Ce qui porte déjà ces numéros dans le show de la console est écrasé : le sauvegarder avant.
 
 ## 4.102.0 (6 décembre) : effets façon phasers
 
