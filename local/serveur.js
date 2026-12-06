@@ -18,7 +18,8 @@ function titanScan(){
 /* la connexion à GDTF Share. Le service a deux façons connues de recevoir les identifiants : en JSON (sa documentation) ou en formulaire (ce que fait le client libre BlenderDMX). Si la première est refusée, on essaie la seconde. */
 async function gdtfLogin(cred){ LIBS.cookies = ''; LIBS.gdtf = null; let r = await gdtfReq('POST', 'login.php', cred), j = {}; try { j = JSON.parse(r.buf.toString()); } catch (_){ }
   if (!(r.code === 200 && j.result)){ LIBS.cookies = ''; const r2 = await gdtfReq('POST', 'login.php', cred, true); let j2 = {}; try { j2 = JSON.parse(r2.buf.toString()); } catch (_){ } if (r2.code === 200 && j2.result){ r = r2; j = j2; } }
-  if (r.code === 200 && j.result) return { ok: true, notice: j.notice || '' }; LIBS.cookies = ''; return { ok: false, error: j.error || ('réponse ' + r.code) }; }
+  if (r.code === 200 && j.result){ if (SHARE.state === 'login'){ SHARE.state = 'pause'; SHARE.msg = ''; }          /* 4.105 : reconnecté après une session expirée en plein téléchargement → il ne reste qu'à « Reprendre » */
+    return { ok: true, notice: j.notice || '' }; } LIBS.cookies = ''; return { ok: false, error: j.error || ('réponse ' + r.code) }; }
 /* pas (ou plus) de session, et des identifiants mémorisés : on se reconnecte sans rien demander. Rend true si la session est rouverte. */
 async function gdtfAuto(){ const c = cfgRead(); if (!(c.gdtfUser && c.gdtfPass)) return false; try { return (await gdtfLogin({ user: c.gdtfUser, password: c.gdtfPass })).ok; } catch (_){ return false; } }
 function gdtfReq(method, file, body, form){ return new Promise((ok, ko) => { const u = new URL(file, GDTF_BASE), lib = u.protocol === 'http:' ? http : https, data = body ? Buffer.from(form ? new URLSearchParams(body).toString() : JSON.stringify(body)) : null;
@@ -172,6 +173,67 @@ function venueRoute(p, req, res){
     try { fs.mkdirSync(path.dirname(VEN_FILE), { recursive: true }); const tmp = VEN_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(b.venues)); try { if (fs.existsSync(VEN_FILE)) fs.copyFileSync(VEN_FILE, VEN_FILE + '.bak'); } catch (_){ } fs.renameSync(tmp, VEN_FILE); jsonOut(res, 200, { ok: true }); } catch (e){ jsonOut(res, 200, { ok: false, error: e.message }); } });
   jsonOut(res, 404, { error: 'inconnu' });
 }
+/* ---------------------------------------------------------------- 4.105 : la bibliothèque GDTF Share en local
+   Benjamin, 6.12.2026 : « ça serait super de tout télécharger une bonne fois pour toutes et de tout avoir en local, une option pour faire ça dans StageFactory ».
+   Dossier <données>/gdtf-share : un fichier par appareil (sa DERNIÈRE révision), rangé par fabricant, « Appareil [rid].gdtf », et index.json = la liste telle que GDTF Share la donne + ce qui est sur le disque.
+   Une fiche à la fois, avec une courte pause entre deux : la documentation de l'API demande de ménager leurs serveurs. Pause et reprise ; relancer ne prend que le nouveau et le modifié, et retire la révision
+   remplacée. Une fiche que GDTF Share ne liste plus reste sur le disque. Rien n'est jamais téléchargé deux fois. */
+const SHARE = { state: 'idle', done: 0, total: 0, bytesDone: 0, bytesTotal: 0, cur: '', errs: [], idx: null, dirty: 0, stop: false, msg: '', todo: [], net: 0, plan: null }, SHARE_GAP = Math.max(0, parseInt(process.env.SF_SHARE_GAP ?? '250') || 0);
+const shareGo = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(b / 1e6)) + ' Mo';
+const shareDir = () => { const d = path.join(dataDir(), 'gdtf-share'); fs.mkdirSync(d, { recursive: true }); return d; };
+/* une fiche = un appareil (son identifiant GDTF, sinon marque + nom) chez UN déposant : la fiche du fabricant d'un côté, celle de chaque utilisateur de l'autre. Sans cela, la copie retouchée qu'un utilisateur
+   dépose avec le même identifiant d'appareil prendrait la place de la fiche du fabricant dès qu'elle est plus récente. */
+const shareKey = e => (e.id || e.m + '|' + e.f) + '|' + (/^manuf/i.test(e.up || '') ? 'M' : 'U:' + (e.cr || ''));
+const shareName = s => { const n = String(s || '').replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').slice(0, 70).replace(/^[ .]+|[ .]+$/g, '') || 'sans nom'; return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n) ? '_' + n : n; };          /* noms que Windows refuse pour un dossier */
+const shareFree = () => { if (process.env.SF_SHARE_FREE) return +process.env.SF_SHARE_FREE; try { const s = fs.statfsSync(shareDir()); return Number(s.bavail) * Number(s.bsize); } catch (_){ return null; } };
+function shareIdx(){ if (SHARE.idx) return SHARE.idx; let j = null; const D = shareDir(); try { j = JSON.parse(fs.readFileSync(path.join(D, 'index.json'), 'utf8')); } catch (_){ }
+  const idx = j && typeof j === 'object' && j.have && Array.isArray(j.list) ? j : { v: 1, at: 0, list: [], have: {} }; for (const k of Object.keys(idx.have)){ const h = idx.have[k]; if (!h || !h.file || !fs.existsSync(path.join(D, h.file))) delete idx.have[k]; }          /* un fichier retiré à la main n'est plus compté */
+  /* À l'inverse, des fiches peuvent être sur le disque sans être dans l'index (logiciel arrêté net avant l'enregistrement de l'index, index perdu) : on les repère à leur numéro « [rid] » ; sharePlan les
+     reprend telles quelles au lieu de les redemander à GDTF Share. Un reste de téléchargement interrompu (.part) est retiré. */
+  SHARE.orph = {}; try { const known = new Set(Object.values(idx.have).map(h => String(h.file).replace(/\\/g, '/')));
+    for (const d of fs.readdirSync(D, { withFileTypes: true })){ if (!d.isDirectory()) continue;
+      for (const f of fs.readdirSync(path.join(D, d.name))){ const rel = path.join(d.name, f); if (/\.part$/.test(f)){ try { fs.unlinkSync(path.join(D, rel)); } catch (_){ } continue; }
+        const m = /\[(\d+)\]\.gdtf$/.exec(f); if (m && !known.has(rel.replace(/\\/g, '/'))) SHARE.orph[m[1]] = rel; } } } catch (_){ }
+  return SHARE.idx = idx; }
+const sharePk = f => { try { const fd = fs.openSync(f, 'r'), b = Buffer.alloc(2); fs.readSync(fd, b, 0, 2, 0); fs.closeSync(fd); return b[0] === 0x50 && b[1] === 0x4b; } catch (_){ return false; } };
+function shareSave(){ const f = path.join(shareDir(), 'index.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(SHARE.idx)); fs.renameSync(f + '.tmp', f); SHARE.dirty = 0; SHARE.saved = Date.now(); }
+// la dernière révision de chaque appareil (GDTF Share liste toutes les révisions) : la plus récemment modifiée, puis le plus grand numéro
+function shareLatest(list){ const m = new Map(); for (const e of list){ const k = shareKey(e), o = m.get(k); if (!o || (e.mod || 0) > (o.mod || 0) || ((e.mod || 0) === (o.mod || 0) && e.rid > o.rid)) m.set(k, e); } return m; }
+function sharePlan(){ const idx = shareIdx(), lat = shareLatest(LIBS.gdtf || idx.list || []); let bytes = 0, have = 0, haveBytes = 0, todoBytes = 0; const todo = [];
+  for (const [k, e] of lat){ bytes += e.sz || 0; let h = idx.have[k];
+    if (!(h && h.rid === e.rid) && SHARE.orph && SHARE.orph[e.rid]){ const rel = SHARE.orph[e.rid], abs = path.join(shareDir(), rel); delete SHARE.orph[e.rid]; let sz = 0; try { sz = fs.statSync(abs).size; } catch (_){ }          /* déjà sur le disque, inconnue de l'index : reprise */
+      if (sz >= 100 && sharePk(abs)){ if (h && h.file !== rel) try { fs.unlinkSync(path.join(shareDir(), h.file)); } catch (_){ } h = idx.have[k] = { rid: e.rid, file: rel, sz, mod: e.mod || 0 }; SHARE.dirty++; } }
+    if (h && h.rid === e.rid){ have++; haveBytes += h.sz || 0; } else { todo.push(e); todoBytes += e.sz || 0; } }
+  if (SHARE.dirty && SHARE.state !== 'run') try { shareSave(); } catch (_){ }
+  let disk = 0, diskBytes = 0; for (const k in idx.have){ disk++; diskBytes += idx.have[k].sz || 0; }
+  return SHARE.plan = { n: lat.size, bytes, have, haveBytes, todo, todoBytes, disk, diskBytes }; }
+function shareStatus(){ if (!DISK_ON) return { on: false }; const run = SHARE.state === 'run', pl = run && SHARE.plan ? SHARE.plan : sharePlan(), idx = shareIdx();
+  return { on: true, dir: shareDir(), online: !!LIBS.gdtf, at: idx.at || 0, state: SHARE.state, msg: SHARE.msg, n: pl.n, bytes: pl.bytes, have: run ? pl.have + SHARE.done - SHARE.errs.length : pl.have, haveBytes: run ? pl.haveBytes + SHARE.bytesDone : pl.haveBytes, disk: pl.disk, diskBytes: pl.diskBytes,
+    todo: run ? SHARE.total - SHARE.done : pl.todo.length, todoBytes: run ? Math.max(0, SHARE.bytesTotal - SHARE.bytesDone) : pl.todoBytes, done: SHARE.done, total: SHARE.total, bytesDone: SHARE.bytesDone, cur: SHARE.cur, errN: SHARE.errs.length, errs: SHARE.errs.slice(-5), free: shareFree() }; }
+// ce qui est sur ce poste, sous la forme de la liste en ligne (pour chercher et ajouter hors connexion)
+function shareLocalList(){ if (!DISK_ON) return []; let idx; try { idx = shareIdx(); } catch (_){ return []; } const out = []; for (const e of idx.list){ const h = idx.have[shareKey(e)]; if (h && h.rid === e.rid) out.push(e); } return out; }
+function shareFileOf(rid){ if (!DISK_ON) return null; try { const idx = shareIdx(), D = shareDir(); for (const k in idx.have) if (idx.have[k].rid === rid){ const f = path.join(D, idx.have[k].file); return fs.existsSync(f) ? f : null; } } catch (_){ } return null; }
+async function gdtfList(){ const lst = async () => { const r = await gdtfReq('GET', 'getList.php'); let j = {}; try { j = JSON.parse(r.buf.toString()); } catch (_){ } return { r, j, bad: r.code !== 200 || !j.result || !Array.isArray(j.list) }; };
+  let o = LIBS.cookies ? await lst() : { bad: true, r: { code: 401 }, j: {} }; if (o.bad && (o.r.code === 401 || o.r.code === 403 || !LIBS.cookies) && await gdtfAuto()) o = await lst(); const r = o.r, j = o.j; if (o.bad) return { ok: false, login: r.code === 401 || !LIBS.cookies, error: j.error || ('réponse ' + r.code) };
+  LIBS.gdtf = j.list.map(e => ({ rid: e.rid, m: e.manufacturer || '', f: e.fixture || '', rev: e.revision || '', up: e.uploader || '', mod: e.lastModified || 0, modes: Array.isArray(e.modes) ? e.modes.map(m => [m.name, m.dmxfootprint]) : [], id: e.uuid || '', sz: +e.filesize || 0, cr: e.creator || '' }));
+  if (DISK_ON) try { const idx = shareIdx(); idx.list = LIBS.gdtf; idx.at = Date.now(); if (Object.keys(idx.have).length) shareSave(); } catch (_){ }          /* la liste est gardée avec la bibliothèque locale : c'est elle qui sert hors connexion */
+  return { ok: true }; }
+async function shareRun(){ const idx = shareIdx(), D = shareDir(), list = SHARE.todo.slice(); SHARE.state = 'run'; SHARE.stop = false;
+  try { for (const e of list){ if (SHARE.stop) break; SHARE.cur = (e.m + ' — ' + e.f).trim(); let r;
+      try { r = await gdtfReq('GET', 'downloadFile.php?rid=' + e.rid); if ((r.code === 401 || r.code === 403) && await gdtfAuto()) r = await gdtfReq('GET', 'downloadFile.php?rid=' + e.rid); } catch (x){ r = { code: 0, err: x.message, buf: Buffer.alloc(0), type: '' }; }
+      if (r.code === 401 || r.code === 403){ LIBS.cookies = ''; LIBS.gdtf = null; SHARE.state = 'login'; SHARE.msg = 'La session GDTF Share a expiré : reconnecte-toi, puis « Reprendre ».'; break; }
+      if (r.code === 200 && !/json/.test(r.type) && r.buf.length >= 100 && r.buf[0] === 0x50 && r.buf[1] === 0x4b){ SHARE.net = 0; const k = shareKey(e), sub = shareName(e.m), rel = path.join(sub, shareName(e.f) + ' [' + e.rid + '].gdtf');
+        try { fs.mkdirSync(path.join(D, sub), { recursive: true }); fs.writeFileSync(path.join(D, rel + '.part'), r.buf); fs.renameSync(path.join(D, rel + '.part'), path.join(D, rel)); }
+        catch (x){ try { fs.unlinkSync(path.join(D, rel + '.part')); } catch (_){ }          /* une fiche qui ne s'écrit pas (nom refusé, droits) ne bloque pas les autres ; disque plein : on s'arrête là, proprement */
+          if (x.code === 'ENOSPC'){ SHARE.state = 'pause'; SHARE.msg = 'Le disque est plein : libère de la place, puis « Reprendre ».'; break; }
+          SHARE.errs.push({ rid: e.rid, n: SHARE.cur, why: 'écriture impossible (' + (x.code || x.message) + ')' }); SHARE.done++; continue; }
+        const old = idx.have[k]; if (old && old.file !== rel) try { fs.unlinkSync(path.join(D, old.file)); } catch (_){ }
+        idx.have[k] = { rid: e.rid, file: rel, sz: r.buf.length, mod: e.mod || 0 }; SHARE.bytesDone += r.buf.length; if (++SHARE.dirty >= 25 || Date.now() - (SHARE.saved || 0) > 5000) shareSave(); }          /* l'index suit de près : logiciel fermé en plein téléchargement, presque rien n'est à reprendre */
+      else { SHARE.errs.push({ rid: e.rid, n: SHARE.cur, why: r.err || (r.code === 200 ? 'fichier illisible' : 'réponse ' + r.code) }); if (r.code === 0 && ++SHARE.net >= 3){ SHARE.done++; SHARE.state = 'pause'; SHARE.msg = 'GDTF Share ne répond plus : vérifie la connexion, puis « Reprendre ».'; break; } }
+      SHARE.done++; if (SHARE_GAP) await new Promise(z => setTimeout(z, SHARE_GAP)); }
+  } catch (x){ SHARE.state = 'pause'; SHARE.msg = 'Téléchargement arrêté : ' + x.message; }
+  try { shareSave(); } catch (x){ SHARE.msg = SHARE.msg || 'Index de la bibliothèque non enregistré : ' + x.message; }
+  SHARE.cur = ''; if (SHARE.state === 'run') SHARE.state = SHARE.stop && SHARE.done < SHARE.total ? 'pause' : 'done'; SHARE.plan = null; }
 function libRoute(p, req, res){
   const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
   const q = new URL(req.url, 'http://x').searchParams;
@@ -188,10 +250,18 @@ function libRoute(p, req, res){
       if (r.ok && !b.saved){ let warn = ''; const c2 = cfgRead(); if (b.keep){ c2.gdtfUser = cred.user; c2.gdtfPass = cred.password; } else { delete c2.gdtfUser; delete c2.gdtfPass; } try { cfgWrite(c2); } catch (e){ warn = 'Connecté, mais les identifiants n\'ont pas pu être mémorisés : ' + e.message; } r.kept = !!b.keep && !warn; if (warn) r.warn = warn; }
       if (!r.ok && b.saved) r.user = c.gdtfUser;
       jsonOut(res, 200, r); } catch (e){ jsonOut(res, 200, { ok: false, error: 'GDTF Share injoignable : ' + e.message }); } }); }
-  if (p === '/api/lib/gdtf/list') return void (async () => { try { if (!LIBS.gdtf || q.get('refresh')){ const lst = async () => { const r = await gdtfReq('GET', 'getList.php'); let j = {}; try { j = JSON.parse(r.buf.toString()); } catch (_){ } return { r, j, bad: r.code !== 200 || !j.result || !Array.isArray(j.list) }; }; let o = LIBS.cookies ? await lst() : { bad: true, r: { code: 401 }, j: {} }; if (o.bad && (o.r.code === 401 || o.r.code === 403 || !LIBS.cookies) && await gdtfAuto()) o = await lst(); const r = o.r, j = o.j; if (o.bad) return jsonOut(res, 200, { ok: false, login: r.code === 401 || !LIBS.cookies, error: j.error || ('réponse ' + r.code) });
-        LIBS.gdtf = j.list.map(e => ({ rid: e.rid, m: e.manufacturer || '', f: e.fixture || '', rev: e.revision || '', up: e.uploader || '', mod: e.lastModified || 0, modes: Array.isArray(e.modes) ? e.modes.map(m => [m.name, m.dmxfootprint]) : [] })); }
-      jsonOut(res, 200, { ok: true, list: LIBS.gdtf }); } catch (e){ jsonOut(res, 200, { ok: false, error: 'GDTF Share injoignable : ' + e.message }); } })();
-  if (p === '/api/lib/gdtf/get') return void (async () => { try { const rid = parseInt(q.get('rid')); if (!(rid > 0)) return jsonOut(res, 400, { error: 'rid manquant' }); let r = await gdtfReq('GET', 'downloadFile.php?rid=' + rid); if ((r.code === 401 || r.code === 403) && await gdtfAuto()) r = await gdtfReq('GET', 'downloadFile.php?rid=' + rid); if (r.code === 401 || r.code === 403){ LIBS.cookies = ''; LIBS.gdtf = null; return jsonOut(res, 401, { error: 'session GDTF Share expirée', login: true }); } if (r.code !== 200 || /json/.test(r.type) || r.buf.length < 100) return jsonOut(res, 502, { error: 'téléchargement refusé (' + r.code + ')' }); res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); res.end(r.buf); } catch (e){ jsonOut(res, 502, { error: e.message }); } })();
+  /* 4.105 : la liste passe par gdtfList (elle sert aussi à la bibliothèque locale). Sans session ni réseau, s'il y a des fiches sur ce poste, c'est elles qu'on rend (offline) : la recherche marche hors connexion. */
+  if (p === '/api/lib/gdtf/list') return void (async () => { let o; try { o = LIBS.gdtf && !q.get('refresh') ? { ok: true } : await gdtfList(); } catch (e){ o = { ok: false, error: 'GDTF Share injoignable : ' + e.message }; }
+      if (o.ok) return jsonOut(res, 200, { ok: true, list: LIBS.gdtf }); const loc = q.get('online') ? [] : shareLocalList(); if (loc.length) return jsonOut(res, 200, { ok: true, offline: true, at: shareIdx().at || 0, why: o.login ? '' : o.error, list: loc }); jsonOut(res, 200, o); })();
+  if (p === '/api/lib/gdtf/local') return void (() => { try { jsonOut(res, 200, shareStatus()); } catch (e){ jsonOut(res, 200, { on: false, error: e.message }); } })();
+  if (p === '/api/lib/gdtf/local/pause' && req.method === 'POST'){ if (SHARE.state === 'run') SHARE.stop = true; return jsonOut(res, 200, { ok: true }); }
+  if (p === '/api/lib/gdtf/local/start' && req.method === 'POST') return void bodyOf(req).then(async b => { try { b = b || {}; if (!DISK_ON) return jsonOut(res, 200, { ok: false, error: 'Le dossier de données de StageFactory est désactivé sur ce poste.' }); if (SHARE.state === 'run') return jsonOut(res, 200, { ok: true, already: true });
+      if (!LIBS.gdtf || b.refresh){ const o = await gdtfList(); if (!o.ok) return jsonOut(res, 200, o); }
+      const pl = sharePlan(), free = shareFree(); if (!pl.todo.length){ Object.assign(SHARE, { state: 'done', done: 0, total: 0, cur: '', msg: '' }); return jsonOut(res, 200, { ok: true, rien: true }); }
+      if (free != null && free < pl.todoBytes + 3e8 && !b.force) return jsonOut(res, 200, { ok: false, place: true, error: 'Pas assez de place sur le disque : il faut ' + shareGo(pl.todoBytes) + ', il reste ' + shareGo(free) + '.' });
+      Object.assign(SHARE, { todo: pl.todo, total: pl.todo.length, done: 0, bytesDone: 0, bytesTotal: pl.todoBytes, errs: [], net: 0, msg: '' }); shareRun(); jsonOut(res, 200, { ok: true, total: SHARE.total }); } catch (e){ jsonOut(res, 200, { ok: false, error: e.message }); } }).catch(e => jsonOut(res, 200, { ok: false, error: e.message }));
+  if (p === '/api/lib/gdtf/get') return void (async () => { try { const rid = parseInt(q.get('rid')); if (!(rid > 0)) return jsonOut(res, 400, { error: 'rid manquant' }); { const lf = shareFileOf(rid); if (lf){ res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'X-SF-Local': '1' }); return res.end(fs.readFileSync(lf)); } }          /* 4.105 : déjà sur ce poste → lue du disque, sans réseau */
+      let r = await gdtfReq('GET', 'downloadFile.php?rid=' + rid); if ((r.code === 401 || r.code === 403) && await gdtfAuto()) r = await gdtfReq('GET', 'downloadFile.php?rid=' + rid); if (r.code === 401 || r.code === 403){ LIBS.cookies = ''; LIBS.gdtf = null; return jsonOut(res, 401, { error: 'session GDTF Share expirée', login: true }); } if (r.code !== 200 || /json/.test(r.type) || r.buf.length < 100) return jsonOut(res, 502, { error: 'téléchargement refusé (' + r.code + ')' }); res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); res.end(r.buf); } catch (e){ jsonOut(res, 502, { error: e.message }); } })();
   jsonOut(res, 404, { error: 'inconnu' });
 }
 // ------------------------------------------------------------------ 4.96 : MVR-xchange (voir mvrx.js) — le MVR du projet annoncé sur le réseau à grandMA3, Vectorworks, Capture…

@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.104.1, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.105.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,14 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.105.0 (6 décembre) : toute la bibliothèque GDTF Share sur ton ordinateur
+
+- **Nouveau, onglet GDTF Share** (Bibliothèques de projecteurs) : un bloc « Bibliothèque locale » dit combien de fiches GDTF Share propose (la dernière révision de chacune) et leur poids, puis **« Tout télécharger »** les range dans `Documents\StageFactory\gdtf-share`, un dossier par fabricant. Une confirmation rappelle le nombre, le poids et l'espace libre avant de lancer.
+- Une fiche à la fois, pour ménager GDTF Share. **Pause** et **Reprendre** ; si le logiciel est fermé en route, il repart où il en était. Session expirée : on se reconnecte, puis « Reprendre ».
+- **« vérifier les nouveautés »** ne prend que ce qui est nouveau ou modifié, et retire la révision remplacée. La fiche d'un fabricant et la copie qu'un utilisateur a déposée du même appareil sont gardées toutes les deux.
+- **Sans connexion**, l'onglet cherche dans les fiches déjà sur l'ordinateur, et « Ajouter » les lit sur le disque. Une fiche déjà téléchargée n'est jamais redemandée à GDTF Share.
+- Pas vérifié sur le vrai GDTF Share (essais sur un faux serveur) : le nombre de fiches et le poids total, que l'onglet affichera avant de lancer.
 
 ## 4.104.1 (6 décembre) : un effet ne reste plus, touche Reset
 
