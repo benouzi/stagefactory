@@ -58,7 +58,7 @@ with sync_playwright() as p:
     click('#desk [data-fxb=inv]'); step('⇄ : sens inverse',"return [1,2,3,4,5,6].map(n=>R(ph(n,'dim').p,3))",[.667,.667,.333,.333,0,0])
     pg.select_option('#desk select[data-fx=attr]','pan'); ev("T(.1)"); pg.select_option('#desk select[data-fx=f]','sin'); ev("T(.1)")
     step('Paramètre : Pan, puis une forme : l\'effet de départ est posé, à côté de celui d\'intensité',"return [ph(1,'pan').f,[ph(1,'pan').lo,ph(1,'pan').hi],!!ph(1,'dim'),PH.list(O(1)).join()]",['sin',[-30,30],True,'dim,pan'])
-    click('#desk [data-fxb=stop]'); step('Arrêter : le pan s\'arrête, l\'intensité continue',"return [O(1).phpan,!!ph(1,'dim')]",['',True])
+    click('#desk [data-fxb=stop]'); step('Arrêter : le pan s\'arrête, l\'intensité continue',"return [O(1).phpan||'',!!ph(1,'dim')]",['',True])          # 4.104.1 : sans mémoire en marche derrière, l'arrêt est définitif — la clé disparaît de l'appareil au lieu de rester vide au programmeur
     click('#desk [data-fxb=tap]'); pg.wait_for_timeout(480); click('#desk [data-fxb=tap]'); pg.wait_for_timeout(480); click('#desk [data-fxb=tap]')
     step('Tap, trois fois à une demi-seconde : tempo autour de 100 BPM (le navigateur piloté ajoute son délai)',"const v=PH.bpm();return [v>=70&&v<=130,STAGE.S.dsk.bpm===v]",[True,True])
     pg.select_option('#desk select[data-fx=attr]','dim'); ev("T(.1)"); click('#desk [data-fxb=sync]')

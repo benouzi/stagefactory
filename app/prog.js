@@ -16,9 +16,33 @@ export function initProg(A, ST){
   function tracked(si, i){ const cues = seqs()[si]?.cues || [], st = {}; for (let n = 0; n <= i && n < cues.length; n++){ const s = cues[n].s || {}; for (const id in s) Object.assign(st[id] || (st[id] = {}), s[id]); } return st; }
   const hasSource = (id, a, except) => { for (let i = 0; i < RTS.length; i++){ const r = RTS[i]; if (r && r.on && i !== except && r.to[id] && r.to[id][a] !== undefined) return true; } return false; };
 
+  /* 4.104.1 — un effet (clés ph…) ne doit jamais rester dans un appareil sans que rien le tienne (Benjamin, 6.12.2026 : « séquence 1 est vide mais a gardé une ancienne mémoire, les effets tournent, même le
+     stop de la séquence ne marche pas pour les arrêter »). Il restait dès qu'on supprimait la mémoire qui le portait, qu'on revenait à une mémoire d'avant, ou qu'on vidait le programmeur après un Off.
+     release : ce que l'exécuteur si tenait (old) et ne tient plus (neu) est relâché — l'effet s'arrête ; avec dim (suppression d'une mémoire), l'intensité tombe à zéro, comme au retour en arrière de go().
+     Si le programmeur tient la valeur, on n'y touche pas, mais sa valeur « d'avant » (BASE) devient « rien » : Clear ne ressuscite pas l'effet d'une mémoire disparue. */
+  const isFx = a => a.charCodeAt(0) === 112 && a.charCodeAt(1) === 104;
+  function release(si, old, neu, dim){ if (!old) return; const P = prog();
+    for (const id in old){ const ob = ST.byId(id); if (!ob) continue; const L = LAST.get(id);
+      for (const a in old[id]){ const fx = isFx(a); if (!(fx ? old[id][a] : dim && a === 'dim') || (neu && neu[id] && neu[id][a] !== undefined) || hasSource(id, a, si)) continue; const v = fx ? '' : 0;
+        if (P[id] && a in P[id]){ if (BASE[id] && BASE[id][a]) BASE[id][a] = v; continue; }
+        if (ob[a]){ ob[a] = v; if (L) L[a] = v; } } } }
+  // les effets que plus rien ne tient (ni le programmeur, ni un exécuteur en marche) : projet rouvert pendant qu'ils tournaient, restes d'avant la 4.104.1. stop = les arrêter. Rend le nombre d'appareils.
+  function orphans(stop){ const P = prog(); let n = 0; for (const ob of lums()){ let hit = false; for (const a of KEYS){ if (!isFx(a) || !ob[a] || (P[ob.id] && a in P[ob.id]) || hasSource(ob.id, a)) continue; hit = true; if (stop){ ob[a] = ''; const L = LAST.get(ob.id); if (L) L[a] = ''; } } if (hit) n++; } return n; }
+  // « Effect Off » sur un effet qu'aucun exécuteur en marche ne tient : l'arrêt est définitif — il ne reste pas dans le programmeur, d'où Clear le ferait revenir
+  function settleFx(ids){ const P = prog(); let n = 0; for (const id of ids){ const p = P[id], ob = ST.byId(id); if (!p || !ob) continue; const L = LAST.get(id);
+      for (const a of Object.keys(p)){ if (!isFx(a) || p[a] !== '' || hasSource(id, a)) continue; delete p[a]; if (BASE[id]){ if (a in BASE[id] && BASE[id][a] === undefined){ delete ob[a]; if (L) delete L[a]; } delete BASE[id][a]; } n++; }
+      if (!Object.keys(p).length) delete P[id]; } return n; }
+  // Off demandé à la main : coupe l'exécuteur ; s'il était déjà coupé, arrête les effets que plus rien ne tient
+  function offKey(si){ if (cueOf(si) >= 0){ off(si); return { cut: true, n: 0 }; } const n = orphans(); if (n){ ST.pushUndo(0, 'Arrêter les effets restés seuls'); orphans(true); ST.touch(); } return { cut: false, n }; }
+  // Reset : tout couper d'un coup — programmeur, exécuteurs, effets (ceux d'avant la 4.102 aussi), sélection. Couleurs et positions restent celles du dernier état.
+  function resetAll(){ ST.pushUndo(0, 'Reset : tout couper'); const OLD = ['fx', 'fx2', 'fx3'], v = progCount().v, f = lums().filter(ob => KEYS.some(a => isFx(a) && ob[a]) || OLD.some(k => ob[k] && ob[k] !== 'fixe')).length;          /* f : les appareils qui avaient un effet, compté avant de couper */
+    clearProg(); let s = 0; for (let i = 0; i < RTS.length; i++) if (RTS[i] && RTS[i].on){ off(i); s++; }
+    for (const ob of lums()){ const L = LAST.get(ob.id); for (const a of KEYS) if (isFx(a) && ob[a]){ ob[a] = ''; if (L) L[a] = ''; } for (const k of OLD) if (ob[k] && ob[k] !== 'fixe'){ ob[k] = 'fixe'; if (L) L[k] = 'fixe'; } }
+    E.hi = false; ST.select([]); ST.touch(); return { s, v, f }; }
+
   // ---------------------------------------------------------------- restitution
   function go(si, i, o = {}){
-    const sq = seqs()[si]; if (!sq || !sq.cues[i]) return false; const r = rt(si), cue = sq.cues[i], clean = tracked(si, i), to = { ...clean }, from = {}; let rel = false;
+    const sq = seqs()[si]; if (!sq || !sq.cues[i]) return false; const r = rt(si), cue = sq.cues[i], clean = tracked(si, i), to = { ...clean }, from = {}; let rel = false; if (r.on) release(si, r.to, clean);          /* 4.104.1 : un effet que la mémoire quittée tenait et que celle-ci ne tient pas s'arrête (retour en arrière, bouclage) */
     // ce que la mémoire précédente tenait et que celle-ci ne tient plus (retour en arrière, bouclage) est relâché : l'intensité descend à zéro
     if (r.on) for (const id in r.to) if (r.to[id].dim !== undefined && !(clean[id] && clean[id].dim !== undefined) && ST.byId(id)){ to[id] = { ...(clean[id] || {}), dim: 0 }; rel = true; }
     for (const id in to){ const ob = ST.byId(id); if (!ob) continue; const L = LAST.get(id) || ob, f = from[id] = {}; for (const a in to[id]) f[a] = (r.on && r.cur[id] && r.cur[id][a] !== undefined ? r.cur[id][a] : L[a]) ?? to[id][a];
@@ -28,7 +52,7 @@ export function initProg(A, ST){
   }
   function off(si){ const r = RTS[si]; if (!r || !r.on) return; r.on = false; const P = prog();
     for (const id in r.to){ const ob = ST.byId(id); if (!ob) continue; const L = LAST.get(id);
-      for (const a in r.to[id]) if (a.charCodeAt(0) === 112 && a.charCodeAt(1) === 104 && ob[a] && !(P[id] && a in P[id]) && !hasSource(id, a, si)){ ob[a] = ''; if (L) L[a] = ''; }          /* 4.102 : les effets (ph…) que tenait la séquence coupée s'arrêtent avec elle */
+      for (const a in r.to[id]) if (isFx(a) && !hasSource(id, a, si)){ if (P[id] && a in P[id]){ if (BASE[id] && BASE[id][a]) BASE[id][a] = ''; } else if (ob[a]){ ob[a] = ''; if (L) L[a] = ''; } }          /* 4.104.1 : sous le programmeur, la valeur « d'avant » devient « pas d'effet » ; */          /* 4.102 : les effets (ph…) que tenait la séquence coupée s'arrêtent avec elle */
       if ((P[id] && 'dim' in P[id]) || hasSource(id, 'dim', si)) continue; ob.dim = 0; if (L) L.dim = 0; const rr = ST.RT.get(id); if (rr) rr.fxFrom = null; }
     r.cue = -1; if (si === 0) UI.cue = -1; }
   const cueOf = si => (RTS[si] && RTS[si].on ? RTS[si].cue : -1);
@@ -41,7 +65,8 @@ export function initProg(A, ST){
     S.prog = {}; BASE = {}; return n; }
   const dropProg = () => { S.prog = {}; BASE = {}; };       // vide le programmeur sans toucher aux valeurs (elles viennent d'être enregistrées)
   // Clear en deux temps, comme sur la console : d'abord la sélection, ensuite les valeurs
-  function clear(){ if (UI.sel.length){ ST.select([]); return 'sel'; } if (!progCount().v) return 'rien'; ST.pushUndo(0, 'Vider le programmeur'); clearProg(); ST.touch(); return 'prog'; }
+  function clear(){ if (UI.sel.length){ ST.select([]); return 'sel'; } if (!progCount().v){ if (!orphans()) return 'rien'; ST.pushUndo(0, 'Arrêter les effets restés seuls'); E.swept = orphans(true); ST.touch(); return 'fx'; }          /* 4.104.1 : programmeur déjà vide → Clear arrête les effets que plus rien ne tient */
+    ST.pushUndo(0, 'Vider le programmeur'); clearProg(); ST.touch(); return 'prog'; }
   function setHi(on){ E.hi = on; }
 
   // ---------------------------------------------------------------- enregistrement
@@ -57,11 +82,11 @@ export function initProg(A, ST){
     else cues[i] = { name: o.name || (o.look ? 'Mémoire ' : 'Cue ') + (i + 1), fade: 2, hold: 6, haze: si === 0 ? S.haze : undefined, s: content };
     if (o.name) cues[i].name = String(o.name).slice(0, 40);
     if (o.look){ try { window.PLUGINS?.cueRec?.(cues[i]); } catch (_){ } try { ST.RID?.cueRec(cues[i]); } catch (_){ } }          /* 4.81 : « Enregistrer l'état » garde aussi ce que les modules ont à garder (les effets des barres LED) */
-    const r = rt(si); Object.assign(r, { cue: i, on: true, t0: ++clock, k: 1, dur: 0, to: tracked(si, i), clean: null }); r.cur = r.from = r.to; if (si === 0) UI.cue = i;       // la mémoire enregistrée devient active
+    const r = rt(si), old = r.on ? r.to : null; Object.assign(r, { cue: i, on: true, t0: ++clock, k: 1, dur: 0, to: tracked(si, i), clean: null }); release(si, old, r.to); r.cur = r.from = r.to; if (si === 0) UI.cue = i;       // la mémoire enregistrée devient active
     ST.touch(); return { i, merged, n: Object.keys(content).length, name: cues[i].name };
   }
   function update(si = E.sel){ const c = cueOf(si); if (c < 0) return { err: 'Aucune mémoire active sur cet exécuteur.' }; return store(si, c); }
-  function del(si, i){ const sq = seqs()[si]; if (!sq || !sq.cues[i]) return false; ST.pushUndo(0, 'Supprimer une mémoire'); sq.cues.splice(i, 1); const r = rt(si); if (r.on){ if (!sq.cues.length) off(si); else { r.cue = Math.min(r.cue >= i ? Math.max(0, r.cue - 1) : r.cue, sq.cues.length - 1); r.to = tracked(si, r.cue); r.cur = r.from = r.to; r.k = 1; r.clean = null; if (si === 0) UI.cue = r.cue; } } ST.touch(); return true; }
+  function del(si, i){ const sq = seqs()[si]; if (!sq || !sq.cues[i]) return false; ST.pushUndo(0, 'Supprimer une mémoire'); sq.cues.splice(i, 1); const r = rt(si); if (r.on){ if (!sq.cues.length) off(si); else { const old = r.to; r.cue = Math.min(r.cue >= i ? Math.max(0, r.cue - 1) : r.cue, sq.cues.length - 1); r.to = tracked(si, r.cue); release(si, old, r.to, true); r.cur = r.from = r.to; r.k = 1; r.clean = null; if (si === 0) UI.cue = r.cue; } } ST.touch(); return true; }
   function addSeq(name){ ST.pushUndo(0, 'Nouvelle séquence'); seqs(); S.xseq.push({ name: name || 'Séquence ' + (S.xseq.length + 2), cues: [], master: 1 }); E.sel = S.xseq.length; ST.touch(); return E.sel; }
   function delSeq(si){ if (si <= 0 || !S.xseq[si - 1]) return false; ST.pushUndo(0, 'Supprimer la séquence'); off(si); S.xseq.splice(si - 1, 1); RTS.splice(si, 1); E.sel = Math.min(E.sel, S.xseq.length); ST.touch(); return true; }
   /* 4.101 — retirer du programmeur (le « Off » d'un attribut sur la console) : les appareils reprennent la valeur qu'ils avaient avant, ou celle de la mémoire en cours */
@@ -70,7 +95,7 @@ export function initProg(A, ST){
       if (!Object.keys(p).length) delete P[id]; } return n; }
   const pause = (si, v) => { const r = RTS[si]; if (!r || !r.on) return false; r.paused = v ?? !r.paused; return r.paused; };
   // les mémoires ont changé sous les exécuteurs en marche (preset modifié, contenu retiré) : ils reprennent leur état suivi, sans toucher au programmeur
-  function refresh(){ const q = seqs(); for (let i = 0; i < RTS.length; i++){ const r = RTS[i]; if (!r || !r.on || !q[i] || !q[i].cues[r.cue]) continue; r.to = tracked(i, r.cue); r.cur = r.from = r.to; r.k = 1; r.clean = null; } }
+  function refresh(){ const q = seqs(); for (let i = 0; i < RTS.length; i++){ const r = RTS[i]; if (!r || !r.on || !q[i] || !q[i].cues[r.cue]) continue; const old = r.to; r.to = tracked(i, r.cue); release(i, old, r.to); r.cur = r.from = r.to; r.k = 1; r.clean = null; } }
   function setMaster(si, v){ if (si === 0) S.seqMaster = v; else if (S.xseq[si - 1]) S.xseq[si - 1].master = v; }
   // au chargement d'un projet ou après une annulation : on repart des valeurs des objets, les exécuteurs gardent leur mémoire courante
   function reset(hard){ LAST.clear(); BASE = {}; if (hard){ RTS.length = 0; E.sel = 0; E.hi = false; } const q = seqs(); RTS.length = Math.min(RTS.length, q.length); if (E.sel >= q.length) E.sel = 0;
@@ -104,7 +129,7 @@ export function initProg(A, ST){
     ST.HIL.clear(); if (E.hi) for (const id of UI.sel) ST.HIL.add(id);
   }
   A.hooks.update.unshift(frame);
-  Object.assign(E, { seqs, rt, go, off, step, cueOf, tracked, prog, progCount, clear, clearProg, dropProg, setHi, store, update, del, addSeq, delSeq, master, setMaster, reset, frame, knock, pause, refresh, paused: si => !!(RTS[si] && RTS[si].on && RTS[si].paused), base: (id, a) => (BASE[id] ? BASE[id][a] : undefined), inProg: (id, a) => !!(prog()[id] && a in prog()[id]) });
+  Object.assign(E, { seqs, rt, go, off, step, cueOf, tracked, prog, progCount, clear, clearProg, dropProg, setHi, store, update, del, addSeq, delSeq, master, setMaster, reset, frame, knock, pause, refresh, orphans, settleFx, offKey, resetAll, paused: si => !!(RTS[si] && RTS[si].on && RTS[si].paused), base: (id, a) => (BASE[id] ? BASE[id][a] : undefined), inProg: (id, a) => !!(prog()[id] && a in prog()[id]) });
   window.ENG = E; reset(); if (UI.cue >= 0 && S.cues[UI.cue]) go(0, UI.cue, { instant: true });
   return E;
 }

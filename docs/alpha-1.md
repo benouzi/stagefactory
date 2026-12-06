@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.104.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.104.1, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,13 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.104.1 (6 décembre) : un effet ne reste plus, touche Reset
+
+- **Corrigé** : un effet restait dans les appareils quand on supprimait la mémoire qui le portait, quand on revenait à une mémoire d'avant, ou après un Off suivi d'un Clear. Ni Off ni Clear ne l'enlevaient.
+- Supprimer une mémoire éteint aussi ce qu'elle seule allumait.
+- Un effet resté seul (projet rouvert pendant qu'il tournait) s'enlève de trois façons : « Effect Off » (définitif), Clear quand le programmeur est vide (la touche s'appelle alors « Clear effets »), Off sur une séquence déjà coupée.
+- **Touche Reset** du pupitre (deux appuis) et commande `Reset` : toutes les séquences coupées, programmeur vidé, tous les effets arrêtés. Ctrl + Z pour revenir.
 
 ## 4.104.0 (6 décembre) : le retour de grandMA3
 
