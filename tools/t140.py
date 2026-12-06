@@ -83,7 +83,7 @@ with sync_playwright() as p:
     js=ev("(()=>{const t=STAGE.S.lib.find(t=>t.gdtf);const j=JSON.parse(STAGE.serialize());return JSON.stringify(j)})()")
     pg.reload(); pg.wait_for_function("window.STAGE && document.querySelector('#loader').style.display==='none' && window.DMX",timeout=240000); pg.wait_for_timeout(1500)
     ev("j=>{const d=JSON.parse(j);const strip=o=>{if(o&&typeof o==='object'){if(o.gdtf&&o.fx){delete o.fx;delete o.cfn;delete o.fxv;delete o.lens}for(const k in o)strip(o[k])}};strip(d);STAGE.loadShow(d)}",js); pg.wait_for_timeout(5000)
-    t2=ev("(()=>{const t=STAGE.S.lib.find(t=>t.gdtf);return t?{raw:!!t.raw,fxv:t.fxv,n:t.fx?t.fx.gobo.length:0,cfn:!!t.cfn,cell:STAGE.fxLists(t).cell(1)}:null})()"); ok(t2 and t2['raw'] and t2['fxv']==2 and t2['n']==3 and t2['cfn'] and t2['cell']>=12,'ancien projet : la fiche gardée est relue (roues, canaux) et ses images rechargées',t2)
+    t2=ev("(()=>{const t=STAGE.S.lib.find(t=>t.gdtf);return t?{raw:!!t.raw,fxv:t.fxv,n:t.fx?t.fx.gobo.length:0,cfn:!!t.cfn,cell:STAGE.fxLists(t).cell(1)}:null})()"); ok(t2 and t2['raw'] and t2['fxv']==3 and t2['n']==3 and t2['cfn'] and t2['cell']>=12,'ancien projet : la fiche gardée est relue (roues, canaux) et ses images rechargées',t2)
     if not REAL: print("t140 : fichier GDTF d'essai absent — la partie « fiche réelle » est sautée", flush=True)
     if REAL:
         ev(IMP,[base64.b64encode(open(REAL,'rb').read()).decode(),os.path.basename(REAL)]); pg.wait_for_timeout(800)

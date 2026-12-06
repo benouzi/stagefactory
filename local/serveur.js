@@ -180,6 +180,24 @@ function venueRoute(p, req, res){
    remplacée. Une fiche que GDTF Share ne liste plus reste sur le disque. Rien n'est jamais téléchargé deux fois. */
 const SHARE = { state: 'idle', done: 0, total: 0, bytesDone: 0, bytesTotal: 0, cur: '', errs: [], idx: null, dirty: 0, stop: false, msg: '', todo: [], net: 0, plan: null }, SHARE_GAP = Math.max(0, parseInt(process.env.SF_SHARE_GAP ?? '250') || 0);
 const shareGo = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(b / 1e6)) + ' Mo';
+/* 4.107 (GDTF lot A) : contrôle de conformité de TOUTE la bibliothèque locale, par la machine. Chaque fiche du dossier est lue selon la norme (app/gdtfnorm.js, le même lecteur que la page) ;
+   le bilan dit combien sont lisibles, quels attributs les fiches utilisent le plus sans que le logiciel les pilote encore, quelles parties de la norme elles contiennent. Une ligne par fiche dans controle-gdtf.csv. */
+const AUDIT = { state: 'idle', done: 0, total: 0, res: null, error: '' };
+let GNORM = null; const gnorm = () => GNORM || (GNORM = require(fs.existsSync(path.join(__dirname, 'app', 'gdtfnorm.js')) ? path.join(__dirname, 'app', 'gdtfnorm.js') : path.join(__dirname, '..', 'app', 'gdtfnorm.js')));
+async function shareAudit(){ AUDIT.state = 'run'; AUDIT.done = 0; AUDIT.total = 0; AUDIT.error = '';
+  try { const N = gnorm(), D = shareDir(), files = []; for (const d of fs.readdirSync(D, { withFileTypes: true })) if (d.isDirectory()) for (const f of fs.readdirSync(path.join(D, d.name))) if (/\.gdtf$/i.test(f)) files.push(path.join(d.name, f));
+    AUDIT.total = files.length; const bad = [], nd = {}, ny = {}, rows = [], cell = v => '"' + String(v).replace(/"/g, '""') + '"'; let anom = 0, multi = 0, full = 0;
+    for (const rel of files){ try { const R = N.report(N.read(N.xmlOfZip(fs.readFileSync(path.join(D, rel))))); if (R.issues.length) anom++; if (R.modes.some(m => m.lamps > 1)) multi++; if (!R.notDrawn && !R.notyet.length) full++;
+        for (const a of R.attrs) if (!a.drawn) nd[a.attr] = (nd[a.attr] || 0) + 1; for (const q of R.notyet) ny[q.label] = (ny[q.label] || 0) + 1;
+        rows.push([R.maker, R.name, rel, R.version, R.modes.length, Math.max(0, ...R.modes.map(m => m.channels)), Math.max(0, ...R.modes.map(m => m.lamps)), R.drawn, R.notDrawn, R.attrs.filter(a => !a.drawn).map(a => a.attr).join(' '), R.notyet.map(q => q.label).join(', '), R.issues.length].map(cell).join(';'));
+      } catch (e){ bad.push({ file: rel, why: e.message }); rows.push(['', '', rel, '', '', '', '', '', '', '', 'ILLISIBLE : ' + e.message, ''].map(cell).join(';')); }
+      AUDIT.done++; if (AUDIT.done % 5 === 0) await new Promise(r => setImmediate(r)); }
+    const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n })), csv = path.join(D, 'controle-gdtf.csv');
+    fs.writeFileSync(csv, '\ufeff' + ['Fabricant', 'Appareil', 'Fichier', 'GDTF', 'Modes', 'Canaux (mode le plus long)', 'Lampes', 'Attributs pilotés et dessinés', 'Attributs pas encore pilotés', 'Lesquels', 'Dans la fiche, pas encore pris en charge', 'Anomalies'].map(cell).join(';') + '\r\n' + rows.join('\r\n') + '\r\n');
+    AUDIT.res = { at: Date.now(), n: files.length, bad: bad.slice(0, 30), badN: bad.length, anom, multi, full, notDrawn: top(nd).slice(0, 25), notDrawnN: Object.keys(nd).length, notyet: top(ny), csv };
+    try { fs.writeFileSync(path.join(D, 'controle-gdtf.json'), JSON.stringify(AUDIT.res)); } catch (_){ }
+  } catch (e){ AUDIT.error = e.message; }
+  AUDIT.state = 'idle'; }
 const shareDir = () => { const d = path.join(dataDir(), 'gdtf-share'); fs.mkdirSync(d, { recursive: true }); return d; };
 /* une fiche = un appareil (son identifiant GDTF, sinon marque + nom) chez UN déposant : la fiche du fabricant d'un côté, celle de chaque utilisateur de l'autre. Sans cela, la copie retouchée qu'un utilisateur
    dépose avec le même identifiant d'appareil prendrait la place de la fiche du fabricant dès qu'elle est plus récente. */
@@ -254,6 +272,7 @@ function libRoute(p, req, res){
   if (p === '/api/lib/gdtf/list') return void (async () => { let o; try { o = LIBS.gdtf && !q.get('refresh') ? { ok: true } : await gdtfList(); } catch (e){ o = { ok: false, error: 'GDTF Share injoignable : ' + e.message }; }
       if (o.ok) return jsonOut(res, 200, { ok: true, list: LIBS.gdtf }); const loc = q.get('online') ? [] : shareLocalList(); if (loc.length) return jsonOut(res, 200, { ok: true, offline: true, at: shareIdx().at || 0, why: o.login ? '' : o.error, list: loc }); jsonOut(res, 200, o); })();
   if (p === '/api/lib/gdtf/local') return void (() => { try { jsonOut(res, 200, shareStatus()); } catch (e){ jsonOut(res, 200, { on: false, error: e.message }); } })();
+  if (p === '/api/lib/gdtf/local/audit'){ if (req.method === 'POST' && AUDIT.state !== 'run') shareAudit(); return jsonOut(res, 200, { ok: true, state: AUDIT.state, done: AUDIT.done, total: AUDIT.total, res: AUDIT.res, error: AUDIT.error || '' }); }
   if (p === '/api/lib/gdtf/local/pause' && req.method === 'POST'){ if (SHARE.state === 'run') SHARE.stop = true; return jsonOut(res, 200, { ok: true }); }
   if (p === '/api/lib/gdtf/local/start' && req.method === 'POST') return void bodyOf(req).then(async b => { try { b = b || {}; if (!DISK_ON) return jsonOut(res, 200, { ok: false, error: 'Le dossier de données de StageFactory est désactivé sur ce poste.' }); if (SHARE.state === 'run') return jsonOut(res, 200, { ok: true, already: true });
       if (!LIBS.gdtf || b.refresh){ const o = await gdtfList(); if (!o.ok) return jsonOut(res, 200, o); }

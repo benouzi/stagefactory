@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.106.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.107.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,18 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.107.0 (6 décembre) : fiches GDTF, lot A — le socle : lecture selon la norme
+
+Demande de Benjamin : la norme GDTF respectée en entier, quelle que soit la fiche, sans passer les fiches en revue une à une. Premier lot de la nouvelle méthode : le socle.
+
+- **Un lecteur qui garde tout** : la fiche est lue en entier selon la norme GDTF 1.2 (chaque élément, chaque attribut). Plus rien n'est jeté à la lecture.
+- **Les lampes et leurs adresses** : une géométrie décrite une fois et répétée (pixels d'une barre, lentilles d'une tête) est dépliée, et chaque lampe reçoit ses vraies adresses DMX.
+- **Nombre de canaux juste** : un mode compte ses canaux jusqu'à sa plus haute adresse réelle. Avant, une barre de 96 canaux pouvait en annoncer 8. Les fiches déjà importées sont relues à l'ouverture.
+- **Rapport de conformité** : dans la bibliothèque, la fiche d'un appareil GDTF a un bouton « Rapport de conformité GDTF » : ses modes, ses lampes, ce qui est piloté et dessiné, ce qui est lu sans être encore piloté, les anomalies de la fiche.
+- **Contrôle de toute la bibliothèque** : dans l'onglet GDTF Share, « Contrôler les fiches (norme GDTF) » lit toutes les fiches téléchargées sur ce poste et donne le bilan ; le détail, une ligne par fiche, est écrit dans controle-gdtf.csv.
+
+Ce lot ne change presque rien à l'image : il prépare le moteur de canaux (lot B), qui pilotera chaque lampe et tous les attributs.
 
 ## 4.106.0 (6 décembre) : fiches GDTF, lot 1 — lues comme sur une console
 
