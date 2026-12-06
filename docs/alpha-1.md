@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.105.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.106.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,19 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.106.0 (6 décembre) : fiches GDTF, lot 1 — lues comme sur une console
+
+Demande de Benjamin : « quand j'ouvre un GDTF, il doit agir comme si je l'ouvrais depuis grandMA3 ». Premier lot, vérifié sur sa fiche Photon Sunstrip.
+
+- **Toutes les lampes sont allumées** : une fiche à plusieurs sorties de faisceau (barre à dix lampes, tête à plusieurs lentilles) montre un disque allumé par lampe, et la lumière part du milieu des lampes. Avant : une seule lampe, au bout.
+- **Bonne puissance** : le flux et la consommation sont ceux d'une lampe multipliés par le nombre de lampes (Sunstrip : 10 × 5203 lm, 10 × 20 W).
+- **Bon type de faisceau** : le type annoncé par la fiche (Wash, Spot, Fresnel, PC) est lu ; il n'est deviné que si la fiche ne dit rien. L'angle de champ est lu aussi : le bord de la tache est doux comme la fiche le décrit.
+- **Un seul dessin de l'appareil** : seul l'arbre de géométrie du mode DMX choisi est construit (la Sunstrip en décrit deux ; ils étaient superposés). Changer de mode dans l'inspecteur redessine l'appareil.
+- **La barre s'incline** : sur une fiche dont l'axe n'est pas piloté en DMX (barre ou projecteur dans sa lyre), régler le tilt incline l'appareil dans sa lyre, le pan le fait tourner sur son accroche ; les lampes pointent là où va la lumière.
+- Les fiches déjà importées sont relues à l'ouverture du projet : rien à réimporter.
+
+Pas encore (lots suivants) : l'intensité lampe par lampe ou par groupe selon le mode, un faisceau par lampe dans la fumée, roues, couteaux, filtres, lasers.
 
 ## 4.105.0 (6 décembre) : toute la bibliothèque GDTF Share sur ton ordinateur
 
