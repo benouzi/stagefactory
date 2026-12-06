@@ -55,7 +55,7 @@ with sync_playwright() as p:
     # ── fiche importée AVANT cette version (enregistrée dans un projet) : relue à l'ouverture
     js=json.loads(ev("STAGE.serialize()")); old=[q for q in js['lib'] if q['id']==t['id']][0]; old.update(kind='prof',lumens=1000,p=20,fxv=1); old.pop('fk',None); old.pop('ggeo',None)
     pg.reload(); pg.wait_for_function("window.STAGE && document.querySelector('#loader').style.display==='none'",timeout=240000); ev("j=>{STAGE.loadShow(j);STAGE.setLive(true)}",js); pg.wait_for_timeout(6000); t3=ev(TYPE,'Rampe quatre'); s=ev(STATE); print(t3,s)
-    ok(t3 and t3['kind']=='par' and t3['lumens']==4000 and t3['p']==80 and t3['fk'] and t3['fxv']==4,'un projet enregistré avant : la fiche est relue à l\'ouverture (wash, 4000 lm, champ)',t3)
+    ok(t3 and t3['kind']=='par' and t3['lumens']==4000 and t3['p']==80 and t3['fk'] and t3['fxv']>=4,'un projet enregistré avant : la fiche est relue à l\'ouverture (wash, 4000 lm, champ)',t3)
     ok(s and s['lamps']==2 and s['discs']==2 and s['pen']>.5,'… et l\'appareil déjà posé est reconstruit avec ses lampes et son bord doux',s)
     # ── sa vraie fiche
     if not SUN: print('t223 : fichier GDTF d\'essai absent (SF_SUN) — la partie « Photon Sunstrip » est sautée',flush=True)

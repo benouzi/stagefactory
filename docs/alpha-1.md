@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.108.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.109.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,17 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.109.0 (6 décembre) : fiches GDTF — un faisceau par sortie dans la fumée
+
+Retour de Benjamin sur sa Photon Sunstrip : dix disques allumés mais un seul cône étroit au milieu.
+
+- **Un faisceau par sortie** : chaque sortie de faisceau décrite par la fiche a son faisceau dans la fumée, à sa position et dans sa direction, avec son niveau et sa couleur. Une barre donne des faisceaux en ligne ; une tête à lentilles, des pinceaux parallèles qui se recouvrent quand le zoom s'ouvre. Un groupe éteint éteint ses faisceaux.
+- **La fiche à la lettre** : une sortie écrite retournée dans la fiche éclaire à l'envers, comme dans grandMA3 (vérifié sur sa capture du B-EYE 12).
+- **Angle de champ** : dans la fumée aussi, le cône d'un appareil sans zoom va jusqu'à l'angle de champ. Corrigé : sur un appareil à zoom (B-EYE K10), les angles de faisceau et de champ de la fiche étaient pris pour un champ quinze fois plus large que le faisceau ; c'est maintenant le canal Zoom qui donne l'angle.
+- Au-delà de 48 sorties sur un appareil, un seul faisceau d'ensemble, comme avant.
+
+Pas encore : la lumière au sol reste une seule source au milieu de l'appareil ; les intensités ne sont pas calibrées.
 
 ## 4.108.0 (6 décembre) : fiches GDTF, lot B — le moteur de canaux : intensité par lampe ou par groupe, plus aucun canal perdu
 
