@@ -5,8 +5,9 @@
 export function initPools(A, ST){
   const S = ST.S, T = A.THREE, isLum = o => ST.typeOf(o).cat === 'lum', lums = () => S.objs.filter(o => isLum(o) && !o.hidden).sort((a, b) => a.n - b.n);
   // ---------------------------------------------------------------- familles (les « feature groups » de grandMA3, mêmes numéros) et paramètres
-  const FAM = [{ n: 1, k: 'dim', name: 'Dimmer', a: ['dim'] }, { n: 2, k: 'pos', name: 'Position', a: ['pan', 'tilt'] }, { n: 3, k: 'gobo', name: 'Gobo', a: ['gobo', 'gobor', 'gobos'] }, { n: 4, k: 'color', name: 'Color', a: ['color', 'cw', 'cto'] },
-    { n: 5, k: 'beam', name: 'Beam', a: ['iris', 'prism', 'prismr', 'prisms'] }, { n: 6, k: 'focus', name: 'Focus', a: ['zoom', 'focus'] }, { n: 8, k: 'shap', name: 'Shapers', a: ['b1', 'b1r', 'b2', 'b2r', 'b3', 'b3r', 'b4', 'b4r'] },
+  /* 4.102 : l'effet d'un paramètre (phdim, phpan…) fait partie de sa famille, comme un phaser de la console est rangé dans le preset de son attribut */
+  const FAM = [{ n: 1, k: 'dim', name: 'Dimmer', a: ['dim', 'phdim'] }, { n: 2, k: 'pos', name: 'Position', a: ['pan', 'tilt', 'phpan', 'phtilt'] }, { n: 3, k: 'gobo', name: 'Gobo', a: ['gobo', 'gobor', 'gobos'] }, { n: 4, k: 'color', name: 'Color', a: ['color', 'cw', 'cto', 'phcol'] },
+    { n: 5, k: 'beam', name: 'Beam', a: ['iris', 'prism', 'prismr', 'prisms', 'phiris'] }, { n: 6, k: 'focus', name: 'Focus', a: ['zoom', 'focus', 'phzoom'] }, { n: 8, k: 'shap', name: 'Shapers', a: ['b1', 'b1r', 'b2', 'b2r', 'b3', 'b3r', 'b4', 'b4r'] },
     { n: 21, k: 'all', name: 'All', a: null }];
   const FALIAS = { dimmer: 1, dim: 1, intensité: 1, intensite: 1, position: 2, pos: 2, gobo: 3, gobos: 3, color: 4, colour: 4, couleur: 4, couleurs: 4, beam: 5, faisceau: 5, focus: 6, zoom: 6, shapers: 8, shaper: 8, couteaux: 8, all: 21, tout: 21 };
   const famOf = x => { const s = String(x).toLowerCase(); return FAM.find(f => String(f.n) === s || f.k === s) || FAM.find(f => f.n === FALIAS[s]) || null; };
@@ -85,14 +86,14 @@ export function initPools(A, ST){
   function storePreset(pn, i, objs, opt = {}){ const F = famOf(pn); if (!F) return { err: 'Pool de presets inconnu. Pools : ' + FAM.map(f => f.n + ' ' + f.name).join(', ') + '.' }; pn = F.n; const P0 = (window.ENG ? ENG.prog() : {}), keys = famAttrs(F);
     if (!objs.length) objs = lums().filter(o => P0[o.id] && keys.some(a => a in P0[o.id])); if (!objs.length) return { err: 'Rien à enregistrer : sélectionne des projecteurs, ou règle d\'abord une valeur.' };
     const inProg = objs.some(o => P0[o.id] && keys.some(a => a in P0[o.id])), vals = {};
-    for (const o of objs){ const v = {}; for (const a of keys){ if (o[a] === undefined || !can(o, a)) continue; if (inProg ? (P0[o.id] && a in P0[o.id]) : !!F.a) v[a] = o[a]; } if (Object.keys(v).length) vals[o.id] = v; }
+    for (const o of objs){ const v = {}; for (const a of keys){ if (o[a] === undefined || !can(o, a)) continue; if (inProg ? (P0[o.id] && a in P0[o.id]) : !!F.a && !(/^ph/.test(a) && !o[a])) v[a] = o[a]; } if (Object.keys(v).length) vals[o.id] = v; }
     const ids = Object.keys(vals); if (!ids.length) return { err: F.a ? 'Ces projecteurs n\'ont aucun paramètre de la famille ' + F.name + '.' : 'Programmeur vide : un preset « All » enregistre ce que le programmeur contient.' };
     /* i : la case demandée (elle peut être vide, ou plus loin que la dernière : les cases entre deux restent vides, comme dans un pool de la console) ; sans i : la première case libre */
     ST.pushUndo(0, 'Enregistrer un preset'); const P = poolW(pn); if (i === undefined || i === null || i < 0){ i = P.findIndex(q => !q); if (i < 0) i = P.length; } i = Math.min(Math.round(i), 998); const old = P[i] || null; while (P.length < i) P.push(null); const sig = v => JSON.stringify(Object.keys(v).sort().map(a => [a, v[a]])), uni = ids.every(id => sig(vals[id]) === sig(vals[ids[0]]));
     const name = String(opt.name || (old && old.name) || F.name + ' ' + (i + 1)).slice(0, 24), first = vals[ids[0]], only = k => uni && Object.keys(first).length === 1 && first[k] !== undefined; let p;
     if (opt.mode === 'merge' && old && (old.vals || old.u)){ p = old; p.name = name; if (uni && p.u && !p.vals) Object.assign(p.u, first); else { p.vals = p.vals || {}; for (const id of ids) p.vals[id] = Object.assign(p.vals[id] || {}, vals[id]); } }
     else if (pn === 4 && only('color')) p = { name, color: first.color };
-    else if (pn === 2){ const map = Object.fromEntries(ids.filter(id => vals[id].pan !== undefined || vals[id].tilt !== undefined).map(id => { const o = ST.byId(id); return [id, [Math.round(vals[id].pan ?? o.pan), Math.round(vals[id].tilt ?? o.tilt)]]; })); p = { name, map: opt.mode === 'merge' && old && old.map ? Object.assign({}, old.map, map) : map }; }
+    else if (pn === 2 && ids.every(id => Object.keys(vals[id]).every(q => q === 'pan' || q === 'tilt'))){ const map = Object.fromEntries(ids.filter(id => vals[id].pan !== undefined || vals[id].tilt !== undefined).map(id => { const o = ST.byId(id); return [id, [Math.round(vals[id].pan ?? o.pan), Math.round(vals[id].tilt ?? o.tilt)]]; })); p = { name, map: opt.mode === 'merge' && old && old.map ? Object.assign({}, old.map, map) : map }; }
     else if (pn === 6 && only('zoom') && ids.length === 1){ const o = ST.byId(ids[0]), z = ST.typeOf(o).zoom; p = { name, k: z[1] > z[0] ? (first.zoom - z[0]) / (z[1] - z[0]) : .5 }; }
     else p = uni ? { name, u: first } : { name, vals };
     if (old && old.pid) p.pid = old.pid; P[i] = p; const nref = old && old.pid ? propagate(pn, p) : 0;

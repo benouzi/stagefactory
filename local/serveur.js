@@ -214,14 +214,35 @@ let oscS = null; const oscStr = t => { const b = Buffer.from(String(t), 'utf8');
 function oscRoute(req, res){
   const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
   if (req.method !== 'POST') return jsonOut(res, 405, { error: 'POST attendu' });
-  bodyOf(req).then(b => { const host = String(b.host || '').trim(), port = Math.round(+b.port), msgs = Array.isArray(b.msgs) ? b.msgs.slice(0, 200) : [];
+  bodyOf(req).then(b => { const host = String(b.host || '').trim(), port = Math.round(+b.port), msgs = Array.isArray(b.msgs) ? b.msgs.slice(0, 200) : [], gap = Math.max(0, Math.min(250, Math.round(+b.gap) || 0));          /* 4.103 : gap = millisecondes entre deux messages */
     const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host); if (!ip || !ip.slice(1).every(n => +n <= 255)) return jsonOut(res, 200, { error: 'Adresse de la console : une adresse IP en chiffres (par exemple 192.168.1.30, ou 127.0.0.1 pour ce poste).' });
     if (!/^(10\.|127\.|2\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return jsonOut(res, 200, { error: 'Adresse hors réseau local : refusée.' });
     if (!(port >= 1024 && port <= 65535)) return jsonOut(res, 200, { error: 'Port OSC : entre 1024 et 65535 (grandMA3 : 8000 d\'origine).' });
     if (!oscS){ oscS = dgram.createSocket('udp4'); oscS.on('error', () => { }); oscS.unref(); }
     let n = 0, refus = 0, left = 0; const fin = () => { if (--left <= 0) jsonOut(res, 200, { ok: true, n, refus }); };
     const L = msgs.filter(m => { const okk = m && /^\/[\w\-\/]{1,80}$/.test(String(m.addr)) && typeof m.s === 'string' && m.s.length <= 600 && !/[\0\r\n]/.test(m.s); if (!okk) refus++; return okk; }); left = L.length; if (!left) return jsonOut(res, 200, { ok: true, n: 0, refus });
+    /* 4.103 : un show entier part en plusieurs centaines de commandes ; en rafale, la console pourrait en perdre (UDP) ou les traiter dans le désordre. Avec « gap », elles partent une par une, dans l'ordre. */
+    if (gap){ let i = 0; const next = () => { if (i >= L.length) return jsonOut(res, 200, { ok: true, n, refus }); const m = L[i++]; oscS.send(Buffer.concat([oscStr(m.addr), oscStr(',s'), oscStr(m.s)]), port, host, e => { if (!e) n++; setTimeout(next, gap); }); }; return next(); }
     for (const m of L) oscS.send(Buffer.concat([oscStr(m.addr), oscStr(',s'), oscStr(m.s)]), port, host, e => { if (!e) n++; fin(); }); }); }
+// 4.104 : OSC ENTRANT — ce que la console renvoie (grandMA3 : « Send Command » renvoie les commandes de sa ligne de commande, « Send » signale ses exécuteurs). La passerelle écoute un port UDP
+// et garde les 500 derniers messages ; la page vient les lire (/api/osc/inbox?since=N). Rien n'écoute tant que la fenêtre « Lien grandMA3 » ne l'a pas demandé. Seules les adresses du réseau local sont lues.
+let oscIn = null; const OSCIN = { port: 0, n: 0, buf: [], err: '' };
+function oscDecode(d){ try { let o = 0; const str = () => { const e = d.indexOf(0, o); if (e < 0) throw 0; const v = d.toString('utf8', o, e); o = (Math.floor(e / 4) + 1) * 4; return v; };
+    const addr = str(); if (addr[0] !== '/') return null; if (o >= d.length) return { addr, types: '', args: [] }; const tt = str(); if (tt[0] !== ',') return null; const args = [];
+    for (const t of tt.slice(1)){ if (t === 's') args.push(str()); else if (t === 'i'){ args.push(d.readInt32BE(o)); o += 4; } else if (t === 'f'){ args.push(Math.round(d.readFloatBE(o) * 1e4) / 1e4); o += 4; } else if (t === 'd'){ args.push(d.readDoubleBE(o)); o += 8; } else if (t === 'T') args.push(true); else if (t === 'F') args.push(false); else if (t === 'N' || t === 'I') args.push(null); else if (t === 'h' || t === 't'){ o += 8; args.push(null); } else if (t === 'b'){ const n = d.readInt32BE(o); o += 4 + Math.ceil(n / 4) * 4; args.push(null); } else return null; }
+    return { addr, types: tt.slice(1), args }; } catch (_){ return null; } }
+function oscInRoute(p, req, res){
+  const o = req.headers.origin; if (o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return jsonOut(res, 403, { error: 'origine refusée' });
+  if (p === '/api/osc/inbox'){ const since = +new URL(req.url, 'http://x').searchParams.get('since') || 0; return jsonOut(res, 200, { on: !!oscIn, port: OSCIN.port, err: OSCIN.err, n: OSCIN.n, msgs: OSCIN.buf.filter(m => m.n > since) }); }
+  if (req.method !== 'POST') return jsonOut(res, 405, { error: 'POST attendu' });
+  bodyOf(req).then(b => { const stop = () => { if (oscIn){ try { oscIn.close(); } catch (_){ } oscIn = null; } OSCIN.port = 0; };
+    if (!b.on){ stop(); return jsonOut(res, 200, { on: false }); }
+    const port = Math.round(+b.port); if (!(port >= 1024 && port <= 65535)) return jsonOut(res, 200, { error: 'Port d\'écoute : entre 1024 et 65535.' });
+    if (oscIn && OSCIN.port === port) return jsonOut(res, 200, { on: true, port, n: OSCIN.n });
+    stop(); OSCIN.err = ''; const sk = dgram.createSocket('udp4'); let done = false;
+    sk.on('error', e => { OSCIN.err = e.code === 'EADDRINUSE' ? 'Le port ' + port + ' est déjà pris par un autre programme de ce poste (grandMA3 l\'ouvre lui-même s\'il reçoit sur cette ligne : choisis un autre port pour le retour).' : String(e.message || e); if (oscIn === sk){ oscIn = null; OSCIN.port = 0; } try { sk.close(); } catch (_){ } if (!done){ done = true; jsonOut(res, 200, { error: OSCIN.err }); } });
+    sk.on('message', (d, r) => { if (!/^(10\.|127\.|2\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(r.address)) return; const m = oscDecode(d); OSCIN.buf.push({ n: ++OSCIN.n, t: Date.now(), from: r.address + ':' + r.port, ...(m || { addr: '', types: '?', args: [], raw: d.toString('hex').slice(0, 240) }) }); if (OSCIN.buf.length > 500) OSCIN.buf.splice(0, OSCIN.buf.length - 500); });
+    sk.bind(port, '0.0.0.0', () => { oscIn = sk; OSCIN.port = port; if (!done){ done = true; jsonOut(res, 200, { on: true, port, n: OSCIN.n }); } }); }); }
 // 4.99 : « Tester » le port OSC (Benjamin, 5.12.2026 : la commande est bonne tapée à la main, tous les réglages OSC de grandMA3 sont bons, et rien n'arrive — sans aucun retour possible en UDP).
 // { host, port } → 1. qui écoute sur ce port UDP de CE poste (Windows : Get-NetUDPEndpoint + nom du programme ; ailleurs, ou si PowerShell ne répond pas : on essaie de prendre le port nous-mêmes,
 // « pris » = quelqu'un écoute) ; 2. un message d'essai « /stagefactory/essai » part vers host:port : avec « Echo Input » sur Yes, grandMA3 l'écrit dans son System Monitor. Lecture seule, rien n'est changé sur le poste.
@@ -353,6 +374,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/mvrx/')) return mvrxRoute(p, req, res);
   if (p === '/api/osc/send') return oscRoute(req, res);
   if (p === '/api/osc/probe') return oscProbe(req, res);
+  if (p === '/api/osc/listen' || p === '/api/osc/inbox') return oscInRoute(p, req, res);
   if (p.startsWith('/api/img/')) return imgRoute(p, req, res);
   if (p.startsWith('/api/mcp/')) return mcpRoute(p, req, res);
   if (p.startsWith('/api/ndi/')) return ndiRoute(p, req, res);

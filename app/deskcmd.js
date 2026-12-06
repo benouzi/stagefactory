@@ -102,7 +102,7 @@ export function initCmd(A, ST, K, H){
       if (isW('full') || isW('zero')){ const v = isW('full') ? 100 : 0; i++; if (!end()) return NOPE; need(); apply(objs, 'dim', { pts: [v] }, 'Intensité'); H.after(); return say(`${objs.length} projecteur(s) à ${v} %.`); }
       if (isW('at')){ i++;
         if (isW('preset')){ i++; const [pn, ix] = presetArg(); if (!end() || ix === undefined) return NOPE; need(); return H.applyPreset(pn, ix); }
-        if (isW('speed') || isW('phase') || isW('width')){ const w = T[i++].v, v = value(); if (!end()) return NOPE; need(); return H.fxLayer ? H.fxLayer(w, v, objs) : say('Les effets arrivent avec la prochaine version.'); }
+        if (isW('speed') || isW('phase') || isW('width')){ const w = T[i++].v, v = value(true); if (!end()) return NOPE; need(); return H.fxLayer ? H.fxLayer(w, v, objs) : say('Les effets arrivent avec la prochaine version.'); }
         const v = value(); if (!end()) return NOPE; need(); apply(objs, 'dim', v, 'Intensité'); H.after(); return say(`${objs.length} projecteur(s) : intensité ${vtxt(v, ' %')}.`); }
       if (isW('preset')){ i++; const [pn, ix] = presetArg(); if (!end()) return NOPE; if (ix === undefined){ H.showPool(pn); return say('Pool ' + pn + ' ' + K.famOf(pn).name + '.'); } if (!objs.length && !K.pool(pn)[ix]) return say(`Preset ${pn}.${ix + 1} introuvable.`); return H.applyPreset(pn, ix); }
       if (isW('attr')){ i++; const t = at(); if (!t || (t.t !== 'str' && t.t !== 'w')) throw 'Quel attribut ? Par exemple : Attribute "Pan" At 20.'; const nm = (t.t === 'str' ? t.v : t.raw).toLowerCase(), a = ANAME[nm]; i++; if (!a) return say('Attribut « ' + (t.t === 'str' ? t.v : t.raw) + ' » inconnu. Attributs : Dimmer, Pan, Tilt, Zoom, Focus, Iris, Gobo1, Gobo1Pos, CTO, Prism1, ColorRGB_R, ColorRGB_G, ColorRGB_B, Blade1A…');
@@ -110,6 +110,7 @@ export function initCmd(A, ST, K, H){
       if (isW('off') && picked){ i++; let attrs = null, lbl = 'tout'; if (isW('attr')){ i++; const t = at(); if (!t) return NOPE; const a = ANAME[(t.t === 'str' ? t.v : t.raw || '').toLowerCase()]; if (!a) return say('Attribut inconnu.'); i++; attrs = /^c[rgb]$/.test(a) ? ['color'] : [a]; lbl = (K.ATTR[attrs[0]] || {}).l || a; } if (!end()) return NOPE; return H.knock(objs, attrs, lbl); }
       if (isW('off') && isW('attr', 1)){ i += 2; const t = at(); if (!t) return NOPE; const a = ANAME[(t.t === 'str' ? t.v : t.raw || '').toLowerCase()]; if (!a) return say('Attribut inconnu.'); i++; if (!end()) return NOPE; need(); const attrs = /^c[rgb]$/.test(a) ? ['color'] : [a]; return H.knock(objs, attrs, (K.ATTR[attrs[0]] || {}).l || a); }
       if (isW('effect') && isNum(1) && T.length - i === 2 && H.fxApply){ i++; const n = T[i++].v; need(); return H.fxApply(n - 1, objs); }
+      if (((isW('effect') && isW('off', 1)) || (isW('off') && isW('effect', 1))) && T.length - i === 2 && H.fxStop){ need(); return H.fxStop(objs); }
       return NOPE;
     } catch (e){ if (typeof e === 'string') return say(e); throw e; }
     function gotoCue(k, n, fade){ const q = en.seqs()[k]; if (!q || !q.cues[n - 1]) return say('Cue ' + n + ' introuvable.'); en.go(k, n - 1, fade !== undefined ? { fade: Math.max(0, fade) } : {}); ST.render(); H.sync(); return say(`${q.name} · cue ${n} « ${q.cues[n - 1].name} »${fade !== undefined ? ' en ' + fmt(fade) + ' s' : ''}`); }

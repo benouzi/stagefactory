@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.101.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.102.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,15 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.102.0 (6 décembre) : effets façon phasers
+
+- **Effets par paramètre** : intensité, pan, tilt, zoom, iris, couleur. Forme (sinus, triangle, rampes, carré, impulsion, aléatoire), vitesse en BPM, deux bornes, largeur.
+- **Phase répartie sur la sélection**, dans son ordre : vague, chenillard. Blocs, ailes, sens inverse, mélange.
+- **Pool « Effets »** : dix-huit recettes prêtes (Vague, Chenillard, Cercle, Huit, Arc-en-ciel, Feu…), et les tiennes, enregistrées dans le projet.
+- **Tempo général** avec Tap ; un effet peut le suivre.
+- Un effet s'enregistre dans les mémoires et les presets comme une valeur. Commandes : Effect 2, At Speed 90, At Phase 0 Thru 360, At Width 30, Effect Off.
+- Les dix anciens effets restent (onglet « Anciens »).
 
 ## 4.101.0 (6 décembre) : nouveau pupitre, sur le modèle de grandMA3
 

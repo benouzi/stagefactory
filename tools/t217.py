@@ -20,7 +20,7 @@ with sync_playwright() as p:
         ok = ok and good
         P('ok  ' if good else 'ÉCHEC ',name,'' if good else '-> '+json.dumps(r,ensure_ascii=False)[:700]+' attendu '+json.dumps(expect,ensure_ascii=False)[:500], '' if good else e2, '' if good else errs[:3]); errs.clear(); return r
     def click(sel, **k): pg.click(sel, **k); ev("T(.1)"); pg.wait_for_timeout(120)
-    step('le pupitre s\'ouvre : cinq colonnes, barre d\'encodeurs, ligne de commande',"DESK.toggle(true);mk(6);const d=document.querySelector('#desk');return [d.querySelectorAll('.dq-main > .dk-col').length,!!d.querySelector('#dqEnc .dq-keys'),!!d.querySelector('#dkCmd'),d.querySelectorAll('.dq-fams a').length]",[5,True,True,8])
+    step('le pupitre s\'ouvre : cinq colonnes, barre d\'encodeurs, ligne de commande',"DESK.toggle(true);mk(6);const d=document.querySelector('#desk');return [d.querySelectorAll('.dq-main > .dk-col').length,!!d.querySelector('#dqEnc .dq-keys'),!!d.querySelector('#dkCmd'),d.querySelectorAll('.dq-fams a').length]",[5,True,True,9])
     # ---- feuille des appareils
     step('feuille : une ligne par appareil, colonnes Dim Pan Tilt Coul. Zoom Gobo Iris Effet',"const t=document.querySelector('#desk .dq-sheet table');return [t.querySelectorAll('tbody tr').length,[...t.querySelectorAll('th')].map(x=>x.textContent).join(' ')]",[6,'N° Nom Dim Pan Tilt Coul. Zoom Gobo Iris Effet'])
     pg.click('#desk .dq-sheet tbody tr:nth-child(2)'); pg.click('#desk .dq-sheet tbody tr:nth-child(5)', modifiers=['Shift']); ev("T(.1)")

@@ -27,7 +27,9 @@ export function initProg(A, ST){
     try { window.PLUGINS?.cueGo?.(cue, o); } catch (_){ } try { ST.RID?.cueGo(cue, o); } catch (_){ }          /* 4.84 : l'ouverture des rideaux sur patience */ if (si === 0){ UI.cue = i; UI.autoT = 0; } if (S.black) S.black = false; ST.liveHint?.(); /* 4.72.1 : lancer une mémoire n'enclenche plus le mode spectacle */ return true;
   }
   function off(si){ const r = RTS[si]; if (!r || !r.on) return; r.on = false; const P = prog();
-    for (const id in r.to){ const ob = ST.byId(id); if (!ob || (P[id] && 'dim' in P[id]) || hasSource(id, 'dim', si)) continue; ob.dim = 0; const L = LAST.get(id); if (L) L.dim = 0; const rr = ST.RT.get(id); if (rr) rr.fxFrom = null; }
+    for (const id in r.to){ const ob = ST.byId(id); if (!ob) continue; const L = LAST.get(id);
+      for (const a in r.to[id]) if (a.charCodeAt(0) === 112 && a.charCodeAt(1) === 104 && ob[a] && !(P[id] && a in P[id]) && !hasSource(id, a, si)){ ob[a] = ''; if (L) L[a] = ''; }          /* 4.102 : les effets (ph…) que tenait la séquence coupée s'arrêtent avec elle */
+      if ((P[id] && 'dim' in P[id]) || hasSource(id, 'dim', si)) continue; ob.dim = 0; if (L) L.dim = 0; const rr = ST.RT.get(id); if (rr) rr.fxFrom = null; }
     r.cue = -1; if (si === 0) UI.cue = -1; }
   const cueOf = si => (RTS[si] && RTS[si].on ? RTS[si].cue : -1);
   function step(si, d){ const sq = seqs()[si]; if (!sq || !sq.cues.length) return false; const c = cueOf(si); return go(si, c < 0 ? (d > 0 ? 0 : sq.cues.length - 1) : (c + d + sq.cues.length) % sq.cues.length); }

@@ -36,7 +36,9 @@ with sync_playwright() as p:
     setv(prism=3,prisms=.25); a=ev("STAGE.RT.get(STAGE.S.objs[0].id).bm.uniforms.fxP.value.y"); pg.wait_for_timeout(1500); b2=ev("STAGE.RT.get(STAGE.S.objs[0].id).bm.uniforms.fxP.value.y"); ok(b2>a+.1,'rotation continue du prisme',(a,b2))
     # fumée : même densité dans le faisceau avec et sans iris
     setv(); ev("STAGE.S.haze=.9;(()=>{APP.camera.position.set(0,3,12);APP.orbit.target.set(0,3,0);APP.orbit.update()})()"); im=shot('i-fumee',4000); h1=lum(im,[0,2,0]); setv(iris=.5); im=shot('j-fumee-iris',3000); h2=lum(im,[0,2,0]); h3=lum(im,[.45,2,0])
-    ok(h1>30 and h2>h1*.38 and h2<h1*1.25 and h3<h2,'fumée : l\'iris resserre le faisceau sans le rendre plus dense (vu de côté il est plus mince, donc un peu moins lumineux, jamais plus)',(h1,h2,h3))
+    # 6.12.2026 : seuil bas passé de 0,38 à 0,34. Mesures répétées (code du 5.12 comme code du 6.12) : h1 = 43 à 45 (49 machine chargée), h2 = 17 ou 18, soit un rapport de 0,37 à 0,40 :
+    # à 0,38 l'essai tombait une fois sur deux selon l'instant de la capture (la fumée est animée). Ce qu'il vérifie reste : plus mince donc un peu moins lumineux, jamais plus.
+    ok(h1>30 and h2>h1*.34 and h2<h1*1.25 and h3<h2,'fumée : l\'iris resserre le faisceau sans le rendre plus dense (vu de côté il est plus mince, donc un peu moins lumineux, jamais plus)',(h1,h2,h3))
     setv(prism=3); im=shot('k-fumee-prisme',3000); pz=[lum(im,[.95*R0*4/6,2,0]),lum(im,[2.2,2,0])]; ok(pz[0]>pz[1]+8,'fumée : avec le prisme on voit les faisceaux séparés',pz)
     # DMX
     r=ev("""(()=>{const o=STAGE.S.objs[0],t=STAGE.typeOf(o);o.uni=1;o.addr=1;o.mode=1;const lay=DMX.layout(t,1);const buf=new Uint8Array(512);const set=(n,v)=>{buf[lay.indexOf(n)]=v};set('dim',255);set('cw',Math.floor(256*6/10)+2);set('cto',128);set('prism',100);set('prismr',32);DMX.U.set(1,buf);const out=DMX.read(o,t,new APP.THREE.Color());const r={has:['cw','cto','prism','prismr'].map(n=>lay.indexOf(n)>=0),cw:out.cw,cto:+out.cto.toFixed(2),prism:out.prism,prismr:Math.round(out.prismr)};DMX.U.delete(1);o.addr=0;return r})()""")

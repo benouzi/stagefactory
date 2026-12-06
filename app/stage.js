@@ -99,7 +99,7 @@ const LIB = [
 ];
 const SWATCH = ['#ffffff', '#fff0d8', '#ffb347', '#ff6a00', '#ff1e1e', '#ff2bd6', '#8a2bff', '#2a4dff', '#00b7ff', '#00ffc8', '#3dff3d'];
 const FXS = { fixe: 'Fixe', balayage: 'Balayage', cercle: 'Cercle', huit: 'Huit (pan / tilt)', vague: 'Vague (dimmer)', chenillard: 'Chenillard', pulse: 'Pulsation', scintille: 'Scintillement', arc: 'Arc-en-ciel', strobe: 'Strobe' };
-const LKEYS = ['dim', 'color', 'zoom', 'pan', 'tilt', 'fx', 'speed', 'fx2', 'speed2', 'fx3', 'speed3', 'amp', 'iris', 'gobo', 'gobor', 'gobos', 'focus', 'b1', 'b1r', 'b2', 'b2r', 'b3', 'b3r', 'b4', 'b4r', 'cw', 'cto', 'prism', 'prismr', 'prisms'];
+const LKEYS = ['dim', 'color', 'zoom', 'pan', 'tilt', 'fx', 'speed', 'fx2', 'speed2', 'fx3', 'speed3', 'amp', 'iris', 'gobo', 'gobor', 'gobos', 'focus', 'b1', 'b1r', 'b2', 'b2r', 'b3', 'b3r', 'b4', 'b4r', 'cw', 'cto', 'prism', 'prismr', 'prisms', 'phdim', 'phpan', 'phtilt', 'phzoom', 'phiris', 'phcol'];
 /* ---- 4.57 — ce qui se place dans le plan image d'un projecteur : IRIS, COUTEAUX, GOBO. Ils découpent le faisceau pour de bon, sur les surfaces ET dans la fumée, avec le même calcul des deux côtés.
    o.iris : part du faisceau laissée ouverte (1 = ouvert, 0,15 = fermé au plus serré) ; o.b1…o.b4 : enfoncement d'un couteau (0 = sorti, 0,5 = au centre, 1 = tout fermé), o.b1r…o.b4r : son angle (° autour de sa position de repos : haut, droite, bas, gauche vus de derrière l'appareil) ;
    o.gobo : numéro du gobo (0 = aucun), o.gobor : son orientation (°), o.gobos : sa rotation continue (tours par seconde, signe = sens) ; o.focus : netteté (0 = net, 1 = très flou).
@@ -832,6 +832,7 @@ const AUD = { on: false, mod: () => null };              // rempli par audio.js 
 let LEDW = null, CERC = null, RID = null;
 const HIL = new Set(), FLS = new Set();                 // remplis par le pupitre : Highlight et Flash
 const DMXIN = { on: false, read: () => null };          // rempli par dmx.js : valeurs reçues des consoles
+const PHZ = { run: null, tick: null };          // rempli par phaser.js (4.102) : les effets par paramètre, façon phasers de grandMA3
 // ---- ombres réelles : les projecteurs allumés les plus puissants portent une ombre (limite du nombre de cartes d'ombre que la carte graphique accepte à la fois)
 let liveSeen = false, SHK = 6, shT = -1;          // nombre de vraies ombres : fixé d'après la carte graphique dans shadowPick
 // ---------------------------------------------------------------- matières de base : chacune réagit à la lumière selon sa nature (mat, satiné, brillant, métal, velours, verre)
@@ -976,7 +977,7 @@ function shadowPick(){ const c = []; for (const [id, r] of RT){ if (!r.light || 
      compléter, des projecteurs éteints (leur ombre n'est calculée qu'une fois, et ne se voit pas puisqu'ils n'éclairent pas). */
   if (keep.size < SHK) for (const [id, r] of RT){ if (keep.size >= SHK) break; if (!r.light || r.t.cat !== 'lum' || !r.light.visible || String(id).startsWith('__th') || keep.has(r)) continue; keep.add(r); } for (const r of RT.values()) if (r.light && r.t.cat === 'lum' && r.light.castShadow !== keep.has(r)){ r.light.castShadow = keep.has(r); if (r.light.castShadow) r.light.shadow.needsUpdate = true; } }
 function update(dt){
-  UI.t += dt; BEAMT.value = UI.t; occFlush(); vpFlush(); envTick(); if (LEDW) LEDW.update(dt); if (CERC) CERC.update(); if (RID) RID.update(dt);
+  UI.t += dt; BEAMT.value = UI.t; if (PHZ.tick) PHZ.tick(dt); occFlush(); vpFlush(); envTick(); if (LEDW) LEDW.update(dt); if (CERC) CERC.update(); if (RID) RID.update(dt);
   if (UI.auto && S.cues.length && window.ENG){ const r0 = ENG.rt(0); if (!(r0.on && r0.k < 1)){ UI.autoT = (UI.autoT || 0) + dt; const c = S.cues[UI.cue]; if (!c || UI.autoT >= (c.hold ?? 6)){ UI.autoT = 0; goCue((UI.cue + 1) % S.cues.length, { keepProg: true }); render(); } } }
   const live = A.live, master = S.black ? 0 : S.master, t = UI.t; if (live !== liveSeen){ liveSeen = live; if (live){ for (const r of RT.values()) if (r.light && r.t.cat === 'lum') r.light.visible = true; shT = -1; } }          /* 4.72.15 : dès la première image du mode spectacle, le bon nombre d'ombres (sinon les programmes d'éclairage sont fabriqués deux fois) */
   if (UI.t - shT > .3 || UI.t < shT){ shT = UI.t; shadowPick(); }
@@ -1000,15 +1001,16 @@ function update(dt){
       if (!dx){ const amp = o.amp ?? 1, dep = d => amp < 1 ? 1 - amp * (1 - d) : d; FA.dp *= amp; FA.dt *= amp; FA.dm = dep(FA.dm);
         for (const [fk, sk, pk] of SLOTS){ const f = o[fk]; if (!f || f === 'fixe') continue; r[pk] = (r[pk] ?? t * s) + dt * (o[sk] ?? s) * (au ? au.rate : 1); fxOut(f, r[pk], r.sp, ph, FC); FA.dp += FC.dp * amp; FA.dt += FC.dt * amp; FA.dm *= dep(FC.dm); if (FC.h >= 0) _c.setHSL(FC.h, 1, .55); } }
       pan += FA.dp; tilt += FA.dt; dim *= FA.dm; if (au){ dim *= au.dim; if (au.flash) _c.lerp(_c2.set('#ffffff'), au.flash * .6); }
+      const pz = !dx && PHZ.run ? PHZ.run(o) : null; if (pz){ if (pz.dim !== undefined) dim *= pz.dim; if (pz.pan !== undefined) pan += pz.pan; if (pz.tilt !== undefined) tilt += pz.tilt; if (pz.col) _c.copy(pz.col); }          /* 4.102 : effets par paramètre (phaser.js) */
       if (HIL.has(o.id)){ dim = 1; _c.set('#ffffff'); } else if (FLS.has(o.id)) dim = 1;
-      const hard = dx ? !!dx.strobe : o.fx === 'strobe' || o.fx2 === 'strobe' || o.fx3 === 'strobe' || r.fxFrom === 'strobe' || (au && au.hard);
+      const hard = dx ? !!dx.strobe : o.fx === 'strobe' || o.fx2 === 'strobe' || o.fx3 === 'strobe' || r.fxFrom === 'strobe' || (au && au.hard) || !!(pz && pz.hard);
       if (ty.mover){ const a = r.cpan === undefined ? 1 : 1 - Math.exp(-dt * 6.5); r.cpan = (r.cpan ?? pan) + (pan - (r.cpan ?? pan)) * a; r.ctilt = (r.ctilt ?? tilt) + (tilt - (r.ctilt ?? tilt)) * a; pan = r.cpan; tilt = r.ctilt; }
       { const a = hard || r.cdim === undefined ? 1 : 1 - Math.exp(-dt * (ty.color === 'gel' ? 7 : 16)); r.cdim = (r.cdim ?? dim) + (dim - (r.cdim ?? dim)) * a; dim = r.cdim; }
       dim *= master;
       dirOf(pan, tilt, _d); if (r.yoke){ r.yoke.rotation.y = pan * D2R; r.head.rotation.set(-tilt * D2R, 0, 0); } else if (r.arm){ r.arm.rotation.y = pan * D2R; r.head.rotation.set(-tilt * D2R, pan * D2R, 0, 'YXZ'); } else r.head.quaternion.setFromUnitVectors(DOWN, _d); if (r.gPan || r.gTilt){ /* 4.67.4 : la tête de la fiche GDTF vise exactement là où va la lumière. On ramène la direction dans le repère de la fiche (Z vers le haut, faisceau au repos vers -Z), puis pan autour de Z et tilt autour de X ; des deux solutions on garde celle dont le pan est le plus proche du pan demandé (pas de demi-tour des bras). */ const pv = r.gPan || r.gTilt, hg = r.gHung !== false, aN = (hg ? pan : -pan) * D2R, dl = _v2.copy(_d).applyQuaternion(pv.parent.getWorldQuaternion(_gq).invert()), b1 = Math.acos(clamp(-dl.z, -1, 1)); let ga = aN, gb = b1; if (Math.sin(b1) > 1e-4){ const a1 = Math.atan2(-dl.x, dl.y), w = x => Math.abs(Math.atan2(Math.sin(x), Math.cos(x))); if (w(a1 - aN) <= w(a1 + Math.PI - aN)) ga = a1; else { ga = a1 + Math.PI; gb = -b1; } } if (r.gPan) r.gPan.rotation.z = ga; if (r.gTilt) r.gTilt.rotation.x = gb; }
       const vis = live; r.light.visible = vis; r.beam.visible = vis && dim > .002 && S.haze > .01 && A.camera.isPerspectiveCamera;
       if (vis){
-        const zoom = clamp((dx && dx.zoom !== undefined ? dx.zoom : o.zoom) ?? ty.zoom[0], ty.zoom[0], ty.zoom[1]), FC = r.fxc || (r.fxc = fxCaps(ty)), FL = r.fxl || (r.fxl = fxLists(ty)), fv = (k, def) => { const v = dx && dx[k] !== undefined ? dx[k] : o[k]; return v === undefined || v === null || v !== v ? def : +v; };
+        const zoom = clamp((dx && dx.zoom !== undefined ? dx.zoom : pz && pz.zoom !== undefined ? pz.zoom : o.zoom) ?? ty.zoom[0], ty.zoom[0], ty.zoom[1]), FC = r.fxc || (r.fxc = fxCaps(ty)), FL = r.fxl || (r.fxl = fxLists(ty)), fv = (k, def) => { const v = dx && dx[k] !== undefined ? dx[k] : pz && k === 'iris' && pz.iris !== undefined ? pz.iris : o[k]; return v === undefined || v === null || v !== v ? def : +v; };
         const iris = FC.iris ? clamp(fv('iris', 1), .15, 1) : 1, prism = FC.prism ? (FL.prisms.includes(Math.round(fv('prism', 0))) ? Math.round(fv('prism', 0)) : 0) : 0, tA = Math.tan(zoom * D2R / 2) * iris, bN = r.gBeam || r.bNode || r.head, lr = r.lr !== undefined ? r.lr : (r.lr = (ty.lens && r.gBeam ? ty.lens.r : r.lr0 || 0) * bN.getWorldScale(new THREE.Vector3()).x), lh = r.lh !== undefined ? r.lh : (r.lh = (r.gBeam ? 0 : r.lineH0 || 0) * r.head.getWorldScale(new THREE.Vector3()).x), kE = lr + lh > 0 ? (lr + lh) / Math.max(r.hitD || 6, .5) : 0, ang0 = Math.atan(tA + kE), ang = prism ? Math.atan(Math.tan(ang0) * (1 + PRISMOFF)) : ang0, tT = prism ? tA * (1 + PRISMOFF) : tA;
         /* le faisceau sort de la lentille à son diamètre (lr), puis s'ouvre : rayon = lr + distance × tan. La fumée suit exactement ce tronc de cône. La source qui éclaire les surfaces reste un point posé sur la lentille : son angle est élargi (kE) et son intensité réduite pour que la tache ait le bon diamètre et le bon éclairement à la distance où l'axe du faisceau touche le décor (r.hitD) — exact là, approché ailleurs */          // avec un prisme le cône s'élargit pour contenir les copies
         if (o.pix && o.pix.src && LEDW){ if (!LEDW.pixel(o, r, _c, ty.pixels || (ty.kind === 'bar' ? 10 : 1))) LEDW.unpixel(r); } else if (r.pixTex) LEDW.unpixel(r);          /* 4.74.0 : pixel mapping — la couleur vient de l'image d'un mur LED */
@@ -2169,6 +2171,7 @@ export function init(APP){
   import('./titan.js').then(m => m.initTitan(A, window.STAGE)).catch(e => console.error(e));
   import('./mvrx.js').then(m => m.initMvrx(A, window.STAGE)).catch(e => console.error(e));
   import('./ma3.js').then(m => m.initMa3(A, window.STAGE)).catch(e => console.error(e));
+  import('./phaser.js').then(m => m.initPhaser(A, window.STAGE, PHZ)).catch(e => console.error(e));
   import('./audio.js').then(m => m.initAudio(A, window.STAGE, AUD)).catch(e => console.error(e));
   import('./dmx.js').then(m => m.initDmx(A, window.STAGE, DMXIN)).catch(e => console.error(e));
   import('./rig.js').then(m => m.initRig(A, window.STAGE)).catch(e => console.error(e));
