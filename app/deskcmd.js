@@ -21,7 +21,7 @@ export function initCmd(A, ST, K, H){
   const seqIx = t => { if (!t) return -1; const q = E().seqs(); if (t.t === 'num') return q[t.v - 1] ? t.v - 1 : -1; if (t.t === 'str'){ const i = q.findIndex(x => x.name.toLowerCase() === t.v.toLowerCase()); return i; } return -1; };
 
   // ================================================================ syntaxe console
-  function modern(txt){ let T = lex(txt); if (!T.length || T.some(t => t.t === 'bad')) return NOPE;
+  function modern(txt, OPT = {}){ let T = lex(txt); if (!T.length || T.some(t => t.t === 'bad')) return NOPE;
     const opts = new Set(T.filter(t => t.t === 'opt').map(t => t.v)); T = T.filter(t => t.t !== 'opt' && !(t.t === 'w' && t.v === 'please')); if (!T.length) return NOPE;
     const has = (...k) => k.some(x => opts.has(x)), mode = has('remove', 'r') ? 'remove' : has('overwrite', 'o') ? 'overwrite' : has('merge', 'm') ? 'merge' : '';
     let i = 0; const at = k => T[i + (k || 0)], isW = (v, k) => { const t = at(k); return !!t && t.t === 'w' && t.v === v; }, isSym = (v, k) => { const t = at(k); return !!t && t.t === 'sym' && t.v === v; }, isNum = k => { const t = at(k); return !!t && t.t === 'num'; }, end = () => i >= T.length, en = E();
@@ -55,7 +55,7 @@ export function initCmd(A, ST, K, H){
     const apply = (objs, a, v, label) => { const ch = { cr: 0, cg: 1, cb: 2 }[a], m = K.ATTR[ch !== undefined ? 'color' : a] || {}, k = m.k100 ? .01 : 1, L = objs.filter(o => K.can(o, ch !== undefined ? 'color' : a)); if (!L.length) return 0; H.change('cmd' + a, label);
       L.forEach((o, n) => { const u = L.length > 1 ? n / (L.length - 1) : 0;
         if (ch !== undefined){ const c = /^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#ffffff', q = [1, 3, 5].map(p => parseInt(c.slice(p, p + 2), 16)), cur = q[ch] / 2.55; q[ch] = Math.round(Math.max(0, Math.min(100, v.rel !== undefined ? cur + v.rel : interp(v.pts, u))) * 2.55); o.color = '#' + q.map(x => x.toString(16).padStart(2, '0')).join(''); if (o.fx === 'arc') o.fx = 'fixe'; return; }
-        const nv = Math.round((v.rel !== undefined ? (+o[a] || 0) + v.rel * k : interp(v.pts, u) * k) * 1e6) / 1e6; o[a] = m.list ? Math.max(0, Math.round(nv)) : K.clampA(o, a, nv); if ((a === 'pan' || a === 'tilt') && /^(balayage|cercle|huit)$/.test(o.fx || '')) o.fx = 'fixe'; });
+        let nv = Math.round((v.rel !== undefined ? (+o[a] || 0) + v.rel * k : interp(v.pts, u) * k) * 1e6) / 1e6; if (OPT.from === 'ma' && v.rel === undefined && (a === 'pan' || a === 'tilt') && window.MA3 && MA3.fromMa) nv = MA3.fromMa(a, o, nv); o[a] = m.list ? Math.max(0, Math.round(nv)) : K.clampA(o, a, nv); if ((a === 'pan' || a === 'tilt') && /^(balayage|cercle|huit)$/.test(o.fx || '')) o.fx = 'fixe'; });
       return L.length; };
     const vtxt = (v, unit) => v.rel !== undefined ? (v.rel >= 0 ? '+' : '') + fmt(v.rel) + unit : v.pts.length > 1 ? 'de ' + v.pts.map(fmt).join(' à ') + unit : fmt(v.pts[0]) + unit;
     try {
@@ -96,7 +96,7 @@ export function initCmd(A, ST, K, H){
         if (isW('preset')){ i++; const [pn, a] = presetArg(); if (!isW('at')) return NOPE; i++; let pb = pn, b; if (at() && at().t === 'num' && !/[.,]/.test(at().raw)) b = Math.round(T[i++].v) - 1; else [pb, b] = presetArg(); if (!end() || a === undefined || b === undefined || pb !== pn) return say('Copy Preset 4.3 At 4.8 : même pool des deux côtés.'); const P = K.poolW(pn), p = P[a]; if (!p) return say(`Preset ${pn}.${a + 1} introuvable.`); if (P[b]) return say(`La case ${pn}.${b + 1} est déjà prise.`); H.change(0, 'Copier un preset'); while (P.length < b) P.push(null); const cp = JSON.parse(JSON.stringify(p)); delete cp.pid; if (!mv) cp.name = (p.name + ' (copie)').slice(0, 24); P[b] = mv ? p : cp; if (mv){ P[a] = null; while (P.length && !P[P.length - 1]) P.pop(); } ST.touch(); H.render(); return say(`Preset ${pn}.${a + 1} ${mv ? 'déplacé' : 'copié'} en ${pn}.${b + 1}.`); }
         return NOPE; }
       // ---- sélection, puis valeur
-      const picked = selection(); if (picked === NOPE) return NOPE; if (picked){ if (!picked.length) return say('Aucun projecteur avec ces numéros.'); ST.select(picked); }
+      const picked = selection(); if (picked === NOPE) return NOPE; if (picked){ if (!picked.length) return say('Aucun projecteur avec ces numéros.'); ST.select(OPT.add ? [...new Set([...UI.sel, ...picked])] : picked); }
       if (end()) return picked ? say(picked.length + ' projecteur(s) sélectionné(s).') : NOPE;
       const objs = H.sel(), need = () => { if (!objs.length) throw 'Aucun projecteur sélectionné.'; };
       if (isW('full') || isW('zero')){ const v = isW('full') ? 100 : 0; i++; if (!end()) return NOPE; need(); apply(objs, 'dim', { pts: [v] }, 'Intensité'); H.after(); return say(`${objs.length} projecteur(s) à ${v} %.`); }
@@ -161,6 +161,6 @@ export function initCmd(A, ST, K, H){
     say(BAD);
   }
   function command(raw, o = {}){ const txt = String(raw || '').trim().replace(/\s+/g, ' '); if (!txt) return; if (!o.quiet){ H.D.hist.unshift(txt); H.D.hist = H.D.hist.slice(0, 40); H.D.hi = -1; }
-    const r = modern(txt); if (r === NOPE) legacy(txt.replace(/\s*\/(noconfirmation|nc|merge|overwrite|remove|m|o|r)\b/gi, '').trim()); try { dispatchEvent(new CustomEvent('desk:cmd', { detail: { txt, from: o.from || 'user' } })); } catch (_){ } }
+    const r = modern(txt, o); if (r === NOPE) legacy(txt.replace(/\s*\/(noconfirmation|nc|merge|overwrite|remove|m|o|r)\b/gi, '').trim()); try { dispatchEvent(new CustomEvent('desk:cmd', { detail: { txt, from: o.from || 'user' } })); } catch (_){ } }
   return { command, lex, ANAME, CNAME, KW };
 }

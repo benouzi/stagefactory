@@ -1,4 +1,4 @@
-# StageFactory — Alpha 1 (version 4.103.0, 6 décembre 2026)
+# StageFactory — Alpha 1 (version 4.104.0, 6 décembre 2026)
 
 Première version figée pour des testeurs. Elle se donne sur invitation.
 
@@ -12,6 +12,15 @@ Première version figée pour des testeurs. Elle se donne sur invitation.
 - **Barre du bas** : « Pas encore enregistré », « Enregistré à 14:32 », « Modifié depuis 14:32 ».
 - **Version installée** : un double-clic sur un projet `.sfproj` ouvre StageFactory (Windows) ; un avis s'affiche quand une version plus récente existe.
 - **Sans carte graphique utilisable** : un message clair, au lieu d'une page vide.
+
+## 4.104.0 (6 décembre) : le retour de grandMA3
+
+- **Lien grandMA3 → Écouter grandMA3** : StageFactory écoute l'OSC que la console envoie (deuxième ligne OSC, « Send Command » et « Send » sur Yes) et exécute ici ses commandes : sélection, valeurs, Store, Go+, Off, ClearAll…
+- Le pan et le tilt reçus sont ramenés dans le repère de StageFactory. Le master d'une séquence bougé sur la console arrive ici.
+- **Pas de boucle** : ce qui vient de la console ne lui est pas renvoyé ; nos propres commandes qui reviennent sont ignorées. Pendant l'envoi du show, rien de ce qui revient n'est exécuté ici.
+- **Journal** : chaque message reçu y est écrit, avec ce qu'il a donné ici.
+- Jamais essayé avec une vraie console : ce que grandMA3 envoie exactement n'est pas connu. Une valeur tournée à la roue dans grandMA3 ne revient pas tant qu'elle n'est pas enregistrée.
+- Corrigé : la note « 2 éléments choisis » de l'inspecteur s'écrivait dans les fenêtres quand plusieurs appareils étaient sélectionnés.
 
 ## 4.103.0 (6 décembre) : un seul show, envoyé à grandMA3
 
